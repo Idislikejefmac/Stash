@@ -38,6 +38,8 @@ import app.stash.pipeline.ReadingHook
 import app.stash.pipeline.TaskHook
 import app.stash.pipeline.WorkManagerScheduler
 import app.stash.speech.ModelImporter
+import app.stash.audio.MediaNotePlayback
+import app.stash.audio.NotePlayback
 import app.stash.speech.ModelLocator
 import app.stash.speech.ModelPacks
 import app.stash.speech.ChunkedTranscriber
@@ -378,12 +380,43 @@ class Repository(
             captures.updateText(captureId, CorrectionLearner.replaceWord(c.text, heard, m))
             records.rewriteTexts(captureId) { CorrectionLearner.replaceWord(it, heard, m) }
         }
-        // A one-off fix is not a rule when it would change an everyday word or make a number: "for" heard for "4"
-        // once must not turn every "for" into 4 (owner, phone check 2026-11-13).
-        val oneOff = m.any { it.isDigit() } || heard.trim().lowercase() in EVERYDAY_WORDS
-        if (!heard.equals(m, ignoreCase = true) && !oneOff) putCorrection(heard.lowercase(), m)
-        if (!m.contains(' ') && !oneOff) addWord(m)
+        rememberCorrection(heard, m)
     }
+
+    /**
+     * Remember "heard -> meant" for every later writing-out and add the word to the word list. A one-off fix is not a
+     * rule when it would change an everyday word or make a number: "for" heard for "4" once must not turn every "for"
+     * into 4 (owner, phone check 2026-11-13).
+     */
+    private suspend fun rememberCorrection(heard: String, meant: String) {
+        val oneOff = meant.any { it.isDigit() } || heard.trim().lowercase() in EVERYDAY_WORDS
+        if (!heard.equals(meant, ignoreCase = true) && !oneOff) putCorrection(heard.lowercase(), meant)
+        if (!meant.contains(' ') && !oneOff) addWord(meant)
+    }
+
+    /**
+     * Card 26h item 5: the owner wrote the note's words himself, while listening. The text changes through the existing
+     * text-correction path (one `TEXT_CORRECTED` revision; the note is read again), `raw_text` and every writing-out
+     * stay. Each of [rules] he left ticked becomes a correction rule and a word in the word list, as "Correct a word"
+     * does, and is applied to the note's records. Returns false if there is no such note or the words did not change.
+     */
+    suspend fun saveFixedWords(captureId: String, newText: String, rules: List<Pair<String, String>>): Boolean {
+        val words = newText.trim()
+        if (words.isEmpty()) return false
+        val changed = db.withTransaction {
+            val c = captures.get(captureId) ?: return@withTransaction false
+            if (c.deletedAt != null || c.text == words) return@withTransaction false
+            captures.updateText(captureId, words)
+            for ((heard, meant) in rules) records.rewriteTexts(captureId) { CorrectionLearner.replaceWord(it, heard, meant) }
+            true
+        }
+        if (changed) for ((heard, meant) in rules) rememberCorrection(heard, meant.trim())
+        return changed
+    }
+
+    /** When the note's recording was removed (card 26h item 10: "Recording removed on 3 Dec"), or null. */
+    suspend fun recordingRemovedAt(captureId: String): Long? =
+        db.revisions().forCapture(captureId).lastOrNull { it.what == RevisionKind.AUDIO_REMOVED }?.at
 
     fun exportText(list: List<CaptureWithRecords>): String = buildString {
         val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
@@ -670,6 +703,12 @@ class Container(private val app: Application) {
     private val transcriptionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val transcriptionWork: TranscriptionWork = WorkManagerTranscriptionWork(app)
+
+    /**
+     * Card 26h: plays a note's recording inside `MainActivity` only. Nothing here starts it by itself; the Notes list's
+     * Listen control and the "Looks wrong" panel are its only callers.
+     */
+    val notePlayback: NotePlayback by lazy { MediaNotePlayback(app, repo.attachments) }
 
     /** Card 26f section A: one pass over the notes waiting for their words. */
     val transcriptionPipeline: TranscriptionPipeline by lazy {

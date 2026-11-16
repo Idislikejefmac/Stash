@@ -58,7 +58,7 @@ Everything here works because the capture's raw words are kept: any record can b
 
 ### B. Fixing a note (from the attention card, or from any capture's page)
 
-5. **Capture page:** the words as heard (`raw_text`) and as corrected (`text`); when and where; private or not; each record with its kind, title and fields; the extractor that produced them.
+5. **Capture page:** the words as heard (`raw_text`) and as corrected (`text`); for a recorded note the Listen control (`NoteRecording`), the earlier versions (`transcription` rows) and card 26h's "Looks wrong" panel (`LooksWrongPanel`, built over `ListenFixHost`; the page shows the same panel), with "Correct a word" offered while listening; when and where; private or not; each record with its kind, title and fields; the extractor that produced them.
 6. Actions on the capture:
    - **Correct a word** (the prototype's feature, kept: fixes the text, learns the correction, queues a re-read).
    - **Read it again** (card 13).

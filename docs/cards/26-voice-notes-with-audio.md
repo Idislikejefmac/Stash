@@ -4,7 +4,7 @@ Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 **This page is an index, not a card to build.** Card 26 was written on 2026-11-12 as twelve small cards (DECISIONS.md D82), following the card 16 split. The decision behind it is D77 (the owner: voice notes keep their audio until the note or the audio is deleted); the measurements it is designed from are the sections "Card 24", "Card 25" and "Card 25: engine results" of `docs/EXPERIMENT_LOG.md`. **Where 00-READ-FIRST rule 4 says audio "is never stored", these cards win** (D77 reopened that line; the list at the foot of this page says which lines elsewhere still need changing).
 
-**Build status (2026-11-13):** 26a to 26g are built. Checks C1 (J1, one screen-off run so far), C2 (R1: the locked phone records) and C3 (Q1: Opus 12 kbps) passed on the S25 Edge. 26g, the capture screen switch-over, is built and tested on the PC only (953 unit tests); **its phone checks have not been run** (`docs/EXPERIMENT_LOG.md`, "Card 26g"). Next: 26h.
+**Build status (2026-11-16):** 26h is built and tested on the PC only (1005 unit tests); **its phone checks have not been run** (`docs/EXPERIMENT_LOG.md`, "Card 26h"). Earlier, 2026-11-13: 26a to 26g are built. Checks C1 (J1, one screen-off run so far), C2 (R1: the locked phone records) and C3 (Q1: Opus 12 kbps) passed on the S25 Edge. 26g, the capture screen switch-over, is built and tested on the PC only (953 unit tests); **its phone checks have not been run** (`docs/EXPERIMENT_LOG.md`, "Card 26g"). Next: 26h.
 
 ## What it is, in one paragraph
 

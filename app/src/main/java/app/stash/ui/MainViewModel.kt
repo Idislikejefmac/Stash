@@ -15,6 +15,9 @@ import app.stash.data.PictureStats
 import app.stash.domain.PictureWords
 import app.stash.share.PreparerIntake
 import app.stash.ui.pictures.PictureAdder
+import app.stash.ui.audio.ListenFixHost
+import app.stash.ui.audio.ListenSession
+import app.stash.ui.audio.RepositoryListenFixHost
 import app.stash.ui.pictures.PictureHost
 import app.stash.ui.pictures.PictureSession
 import app.stash.ui.pictures.RepositoryPictureHost
@@ -114,6 +117,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** What is shown and open right now; cleared when the activity stops. */
     val pictures = PictureSession(pictureLoader)
     val pictureHost: PictureHost = RepositoryPictureHost(repo, pictureLoader)
+    // --- listening to a note and fixing its words (card 26h) ---
+
+    /** Which Private recordings are shown and which panel is open; cleared, with the sound, when the activity stops. */
+    val listen = ListenSession(container.notePlayback)
+    val listenHost: ListenFixHost = RepositoryListenFixHost(
+        repo, container.notePlayback,
+        readAgain = { container.readAgain(it) },
+        writeOut = { container.writeOutAgain(it) },
+        modelId = { container.transcriber.id },
+        packCount = { container.modelLocator.installed().size },
+    )
+
     private val adder by lazy {
         PictureAdder(PreparerIntake(container.picturePreparer, container.attachmentStore, app.contentResolver), container.sink)
     }
@@ -410,7 +425,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun deleteNote(n: CaptureWithRecords) = viewModelScope.launch(Dispatchers.IO) { repo.deleteCapture(n.capture.id) }
+    fun deleteNote(n: CaptureWithRecords) = viewModelScope.launch(Dispatchers.IO) {
+        container.notePlayback.stop() // a deleted note's recording stops at once (card 26h item 2)
+        repo.deleteCapture(n.capture.id)
+    }
 
     fun correctWord(n: CaptureWithRecords, heard: String, meant: String) =
         viewModelScope.launch(Dispatchers.IO) {

@@ -79,11 +79,8 @@ data class SavedNote(
  * and asks this what to show. Pure. A Private capture never yields its words here, whatever else is true of it.
  */
 object WordsLater {
-    /**
-     * Card 26g's line ends "; you can listen to it in Stash." Listening is card 26h and is not built yet, so until
-     * then the line says only what is true. Card 26h should put the card's wording back.
-     */
-    const val GAVE_UP_LINE = "Saved. I couldn't write this one out. Its recording is kept."
+    /** Card 26g item 11. Listening is built (card 26h), so the line says where to listen. */
+    const val GAVE_UP_LINE = "Saved. I couldn't write this one out; you can listen to it in Stash."
 
     /** Shown once, after the first recorded note (item 14), until card 23's explanation card replaces it. */
     const val FIRST_TIME_LINE = "Stash now keeps a recording of each voice note. You can turn that off in Settings."

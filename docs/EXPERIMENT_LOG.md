@@ -919,3 +919,23 @@ To check on the phone (owner): add a voice note; about a second after "Saved" dr
 - ✅ 2026-11-16 08:05, owner on the S25 Edge, two voice notes: the owner saw "Saved: <the words>" drift up. Events: words written out about 1 s after the save (66 and 32 characters); both notes stopped by the pause rule (the trim cut 1.51 s from each end: the 2.5 s pause less the 1 s kept), so the automatic stop came on time in that room. A stop in a noisy place is still unchecked.
 - ✅/⏳ 2026-11-16 08:06, owner: a note with a bathroom fan and a running tap. Words exactly right. The owner tapped Done ~1.1 s after speaking ("I presumed that the recording wouldn't time out"), so the stop itself was not seen. From the recording: noise ~0.009, speech 0.04 to 0.11, live threshold with the fix 0.031 (noise is quiet); with the old pinned floor it would have been 0.006 (noise is speech, no stop). Still to see once: wait without Done near noise.
 - ✅ 2026-11-16 08:09, owner: fan and tap running, waited without Done. The note stopped by itself: the trim cut 1.49 s from the end (the 2.5 s pause less the 1 s kept), so the stop came about 2.5 s after the last word. Words exactly right ("So this is running with the fan and the tap going and I'm going to stop here."). **The automatic stop in noise is confirmed.**
+
+
+## Card 26h: listen to a note, fix the words, write it out again, remove the recording (2026-11-16, JVM only so far)
+
+Built on the PC. **No phone check has been run; nothing was installed.** The card's "Real phone" steps are below, all still to do.
+
+- Unit tests: `ListenFixRulesTest` (13) and `ListenAndFixTest` (21) added. Full run: 1005 tests, 0 failed, 1 skipped (baseline 971, 1 skipped). `assembleDebug` builds (without the sherpa AAR, as by default).
+- Playback route: `MediaPlayer` over an in-memory `MediaDataSource`; the `AudioTrack` fallback is built behind the same interface and is chosen only when `MediaPlayer` refuses the recording. The event `AUDIO STARTED` n2 says which ran (1 or 2). Neither has been heard yet.
+
+To do on the S25 Edge (owner, one step at a time; write each result here):
+1. Record "Total Wine has the Cavit Pinot Grigio for eleven ninety nine". In Stash, tap Listen on the note. Does it play, and is it clear? (n2 of `AUDIO STARTED`: which route.)
+2. Looks wrong: change "Cabot" to "Cavit" with the "Remember" line ticked, Save. Record the sentence again: the new note says Cavit.
+3. Listen on the speaker, then with the phone to the ear or on headphones: note which output Android chose and whether that is what he expected.
+4. While it plays: press Home (it stops); turn the screen off (it stops); open recent apps (the Stash card shows nothing); try a screenshot (refused). Also a call or an alarm while it plays (it stops).
+5. Mark the note Private: the control is hidden ("Private recording · Show") until Show; after Home and back it is hidden again.
+6. Import the tiny pack beside base: **Try the other model** appears. Known gap: the engine still picks base first, so expect "The same words came out." (see the card's "What was built"); check, then decide whether the pass should name a pack.
+7. Remove the recording from the panel: the words stay; `adb shell run-as app.stash ls files/att | wc -l` drops by one; the history says "Recording removed on <date>".
+8. At 200% font size and with TalkBack: Listen, Back 5 s, Save, Looks wrong and Remove are reachable and named.
+9. A note that "could not be written out" shows Listen and Try again; a note with "No words heard" shows Listen and Remove (Remove asks "This note is only this recording. Remove the note?").
+10. A long (2 to 3 minute) note: the position bar moves, Back 5 s works, the sound ends by itself and the button goes back to "Listen".

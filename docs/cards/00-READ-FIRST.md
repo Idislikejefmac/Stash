@@ -60,6 +60,7 @@ Trips built from notes are derived in the same way. Pictures and watch definitio
 app/src/main/java/app/stash/
   capture/     capture screen, tones, InboundSink                      (exists; sink from card 13)
   speech/      SpeechEngine and the Android on-device recogniser        (exists)
+  audio/       recorder, stored format, playback of a note's recording  (26a, 26b, 26h)
   triggers/    notification action, tile, boot receiver                (exists)
   data/        Room entities, DAOs, database, repositories, Container, Capabilities  (reshaped by card 01)
   domain/      pure Kotlin: kinds, date expressions, checks, projection rules, task rules,

@@ -86,3 +86,41 @@ A page for one note; card 09's capture page will later show the same panel (see 
 - Do not pass sound or decrypted bytes through an `Intent` or saved state; hand around ids only.
 
 **Suggested builder: Sonnet.** Compose wiring over repository calls that 26c and 26f already tested; the two destructive actions are single, confirmed calls. Give it to Opus instead if 16d has not been built, because then this card also sets the window flag and the debug toggle.
+
+
+## What was built, and what differs
+
+Built 2026-11-16 on the PC (JVM and Robolectric tests only; nothing installed, no phone check run).
+
+**Files added**
+- `audio/NotePlayback.kt` (the interface, `PlaybackState`, `PlayStatus`; no Android import), `audio/MediaNotePlayback.kt` (the real player).
+- `domain/ListenFix.kt` (pure Kotlin: `ListenWords`, `AgainRules`, `RemoveRules`, `RememberRules`, `HowWritten`, `HistoryRules`, `RecordedRowRules`).
+- `ui/audio/ListenFixHost.kt` (the interface the composables use, and `RepositoryListenFixHost`), `ListenSession.kt` (which Private recordings are shown, which panel is open), `NoteRecording.kt` (the one composable that plays stored sound), `ListenFixController.kt` (the panel's behaviour), `LooksWrongPanel.kt`, `RecordedNoteRow.kt`.
+- Tests: `ListenFixRulesTest` (13, JVM) and `ListenAndFixTest` (21, Robolectric with real Room and encrypted files, a fake player and a fake model id).
+
+**Files changed**
+- `data/Container.kt`: `Container.notePlayback`; `Repository.saveFixedWords` and `Repository.recordingRemovedAt`; the "remember a correction" part of `correctWord` is now one private function used by both.
+- `ui/MainViewModel.kt` (`listen`, `listenHost`; `deleteNote` stops playback), `ui/MainActivity.kt` (`onStop` calls `vm.listen.onStop()`; the row; the panel overlay), `capture/SavedNote.kt` (`WordsLater.GAVE_UP_LINE`), `audio/AudioDecoder.kt` (`BytesSource` is `internal` so the player shares it).
+- Docs: this file, `EXPERIMENT_LOG.md`, the index (build status), and the lines the index lists for 26h in `02-app-gate.md` (item 3a and the unit check), `09-attention-and-repair.md` (item 5) and `00-READ-FIRST.md` (the `audio/` line).
+
+**Playback route chosen: `MediaPlayer` over an in-memory `MediaDataSource`, with the card's fallback built behind the same interface.** `MediaPlayer` first (speech content type, media usage, audio focus requested; a refusal to prepare, or a length it cannot learn, falls through). Fallback: `AudioDecoder` to 16 kHz samples, played through a static `AudioTrack`. Which one ran is in the event `AUDIO STARTED` (n2: 1 `MediaPlayer`, 2 `AudioTrack`); a failure is `AUDIO FAILED` n1 301 (cannot be read), 302 (cannot be decoded), 303 (out of memory). **Neither route has run on a phone yet**: the JVM cannot play sound, so the real player is only compiled, not exercised. The card's confidence ("medium to high") for Ogg Opus from a `MediaDataSource` is therefore unchanged.
+
+**Where it differs from the card, and why**
+- **`openRecording`, not `openBytes`.** `openBytes` refuses recordings at run time (26c). The player calls `AttachmentRepository.openRecording` and lives in `audio/`, where the source-scan test allows it. The UI hands ids to it. The scan test is not loosened.
+- **The player is given the recording's mime** (`play(attachmentId, mime)`), because the decode fallback needs it; the control has it from `RecordingInfo`.
+- **"Recording missing" shows when Listen is tapped and the recording cannot be opened**, not while the row is drawn: opening every recording to check it would decrypt all of them and defeat the Private "Show" rule.
+- **The panel is drawn inside `MainActivity`'s window, not in a dialog**, so it has `FLAG_SECURE`. Both questions ("Remove this recording?") are inline for the same reason. A test scans the panel for dialogs.
+- **"Looks wrong" is shown only for a note that has words** and is not being written out. A note with no words has Listen and its one way out (Try again after "I couldn't write this one out"; Remove after "No words heard"), as item 10 lists. Letting him type words into a note that is still waiting to be written out could be overwritten by the first writing-out; that is why.
+- **The row keeps 26g's lines** ("Voice note, 0:12 · Writing it out…" and its siblings) and adds the buttons after them, instead of rewording them ("Not written out yet · Listen" is the line plus the Listen control).
+- **"Try the other model" is offered when two packs are installed, but the engine still chooses a pack by its own order (base first, memory permitting, `PackChoice`).** So with both packs installed the button runs the same model unless memory forces tiny. Making it use the other pack needs a way to name a pack in a request (`TranscribeOptions` and the pass), which is card 26d/26f territory and was not done. The panel then says "The same words came out." Until that is built the button is honest about the result but not about the model; say so to the owner when checking the "Real phone" step for it.
+- **Several single-word changes in one Save**: `CorrectionLearner.learn` finds one stretch (up to three words) per edit, so one "Remember" line at most is shown. Two separate fixes in one save learn one rule; the other change is kept in the words only.
+- **A rule that "Correct a word" would refuse is refused here too** (an everyday word such as "for", or a change that makes a number): the line is shown ticked but the rule is not made. This is the 2026-11-13 owner decision applied to both paths.
+- **Closing the panel stops the sound**, and so does deleting a note (any note). Playing is not stopped when a row scrolls out of the list.
+- **Audio focus: a loss or a transient loss stops the sound; a request to duck does not.** Ducking is ignored so that a notification chirp does not end a recording.
+- **No `AppLock`** exists (card 02), so `ListenSession.onLock()` is written and tested but nothing calls it yet; card 02's text now says to.
+- **`WordsLater.GAVE_UP_LINE` is back to the card's wording**: "Saved. I couldn't write this one out; you can listen to it in Stash."
+
+**Not done**
+- No real-phone check of any kind (list in the experiment log, "Card 26h").
+- The decode fallback and the screen-off receiver are untested on a phone. The position bar's 250 ms ticker is untested on a long note.
+- The doubtful-words mark (26i), storage totals (26j), a page for one note: out of scope, as the card says.

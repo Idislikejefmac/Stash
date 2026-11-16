@@ -71,6 +71,8 @@ import app.stash.domain.Searcher
 import app.stash.domain.CloseSetting
 import app.stash.domain.TaskLabels
 import app.stash.domain.PictureWords
+import app.stash.ui.audio.LooksWrongPanel
+import app.stash.ui.audio.RecordedNoteRow
 import app.stash.ui.pictures.NotePictures
 import app.stash.ui.pictures.PictureViewer
 
@@ -82,6 +84,8 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // Private pictures are hidden again, the viewer closes and every decoded picture is forgotten (card 16d).
         vm.pictures.onStop()
+        // Private recordings are hidden again, the panel closes and the sound stops (card 26h items 2 and 4).
+        vm.listen.onStop()
     }
 
     override fun onResume() {
@@ -129,6 +133,7 @@ private fun App(vm: MainViewModel) {
     val openRequest by vm.openRequest.collectAsState()
     var showReview by remember { mutableStateOf(false) }
     val viewing by vm.pictures.viewer.collectAsState()
+    val panelFor by vm.listen.openPanel.collectAsState()
     // A tap on a reminder: "To handle", or the weekly review (docs/cards/06 item 11).
     androidx.compose.runtime.LaunchedEffect(openRequest) {
         when (openRequest) {
@@ -181,6 +186,8 @@ private fun App(vm: MainViewModel) {
     }
     // The full-screen picture viewer, over the list (card 16d item 5).
     viewing?.let { v -> PictureViewer(v.captureId, v.pictureId, vm.pictureHost, onClose = { vm.pictures.closeViewer() }) }
+    // The "Looks wrong" panel, over the list (card 26h item 5). Inside this window, so it is secure like the rest.
+    panelFor?.let { id -> LooksWrongPanel(id, vm.listenHost, vm.listen, onClose = { vm.listen.closePanel() }) }
     }
 }
 
@@ -239,6 +246,7 @@ private fun AskScreen(vm: MainViewModel) {
 private fun NotesScreen(vm: MainViewModel) {
     val notes by vm.notes.collectAsState()
     val shownPrivate by vm.pictures.shownPrivate.collectAsState()
+    val shownRecordings by vm.listen.shownPrivate.collectAsState()
     val adding by vm.adding.collectAsState()
     val pictureMessage by vm.pictureMessage.collectAsState()
     // The note a picture is being picked for (an id only).
@@ -324,16 +332,16 @@ private fun NotesScreen(vm: MainViewModel) {
                             )
                             Text(bits.joinToString(", "), style = MaterialTheme.typography.bodySmall)
                         }
-                        // Card 26f: a recorded note waiting for its words says so, in plain words (no notification).
-                        // Card 26g item 13: with no words yet it is never a blank row: "Voice note, 0:12 · Writing it out…".
+                        // Cards 26f, 26g and 26h: a recorded note's status line, its Listen control and what can be done now.
                         val hasWords = n.capture.text.isNotBlank()
-                        val waitingForWords = n.capture.transcribeState != null && !hasWords
-                        val recordingMs by androidx.compose.runtime.produceState<Long?>(null, n.capture.id, waitingForWords) {
-                            value = if (waitingForWords) vm.recordingMs(n.capture.id) else null
-                        }
-                        val transcribeLine = app.stash.pipeline.TranscribeNotice.voiceNoteRow(n.capture.transcribeState, hasWords, speechReady, recordingMs)
-                        if (transcribeLine != null) Text(transcribeLine, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("voice-note-row"))
-                        else filingNote(n)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        RecordedNoteRow(
+                            captureId = n.capture.id, updatedAt = n.capture.updatedAt, sensitive = n.capture.sensitive,
+                            hasWords = hasWords, transcribeState = n.capture.transcribeState, speechReady = speechReady,
+                            shown = n.capture.id in shownRecordings, host = vm.listenHost,
+                            onShowPrivate = { vm.listen.showPrivate(n.capture.id) },
+                            onLooksWrong = { vm.listen.openPanel(n.capture.id) },
+                        )
+                        if (hasWords || n.capture.transcribeState == null) filingNote(n)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                         if (n.capture.rawText != n.capture.text && !n.capture.sensitive) Text("Heard: ${n.capture.rawText}", style = MaterialTheme.typography.bodySmall)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             PrivateLabel(n.capture.sensitive, Modifier.weight(1f))

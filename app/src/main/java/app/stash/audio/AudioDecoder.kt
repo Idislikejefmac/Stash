@@ -109,7 +109,7 @@ class AudioDecoder : Decoder {
 }
 
 /** The recording's bytes as a seekable source for MediaExtractor; nothing touches storage. */
-private class BytesSource(private val b: ByteArray) : MediaDataSource() {
+internal class BytesSource(private val b: ByteArray) : MediaDataSource() {
     override fun getSize(): Long = b.size.toLong()
     override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
         if (position >= b.size) return -1
