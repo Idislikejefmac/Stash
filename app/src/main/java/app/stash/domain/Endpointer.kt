@@ -9,8 +9,8 @@ enum class EndPause(
     /** 2026-11-16: the line under the meter while recording, so nobody has to guess whether the note ends by itself. */
     val recordingHint: String,
 ) {
-    SHORT(2_500L, "2.5 seconds", "Stops by itself when you pause."),
-    LONG(5_000L, "5 seconds", "Stops by itself when you pause."),
+    SHORT(2_500L, "2.5 seconds", "Tap Done to finish, or just stop talking: it ends after a 2.5-second pause."),
+    LONG(5_000L, "5 seconds", "Tap Done to finish, or just stop talking: it ends after a 5-second pause."),
     ONLY_DONE(null, "Only when I tap Done", "Tap Done when you've finished.");
 
     companion object {

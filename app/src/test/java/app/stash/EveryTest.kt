@@ -24,10 +24,11 @@ class EveryTest {
     }
 
     @Test fun theRecordingHintMatchesThePauseSetting() {
-        assertEquals("Stops by itself when you pause.", app.stash.domain.EndPause.SHORT.recordingHint)
-        assertEquals("Stops by itself when you pause.", app.stash.domain.EndPause.LONG.recordingHint)
+        assertEquals("Tap Done to finish, or just stop talking: it ends after a 2.5-second pause.", app.stash.domain.EndPause.SHORT.recordingHint)
+        assertEquals("Tap Done to finish, or just stop talking: it ends after a 5-second pause.", app.stash.domain.EndPause.LONG.recordingHint)
         assertEquals("Tap Done when you've finished.", app.stash.domain.EndPause.ONLY_DONE.recordingHint)
-        for (p in app.stash.domain.EndPause.entries) assertEquals(p.pauseMs != null, p.recordingHint.startsWith("Stops by itself"))
+        // The line names the same length as the setting's label.
+        for (p in app.stash.domain.EndPause.entries) if (p.pauseMs != null) assertTrue(p.recordingHint.contains(p.label.removeSuffix(" seconds") + "-second"))
     }
 
     @Test fun theOldTestWasAlwaysFalse() {
