@@ -47,3 +47,32 @@ New capabilities. A download card (26l). Changing what is recorded or kept.
 - Two cards mention the microphone ("Voice notes" and "Keep the recording"). That is one capability doing one thing each: taking a note by voice, and keeping its sound. Keep them two cards of five lines; do not merge them into one of eight.
 
 **Suggested builder: Sonnet.** Copying fixed text into an existing structure, with a test that already exists.
+
+## What was built, and what differs
+
+Built 2026-11-24 on the PC (JVM and Robolectric tests only; nothing installed, no phone check run). No new dependency, no schema change, no new `Outbound` kind, no new preferences file.
+
+**Files changed**
+- `domain/ExplanationTexts.kt`: `CardLive` gains `modelName`, `modelReady`, `lockedMicBlocked`, `lockedAskUnlock`, `writtenOutOnlyOpenOrCharging` and `CardLive.kbPerMinute`. The `VOICE_RECORDING` card adds the locked-phone sentence or the screen-off sentence to "What it costs" only when true. New `RecordingCard`: the state line, the variant sentences, and the first-use rule `askBeforeRecording`.
+- `ui/SpeechModelSettings.kt`: 26j's `VoiceRecordingSwitchRow` is replaced by `VoiceRecordingCard`, an `ExplanationCard` with the state line. Turning it on without the Microphone permission asks for it; refused, the line says so and the switch stays off. 26j's other Voice notes items are unchanged.
+- `ui/MainViewModel.kt`: `cardLive()` fills the new slots (the model's name from the installed pack, `speechModelReady`, the locked-microphone setting and choice, check C1's outcome).
+- `capture/CaptureActivity.kt`: a new phase, `EXPLAIN`. When a note would be recorded and the card is due, the card is shown with **Turn on** / **Not now** before anything listens. Turn on records this note and is remembered for good. Not now turns the switch off, takes this note as a quick note, and is remembered for a month (card 23's `FirstUseStore`). 26g's one-time line after the first recorded note is removed (`WordsLater.FIRST_TIME_LINE` deleted).
+- `capture/SavedNote.kt`, `ui/MainActivity.kt` (comments only), tests: `RecordingExplanationTest` (11, new), `VoiceRouteTest` (the assertion on the removed line dropped).
+
+**Where it differs from the card**
+- Item 3: the card is drawn in Settings → **Voice notes**, where card 26j moved the switch, not in "What Stash may use". It is not drawn twice.
+- Item 3, first use: the card is shown only if no recording has been made yet. The flag 26g set when its one-time line was shown (`recording_notice_shown`) now means "a recording has been made". It is set by either answer on the card and after every recorded note. So **the owner, who has had recordings since 2026-11-13, will not see the first-use card**; he reads it in Settings. Because "Not now" also sets the flag, the card is not shown again a month later either: after "Not now" the switch is off, and turning it back on happens in Settings, where the card is. Without this, he would be asked whether to keep recordings on his next note, after 26g had already turned them on.
+- Item 3, first use: the card on the capture screen leaves out the counts (there are none before the first recording, and the screen may be over the lock screen). It shows the size a minute and the model's size.
+- Item 4: nothing to do. Card 23 already wrote "your voice and any recording of it" in "Never sent". No row was added.
+- Item 5: the no-model state line does not carry an "Add the speech model" button. The speech model line directly above the card in Voice notes already has that button.
+- Item 6: check C2 passed on the S25 Edge, but a phone can be found to block the locked microphone at run time (26g). The locked sentence follows that remembered fact, so it appears on any phone where recording was blocked while locked. The screen-off sentence follows check C1's outcome constant: it is shown only for J3 (written out only while Stash is open or the phone is charging). It is not shown when locked notes are not recorded at all, because no note is then recorded while locked.
+
+**Sentences not from `docs/EXPLANATION_CARDS.md` (OWNER REVIEW, marked in the code)**
+1. When the locked microphone is blocked **and** "When the phone is locked" is "Ask me to unlock first", the page's sentence ("From a locked phone, a note is written down by the phone as you speak and is not recorded.") is untrue: Stash asks to unlock. In its place: "From a locked phone, Stash asks you to unlock first to keep a recording. A quick note instead is written down by the phone and not recorded."
+2. State line with no recordings yet: "On · no recordings yet · <model>" (the card gives only the form with a count).
+3. Card 23's permission state lines are reused for this card ("Not working yet: the Microphone permission is not allowed." and "The Microphone permission was not allowed, so this stays off.").
+
+**Sentences kept as written but worth the owner's eye** (true of the build as far as the code shows, but loosely worded):
+- "kept until you delete the note or the recording": a deleted note's recording stays in the bin (counted in Settings) until the purge, up to 30 days later.
+- "They are never sent to a model … Stash's own speech model writes them out on the phone": "sent" means leaving the phone; the on-phone speech model does read them.
+- Voice notes card: "The microphone is used only while the "Listening" or "Recording" screen is showing." Leaving the screen while recording keeps the microphone open for up to 0.8 s before the note is saved (26g's grace period).

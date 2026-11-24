@@ -1,11 +1,12 @@
-# Handoff (updated 2026-11-24: cards 26h, 26j and 23 built, not yet phone-checked)
+# Handoff (updated 2026-11-24: cards 26h, 26j, 23 and 26k built; 26k not yet phone-checked)
 
 **Read this first (2026-11-24).** Parts of this page below are older and partly stale. Since 2026-11-16:
 - **Card 26h** (listen to a note, fix its words, write it out again, remove the recording) is **built** (commit `f81d629` on branch `card-26h`), PC tests only. **Not yet phone-checked**: the ten steps are in `docs/EXPERIMENT_LOG.md`, "Card 26h".
 - **Card 26j** (Settings, Voice notes: recordings line, speech model, what is waiting, the switch and choices, "Recordings never leave this phone", "Delete recordings, keep the words") is **built**, PC tests only, not committed. **Not yet phone-checked**: the steps are in `docs/EXPERIMENT_LOG.md`, "Card 26j"; the card's "What was built, and what differs" lists the deviations. Section C (what card 10 must do) is documentation only.
 - The "waiting" states the Settings lines count come from card 26f (`PENDING`, `RETRY`, `GAVE_UP`).
 - **Card 23** (explanation cards in Settings, "What leaves my phone", first-use card on the main screen's camera button, `ProviderFacts`) is **built**, PC tests only, not committed. Built before cards 04 and 02, so: the hosted model's card says "Nothing yet" (nothing is actually sent in this build), the screen sits inside `MainActivity` as the app-gate stopgap, and several sentences of `docs/EXPLANATION_CARDS.md` were left out or replaced; the list, the added wording for the owner to review, and the hooks for 26k and 16k are in the card's "What was built, and what differs". Phone steps: `docs/EXPERIMENT_LOG.md`, "Card 23".
-- Unit tests at the last full run (2026-11-24, by the card 23 agent): **1034 pass, 0 fail, 1 skipped** (1016 before card 23). Not installed on the phone since 2026-11-16; the phone's build does not yet have 26h or 26j.
+- **Card 26k** ("Keep the recording" as an explanation card in Settings → Voice notes, with the state line "On · N recordings, size · <model>"; the card before the first recording on the capture screen, replacing 26g's one-time line; the locked-phone and screen-off sentences only when true) is **built**, PC tests only, not committed. "What leaves my phone" is unchanged (no row; card 23 already named recordings in "Never sent"). The owner will not see the first-use card (he has had recordings since 26g). Deviations and the OWNER REVIEW sentences are in the card's "What was built, and what differs"; phone steps in `docs/EXPERIMENT_LOG.md`, "Card 26k".
+- Unit tests at the last full run (2026-11-24, by the card 26k agent): **1045 run, 0 fail, 1 skipped** (card 23's agent reported 1034; card 26k added 11). Not installed on the phone since 2026-11-16; the phone's build does not yet have 26h or 26j.
 - Before the first install of 26h/26j: take a safety copy of the database (`C:\jeffsource\stash-safety-26j\`); install over the top, never uninstall. Before 26j step 3 (the one-day bulk delete) take another.
 
 Read this first in a new session, then `docs/DECISIONS.md` (D77 to D84), the "Card 26g" section at the end of `docs/EXPERIMENT_LOG.md`, `docs/cards/26g-capture-with-recording.md` (including its "What was built, and what differs") and `docs/LICENSES.md`. The owner's memory notes are loaded automatically (`MEMORY.md`).
@@ -79,7 +80,7 @@ Developer-side:
 - 26g follow-ups the subagent left: edits listed in the card 26 index for `00-READ-FIRST.md`, `13-capture-pipeline.md`, `PROVIDERS.md`, `DESIGN.md`; card 26h should restore "you can listen to it in Stash" in the could-not-write line; two copies of the audio are held while recording (about 11.5 MB at 3 minutes).
 - Docs still saying "audio is never stored" must be corrected as cards are built (listed in the card 26 index).
 - Eigen 3.4.0 is MPL-2.0 (not confirmed compiled in); lawyer review Q48 (Google SDK-licence libraries); Q35 (picture text to a hosted model, card 16j) unanswered.
-- Not buildable yet: card 04 (needs an API key), 26k and 26l (26h and 26j are built as of 2026-11-24; 26i is optional), 16h to 16l, later cards 09, 10, 02, 14, 17 to 21 (card 23 was built 2026-11-24, ahead of 04 and 02).
+- Not buildable yet: card 04 (needs an API key), 26l (26h, 26j and 26k are built as of 2026-11-24; 26i is optional), 16h to 16l, later cards 09, 10, 02, 14, 17 to 21 (card 23 was built 2026-11-24, ahead of 04 and 02).
 
 ## Cleanup when the spike is closed (the owner agreed to restore these)
 - Phone screen timeout was raised from 300000 to 600000 ms; **restore to 300000** (`adb shell settings put system screen_off_timeout 300000`) and tell the owner.

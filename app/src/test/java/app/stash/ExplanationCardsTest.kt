@@ -133,6 +133,19 @@ class ExplanationCardsTest {
 
     // ------------------------------------------------------------------ the header and "Turn everything off"
 
+    @Test fun withTheSwitchOnButNoKeyNothingIsSaidToLeave() {
+        val switches = MemorySwitches()
+        LeavesMyPhone.sendingCapabilities.forEach { switches.setSwitch(it, true) }
+        switches.setSwitch(Capability.PICTURE_TEXT, false)
+        val caps = Capabilities(switches, PermissionCheck { true })
+        val noKey = leavesModel(caps, MemoryOutboundCounter(), Providers.ANTHROPIC, nov24, utc, keyAdded = false)
+        assertEquals("Nothing leaves your phone.", noKey.header.bold)
+        assertTrue(noKey.rows.none { it.on })
+        assertTrue(noKey.rows.all { it.state == LeavesMyPhone.NO_KEY_STATE })
+        val withKey = leavesModel(caps, MemoryOutboundCounter(), Providers.ANTHROPIC, nov24, utc, keyAdded = true)
+        assertTrue(withKey.rows.all { it.on })
+    }
+
     @Test fun withEverySendingCapabilityOffTheHeaderSaysNothingLeavesAndThePosterRefusesEveryKind() {
         val switches = MemorySwitches()
         LeavesMyPhone.sendingCapabilities.forEach { switches.setSwitch(it, false) }

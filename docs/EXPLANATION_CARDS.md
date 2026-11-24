@@ -44,6 +44,10 @@ Variants, shown only when they are true:
 
 > *(only if the lock-screen check failed, card 26a)* Added to "What it costs": **From a locked phone, a note is written down by the phone as you speak and is not recorded.** Unlock first to keep a recording.
 
+> *(added by card 26k, for the owner to review: the same case when "When the phone is locked" is "Ask me to unlock first")* Added to "What it costs": **From a locked phone, Stash asks you to unlock first to keep a recording.** A quick note instead is written down by the phone and not recorded.
+
+> *(state line, card 26k)* **On · 214 recordings, 34 MB · Moonshine base**; with none yet, **On · no recordings yet · Moonshine base** (added by card 26k, for the owner to review); **Off**.
+
 > *(only if recordings are not written out with the screen off, card 26f)* Added to "What it costs": **A note recorded while the phone is locked is sometimes not written out until you next open Stash or charge the phone.** It is saved and can be played meanwhile.
 
 When he removes recordings:

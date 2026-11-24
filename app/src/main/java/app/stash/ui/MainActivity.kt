@@ -146,6 +146,12 @@ private fun App(vm: MainViewModel) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
+            // Labels of the bar are capped at 1.3 times the text size so five words fit on one line each at 200% text
+            // (the rest of the app still follows the owner's size).
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, minOf(density.fontScale, 1.3f)),
+            ) {
             NavigationBar {
                 listOf("Ask", "Notes", "To handle", "Readings", "Settings").forEachIndexed { i, label ->
                     NavigationBarItem(
@@ -160,6 +166,7 @@ private fun App(vm: MainViewModel) {
                         },
                     )
                 }
+            }
             }
         },
     ) { pad ->

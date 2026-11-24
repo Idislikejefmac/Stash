@@ -75,7 +75,7 @@ Revisions 2 and 3 added designs for trips and a leaving list, pictures and scann
 | 15b.8 | [26h On a note: listen, fix the words, write it out again, remove the recording](docs/cards/26h-listen-and-fix.md) — **built 2026-11-16, PC tests only; phone checks not yet run** | 26c, 26f, 26g (16d for the pattern) | Yes | No |
 | 15b.9 | [26j Recordings in Settings: space used, deleting many, what backup needs](docs/cards/26j-recordings-storage-and-delete.md) — **built 2026-11-24, PC tests only; phone checks not yet run** | 26c, 26f | Yes, over a week | No |
 | any time after 26f | [26i ◆ A mark on notes whose words may be wrong](docs/cards/26i-doubtful-words.md) | 26c, 26f (26h for the mark) | Yes, over a fortnight | No |
-| after 23 | [26k Recordings: explanation card, "What leaves my phone"](docs/cards/26k-recording-explanations.md) | 23, 26g | Yes | No |
+| after 23 | [26k Recordings: explanation card, "What leaves my phone"](docs/cards/26k-recording-explanations.md) — **built 2026-11-24, PC tests only; phone checks not yet run** | 23, 26g | Yes | No |
 | not scheduled | [26l ◆ Later: getting the speech model onto other people's phones](docs/cards/26l-model-delivery.md) | 26d, a new decision (13 and 23 for a download) | Yes | No |
 | 16 | [21 Barcodes and QR codes](docs/cards/21-codes.md) | 16a, 16b, 16c, 16e | Yes | No |
 | 17 | [17 Trips built from notes](docs/cards/17-trips-from-notes.md) | 01, 03, 13, 08 | Yes, on outings | No (better with) |

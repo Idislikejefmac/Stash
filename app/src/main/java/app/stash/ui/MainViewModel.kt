@@ -360,6 +360,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun buildLeaves() = app.stash.ui.explain.leavesModel(
         container.capabilities, container.outboundCounter, provider, System.currentTimeMillis(), java.time.ZoneId.systemDefault(),
+        keyAdded = settings.apiKey != null,
     )
 
     fun refreshLeaves() { leaves.value = buildLeaves() }

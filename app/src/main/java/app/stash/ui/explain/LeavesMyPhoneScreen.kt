@@ -56,8 +56,8 @@ data class LeavesModel(
     val recheckLine: String?,
 )
 
-fun leavesModel(caps: Capabilities, counter: OutboundCounter, provider: ProviderFacts, nowMs: Long, zone: ZoneId): LeavesModel {
-    val rows = LeavesMyPhone.rows({ caps.isOn(it) }, { counter.stats(it) }, provider.name, nowMs, zone)
+fun leavesModel(caps: Capabilities, counter: OutboundCounter, provider: ProviderFacts, nowMs: Long, zone: ZoneId, keyAdded: Boolean = true): LeavesModel {
+    val rows = LeavesMyPhone.rows({ caps.isOn(it) }, { counter.stats(it) }, provider.name, nowMs, zone, keyAdded)
     val live = CardLive(provider = provider.name, termsLink = provider.termsLink)
     val readerOn = caps.isOn(Capability.PICTURE_TEXT)
     val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()

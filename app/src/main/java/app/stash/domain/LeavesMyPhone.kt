@@ -40,11 +40,20 @@ object LeavesMyPhone {
         provider: String,
         nowMs: Long,
         zone: ZoneId,
+        /** False while no key for the hosted model is saved: the switch may be on, but nothing can be sent. */
+        keyAdded: Boolean = true,
     ): List<Row> = Outbound.entries.map { k ->
         val t = ExplanationTexts.row(k)
-        val on = isOn(k.capability)
-        Row(k, t.title, ExplanationTexts.destination(k, provider), t.sent, on, state(on, stats(k), nowMs, zone))
+        val switchOn = isOn(k.capability)
+        if (switchOn && !keyAdded && k.capability == Capability.HOSTED_MODEL) {
+            Row(k, t.title, ExplanationTexts.destination(k, provider), t.sent, false, NO_KEY_STATE)
+        } else {
+            Row(k, t.title, ExplanationTexts.destination(k, provider), t.sent, switchOn, state(switchOn, stats(k), nowMs, zone))
+        }
     }.sortedBy { if (it.on) 0 else 1 }
+
+    /** The switch is on but there is no key, so nothing can leave; said plainly instead of "On". */
+    const val NO_KEY_STATE = "Switch on, but no key added, so nothing is sent"
 
     /** "On · 212 this month · last today 9:14", "On · 0 this month", or "Off". */
     fun state(on: Boolean, s: OutboundStats?, nowMs: Long, zone: ZoneId): String {

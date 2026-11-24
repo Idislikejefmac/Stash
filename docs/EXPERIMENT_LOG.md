@@ -1006,3 +1006,20 @@ Installed over the top after a safety copy (`C:\jeffsource\stash-safety-23`); 63
 - ❌ At 200% the bottom tab bar labels break mid-word ("handl/e", "Readi/ngs", "Settin/gs"). Not card 23's; the main navigation. To fix (shorter labels, smaller text or scrolling tab bar).
 - ⚠️ With no API key the screen still says the hosted model is "On" and that 2 things can leave. Nothing can leave (no key, no extractor yet). The card text says "Nothing yet", so it is not false, but the rows and header should say "no key added, so nothing is sent". To do together with card 04.
 - Not checked: the first-use card on the Camera button, the card shown before a permission dialog, ask the owner whether any sentence is unclear or untrue.
+
+## Card 26k: "Keep the recording" as an explanation card, and "What leaves my phone" (2026-11-24, JVM only so far)
+
+Built on the PC. **No phone check has been run; nothing was installed.** The steps below are all still to do.
+
+- Unit tests: `RecordingExplanationTest` (11) added; one assertion of `VoiceRouteTest` (26g's one-time line, now removed) dropped. Full run: 1045 tests, 0 failed, 1 skipped (`RealPackImportTest`). No schema change, no new preferences file, no new dependency, no `Outbound` kind.
+- By reading the code: "What leaves my phone" is unchanged (no row for recordings; its "Never sent" paragraph already read "your voice and any recording of it", card 23). With every sending option off and recording on with a model, the header is "Nothing leaves your phone." (tested).
+- The owner has made recorded notes since 2026-11-13, so the phone already holds 26g's "one-time line shown" flag: **the first-use card will not appear on his phone** (it is for someone who has not had a recording made yet). To see it on the phone, a fresh install would be needed, and that is not to be done (it destroys the notes). The card can be read in Settings instead.
+- Check C1's outcome is still J1 and the locked microphone is not blocked on this phone, so neither variant sentence is shown on the owner's phone.
+
+To do on the S25 Edge (owner, **one step at a time**: give one step, wait for the reply, read the phone over adb, then the next; write each result here):
+1. Install over the top (safety copy first). Open Settings, scroll to "Voice notes": the "Keep the recording" card is there with its switch, and the state line reads "On · <count> recordings, <size> · Moonshine base". Compare the count and size with the "Recordings:" line above it.
+2. Set the font size to the largest (200%). Read the "Keep the recording" card and the "Voice notes" card (in "What Stash may use"): is any line cut off or overlapping? (`uiautomator dump`, look for each line's text.) Put the font size back afterwards.
+3. Turn "Keep the recording" off: the state line reads "Off" at once. Make a voice note: it is a quick note (words appear while speaking). Turn it on again: the state line comes back with the counts.
+4. Ask the owner whether any sentence on the two cards is unclear or untrue (especially "kept until you delete the note or the recording", "never sent to a model", and "You do not see your words while you speak"). Write his words here.
+5. Aeroplane mode for a day with recording on: voice notes are recorded, saved and written out as usual. Then record the result here; if it passes, `ExplanationTexts.AEROPLANE_TEST_PASSED` can be set to true (removing "We have not yet confirmed this on your phone model." from the Voice notes card).
+6. Not possible without a fresh install (do not do it): the first-use card before the first recording, and its "Not now" (the switch goes off, the note is a quick note).
