@@ -1023,3 +1023,14 @@ To do on the S25 Edge (owner, **one step at a time**: give one step, wait for th
 4. Ask the owner whether any sentence on the two cards is unclear or untrue (especially "kept until you delete the note or the recording", "never sent to a model", and "You do not see your words while you speak"). Write his words here.
 5. Aeroplane mode for a day with recording on: voice notes are recorded, saved and written out as usual. Then record the result here; if it passes, `ExplanationTexts.AEROPLANE_TEST_PASSED` can be set to true (removing "We have not yet confirmed this on your phone model." from the Voice notes card).
 6. Not possible without a fresh install (do not do it): the first-use card before the first recording, and its "Not now" (the switch goes off, the note is a quick note).
+
+## Cards 23 and 26k: second round on the phone (2026-11-24, build 9a23fcb, driven over adb by the assistant)
+
+Installed over the top after a safety copy (`C:\jeffsource\stash-safety-26k`); 63 note lines before and after; app running.
+
+- ✅ "No key" wording: with the switch on and no key, both rows read "Switch on, but no key added, so nothing is sent" and the header reads "Nothing you chose to send leaves your phone. One thing leaves by itself: see below." (test `withTheSwitchOnButNoKeyNothingIsSaidToLeave`).
+- ✅ Tab bar at 200% text: Ask, Notes, To handle, Readings, Settings all show whole words ("To handle" wraps between its words). Bar labels are capped at 1.3 times text size; the rest of the app follows the owner's size.
+- ✅ Totals line "Recordings: 67, 17 min, using 1.5 MB (includes 1 in the bin)" (one decimal under 10 MB).
+- ✅ 26k card "Keep the recording" in Settings, Voice notes, at 200%: readable, nothing cut off; state line "On · 67 recordings, 1.5 MB · Moonshine base" matches the totals line.
+- ✅ Check of the card's claim "encrypted": a stored recording in `files/att` begins with the header "STSH" and no plain Ogg signature.
+- Not checked: switching the recording switch off and on again (a voice note then becomes a quick note); the first-use card cannot be seen without a fresh install (not done: it holds the owner's notes); ask the owner whether any sentence is unclear or untrue; the card's own wording in "What it costs" past the first lines.
