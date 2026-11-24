@@ -66,9 +66,12 @@ object RecordingsWords {
         }
     }
 
-    /** Whole megabytes, rounded; under one: "less than 1 MB" (as the pictures line says it). */
-    fun size(bytes: Long): String =
-        if (bytes < 1_048_576L) "less than 1 MB" else "${(bytes + 524_288L) / 1_048_576L} MB"
+    /** Under one: "less than 1 MB" (as the pictures line says it); under ten, one decimal ("1.5 MB"); else whole megabytes. */
+    fun size(bytes: Long): String {
+        if (bytes < 1_048_576L) return "less than 1 MB"
+        val tenths = (bytes * 10 + 524_288L) / 1_048_576L
+        return if (tenths < 100) "${tenths / 10}.${tenths % 10} MB" else "${(bytes + 524_288L) / 1_048_576L} MB"
+    }
 
     private fun recordings(n: Int) = if (n == 1) "1 recording" else "$n recordings"
 

@@ -135,6 +135,8 @@ class RecordingsStorageTest {
     @Test fun theWordingOfTheLines() {
         assertEquals("Recordings: 214, 3 h 12 min, using 34 MB", RecordingsWords.totalsLine(214, (3 * 3600 + 12 * 60) * 1000L, 34L * 1_048_576L, 0))
         assertEquals("Recordings: none yet", RecordingsWords.totalsLine(0, 0, 0, 0))
+        assertEquals("1.5 MB", RecordingsWords.size(1_530_172L)); assertEquals("9.9 MB", RecordingsWords.size(10_400_000L))
+        assertEquals("10 MB", RecordingsWords.size(10_485_760L)); assertEquals("2.0 MB", RecordingsWords.size(2_097_152L))
         assertEquals("12 min", RecordingsWords.length(12 * 60_000L)); assertEquals("40 s", RecordingsWords.length(40_000))
         assertEquals("2 recordings are waiting to be written out", RecordingsWords.waitingLine(2))
         assertEquals("1 recording is waiting to be written out", RecordingsWords.waitingLine(1))
