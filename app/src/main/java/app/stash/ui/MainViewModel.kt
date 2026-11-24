@@ -291,6 +291,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         notificationEnabled.value = settings.notificationEnabled
         lockedMicBlocked.value = settings.lockedMicBlocked // the capture screen may have set it
         refreshSpeechReady()
+        refreshLeaves()
     }
 
     // --- card 26g: the voice-note settings ---
@@ -328,6 +329,54 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { container.transcriber.availability() == app.stash.speech.Availability.Ready }.getOrDefault(false)
             }
         }
+    }
+
+    // --- card 23: explanation cards, first use, "What leaves my phone" ---
+
+    val provider: app.stash.model.hosted.ProviderFacts get() = app.stash.model.hosted.Providers.current
+
+    /** The live values the cards fill in, from what the screen already holds. */
+    fun cardLive(): app.stash.domain.CardLive {
+        val totals = recordingsOverview.value.totals
+        return app.stash.domain.CardLive(
+            provider = provider.name,
+            termsLink = provider.termsLink,
+            recordingRoute = container.capabilities.isOn(Capability.VOICE_RECORDING) && speechModelReady.value,
+            recordingKbPerMinute = (recordingQuality.value.format.approxBytesPerMinute + 5_000) / 10_000 * 10,
+            recordingsCount = totals.count,
+            recordingsBytes = totals.bytes,
+            modelMegabytes = speechModel.value.installed?.megabytes,
+            lockScreenFirstTask = nudge.value.lockScreenFirstTask,
+        )
+    }
+
+    val leaves = MutableStateFlow(buildLeaves())
+
+    private fun buildLeaves() = app.stash.ui.explain.leavesModel(
+        container.capabilities, container.outboundCounter, provider, System.currentTimeMillis(), java.time.ZoneId.systemDefault(),
+    )
+
+    fun refreshLeaves() { leaves.value = buildLeaves() }
+
+    /** "Turn everything off": every sending capability off in one tap; the app keeps working on the phone. */
+    fun turnEverythingOff() {
+        app.stash.domain.LeavesMyPhone.turnEverythingOff { c, on -> container.capabilities.setSwitch(c, on) }
+        refreshCapabilities()
+    }
+
+    /** Item 4: should the card be shown before this capability is first used? */
+    fun firstUseDue(c: Capability): Boolean =
+        app.stash.domain.FirstUse.shouldShow(container.firstUse.turnedOnAt(c), container.firstUse.notNowAt(c), System.currentTimeMillis())
+
+    fun firstUseTurnOn(c: Capability) {
+        container.firstUse.turnedOn(c, System.currentTimeMillis())
+        setCapability(c, true)
+    }
+
+    /** "Not now": the switch goes off, and the card is not shown again for a month. */
+    fun firstUseNotNow(c: Capability) {
+        container.firstUse.notNow(c, System.currentTimeMillis())
+        setCapability(c, false)
     }
 
     fun setCapability(c: Capability, on: Boolean) {

@@ -1,0 +1,254 @@
+package app.stash
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertTextContains
+import app.stash.data.Capabilities
+import app.stash.data.CapabilityGate
+import app.stash.data.MemoryFirstUseStore
+import app.stash.data.MemoryOutboundCounter
+import app.stash.data.PermissionCheck
+import app.stash.data.PrefsOutboundCounter
+import app.stash.domain.CardLive
+import app.stash.domain.CardState
+import app.stash.domain.Capability
+import app.stash.domain.ExplanationTexts
+import app.stash.domain.FirstUse
+import app.stash.domain.LeavesMyPhone
+import app.stash.domain.Outbound
+import app.stash.domain.OutboundRefused
+import app.stash.model.hosted.GatedPoster
+import app.stash.model.hosted.HttpPoster
+import app.stash.model.hosted.Providers
+import app.stash.ui.explain.LeavesMyPhoneContent
+import app.stash.ui.explain.leavesModel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+/** Card 23: the cards cannot be missing or blank, the screen is drawn from the register, and it cannot lie. */
+@RunWith(RobolectricTestRunner::class)
+class ExplanationCardsTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val utc: ZoneId = ZoneOffset.UTC
+    private val nov24 = 1_795_521_600_000L // 2026-11-24 12:00 UTC
+    private fun live(recording: Boolean = false, firstTask: Boolean = false) = CardLive(
+        provider = "Anthropic", termsLink = "https://example.invalid/terms", recordingRoute = recording,
+        recordingsCount = 3, recordingsBytes = 1_500_000, modelMegabytes = 141, lockScreenFirstTask = firstTask,
+    )
+
+    // ------------------------------------------------------------------ every capability and kind has its text
+
+    @Test fun everyCapabilityHasACardWithFiveNonEmptyLinesInEveryLiveState() {
+        val states = listOf(CardLive(), live(), live(recording = true, firstTask = true), live().copy(recordingsCount = null, modelMegabytes = null))
+        for (c in Capability.entries) for (l in states) {
+            val t = ExplanationTexts.of(c, l)
+            for ((name, v) in listOf("title" to t.title, "youGet" to t.youGet, "sends" to t.sends, "ifOff" to t.ifOff, "costs" to t.costs)) {
+                assertTrue("$c $name is blank", v.isNotBlank())
+            }
+            assertFalse("$c has an unfilled slot", (t.lines.map { it.second } + t.title).any { '<' in it && '>' in it })
+            assertEquals(listOf("What you get", "What it sends", "If it's off", "What it costs"), t.lines.map { it.first })
+        }
+        assertEquals("one title per capability", Capability.entries.size, Capability.entries.map { ExplanationTexts.of(it).title }.toSet().size)
+    }
+
+    @Test fun everyOutboundKindHasARowDescription() {
+        for (k in Outbound.entries) {
+            val r = ExplanationTexts.row(k)
+            assertTrue(k.name, r.title.isNotBlank() && r.sent.isNotBlank())
+            assertTrue(ExplanationTexts.destination(k, "Anthropic").isNotBlank())
+        }
+    }
+
+    /** "Adding an enum value without text fails": the text is an exhaustive `when` with no `else`, so it does not compile. */
+    @Test fun theTextsAreExhaustiveWhensWithNoElse() {
+        val src = File("src/main/java/app/stash/domain/ExplanationTexts.kt").readText()
+        val of = src.substringAfter("fun of(c: Capability").substringBefore("private fun recordings")
+        val row = src.substringAfter("fun row(kind: Outbound)").substringBefore("fun destination")
+        assertFalse("else in ExplanationTexts.of", Regex("\\belse\\s*->").containsMatchIn(of))
+        assertFalse("else in ExplanationTexts.row", Regex("\\belse\\s*->").containsMatchIn(row))
+        for (c in Capability.entries) assertTrue(c.name, "Capability.${c.name} ->" in of)
+        for (k in Outbound.entries) assertTrue(k.name, "Outbound.${k.name} ->" in row)
+    }
+
+    @Test fun nothingLeavesAndNothingAreSaidInFullNeverBlank() {
+        val t = ExplanationTexts.of(Capability.CAMERA)
+        assertEquals("Nothing leaves your phone.", t.sends)
+        assertTrue(ExplanationTexts.of(Capability.PICTURE_TEXT).costs.contains("Nothing in money"))
+    }
+
+    @Test fun voiceNotesSayWhoWritesTheWordsOutAndThatAeroplaneModeIsNotYetChecked() {
+        val quick = ExplanationTexts.of(Capability.VOICE_CAPTURE, live(recording = false)).sends
+        val rec = ExplanationTexts.of(Capability.VOICE_CAPTURE, live(recording = true)).sends
+        assertTrue(quick.contains("the phone's own speech recogniser and the sound is not kept"))
+        assertTrue(rec.contains("recorded and turned into words by Stash itself"))
+        assertTrue(rec.endsWith("We have not yet confirmed this on your phone model."))
+    }
+
+    @Test fun keepTheRecordingFillsItsFiguresAndLeavesOutWhatIsUnknown() {
+        val full = ExplanationTexts.of(Capability.VOICE_RECORDING, live()).costs
+        assertTrue(full, full.startsWith("About 90 KB of storage a minute of speech, kept until you delete the note or the recording; so far 3 recordings, "))
+        assertTrue(full.contains("The speech model, 141 MB on the phone."))
+        val bare = ExplanationTexts.of(Capability.VOICE_RECORDING, live().copy(recordingsCount = null, modelMegabytes = null)).costs
+        assertFalse(bare.contains("so far") || bare.contains("speech model"))
+    }
+
+    @Test fun theRemindersLineFollowsTheLockScreenSetting() {
+        assertTrue(ExplanationTexts.of(Capability.REMINDERS, live()).sends.endsWith("shows a count, not your words."))
+        assertTrue(ExplanationTexts.of(Capability.REMINDERS, live(firstTask = true)).sends.contains("and your first task"))
+    }
+
+    @Test fun theHostedCardSaysNothingIsSentYetAndNeverPrivate() {
+        val t = ExplanationTexts.of(Capability.HOSTED_MODEL, live())
+        assertTrue(t.youGet.startsWith("Nothing yet."))
+        assertTrue(t.sends.contains("anything marked Private"))
+        assertTrue(t.sends.contains("Anthropic, under that company's terms (https://example.invalid/terms)"))
+    }
+
+    @Test fun featureCodeHereNamesNeitherTheEngineNorTheNetwork() {
+        val files = listOf("domain/ExplanationTexts.kt", "domain/LeavesMyPhone.kt", "domain/FirstUse.kt", "ui/explain/ExplanationCard.kt", "ui/explain/LeavesMyPhoneScreen.kt")
+            .map { File("src/main/java/app/stash/$it") }
+        for (f in files) {
+            val t = f.readText()
+            for (bad in listOf("moonshine", "sherpa")) assertFalse("${f.name}: $bad", t.contains(bad, ignoreCase = true))
+            for (bad in listOf("java.net.", "HttpURLConnection", "URL(", "android.util.Log", "println(")) assertFalse("${f.name}: $bad", t.contains(bad))
+        }
+    }
+
+    // ------------------------------------------------------------------ the header and "Turn everything off"
+
+    @Test fun withEverySendingCapabilityOffTheHeaderSaysNothingLeavesAndThePosterRefusesEveryKind() {
+        val switches = MemorySwitches()
+        LeavesMyPhone.sendingCapabilities.forEach { switches.setSwitch(it, false) }
+        switches.setSwitch(Capability.PICTURE_TEXT, false)
+        val caps = Capabilities(switches, PermissionCheck { true })
+        val model = leavesModel(caps, MemoryOutboundCounter(), Providers.ANTHROPIC, nov24, utc)
+        assertEquals("Nothing leaves your phone.", model.header.bold)
+        assertEquals("Every option that sends anything is off.", model.header.rest)
+        assertTrue(model.rows.none { it.on })
+        assertTrue(model.rows.all { it.state == "Off" })
+        var connected = false
+        val counter = MemoryOutboundCounter()
+        val poster = GatedPoster(CapabilityGate(caps, counter, FakeClock()), HttpPoster { _, _, _, _ -> connected = true; "x" })
+        for (k in Outbound.entries) {
+            try {
+                poster.post(k, "https://example.invalid", emptyMap(), "{}")
+                fail("$k should be refused")
+            } catch (e: OutboundRefused) {
+                assertEquals(k, e.kind)
+            }
+            assertNull(counter.stats(k))
+        }
+        assertFalse(connected)
+    }
+
+    @Test fun theHeaderRule() {
+        assertEquals("Nothing leaves your phone.", LeavesMyPhone.header(0, readerOn = false).bold)
+        assertEquals("Nothing you chose to send leaves your phone.", LeavesMyPhone.header(0, readerOn = true).bold)
+        assertEquals("1 thing can leave your phone.", LeavesMyPhone.header(1, readerOn = true).bold)
+        assertEquals("2 things can leave your phone.", LeavesMyPhone.header(2, readerOn = false).bold)
+        assertEquals("They are listed first.", LeavesMyPhone.header(2, readerOn = false).rest)
+    }
+
+    @Test fun turnEverythingOffSetsEachSendingCapabilityOffAndNothingElse() {
+        val switches = MemorySwitches(default = true)
+        LeavesMyPhone.turnEverythingOff { c, on -> switches.setSwitch(c, on) }
+        for (c in Capability.entries) assertEquals(c.name, c !in LeavesMyPhone.sendingCapabilities, switches.isSwitchOn(c))
+        assertEquals(Outbound.entries.map { it.capability }.toSet(), LeavesMyPhone.sendingCapabilities)
+        assertTrue(Capability.HOSTED_MODEL in LeavesMyPhone.sendingCapabilities)
+        // Card 19 (watches) is not built: there is no watch worker to cancel yet.
+    }
+
+    @Test fun rowsThatAreOnComeFirstAndSayTheirCounts() {
+        val stats = mapOf(Outbound.ANSWER_QUESTION to app.stash.domain.OutboundStats("2026-11", 6, nov24 - 3 * 86_400_000L))
+        val rows = LeavesMyPhone.rows({ true }, { stats[it] }, "Anthropic", nov24, utc)
+        assertEquals("On · 0 this month", rows.first { it.kind == Outbound.EXTRACT_NOTE }.state)
+        assertEquals("On · 6 this month · last 21 Nov", rows.first { it.kind == Outbound.ANSWER_QUESTION }.state)
+        assertTrue(rows.all { it.goesTo == "Anthropic" })
+        val old = app.stash.domain.OutboundStats("2026-10", 9, nov24 - 40 * 86_400_000L)
+        assertEquals("a count from last month is not this month's", "On · 0 this month · last 15 Oct", LeavesMyPhone.state(true, old, nov24, utc))
+    }
+
+    // ------------------------------------------------------------------ the provider facts
+
+    @Test fun theProviderLineAndItsAge() {
+        val p = Providers.ANTHROPIC
+        assertEquals(
+            "Anthropic: claude-haiku-5-5. Says it does not train on what you send and keeps it for up to 30 days. " +
+                "If it flags a request as breaking its usage rules, it can keep it for up to 2 years. Checked 11 Nov 2026.",
+            p.line(),
+        )
+        assertFalse(p.needsRecheck(LocalDate.of(2027, 11, 11)))
+        assertTrue(p.needsRecheck(LocalDate.of(2027, 11, 12)))
+        assertEquals("Check Anthropic's current terms", p.recheckLine())
+    }
+
+    // ------------------------------------------------------------------ first use and the state line
+
+    @Test fun notNowIsRememberedForAMonthAndTurnOnForGood() {
+        val s = MemoryFirstUseStore()
+        val c = Capability.CAMERA
+        assertTrue(FirstUse.shouldShow(s.turnedOnAt(c), s.notNowAt(c), nov24))
+        s.notNow(c, nov24)
+        assertFalse(FirstUse.shouldShow(s.turnedOnAt(c), s.notNowAt(c), nov24 + 29L * 86_400_000L))
+        assertTrue(FirstUse.shouldShow(s.turnedOnAt(c), s.notNowAt(c), nov24 + 30L * 86_400_000L))
+        s.turnedOn(c, nov24 + 31L * 86_400_000L)
+        assertFalse(FirstUse.shouldShow(s.turnedOnAt(c), s.notNowAt(c), nov24 + 400L * 86_400_000L))
+    }
+
+    @Test fun theStateLineSaysWhenAPermissionWasRefused() {
+        val cam = "android.permission.CAMERA"
+        assertEquals("On", CardState.line(true, true, cam, true, false))
+        assertEquals("Off", CardState.line(false, false, cam, false, false))
+        assertEquals("The Camera permission was not allowed, so this stays off.", CardState.line(false, false, cam, false, true))
+        assertEquals("Not working yet: the Microphone permission is not allowed.", CardState.line(true, false, "android.permission.RECORD_AUDIO", false, false))
+    }
+
+    // ------------------------------------------------------------------ the screen (Robolectric)
+
+    @Test fun theScreenRendersCountsFromASeededOutboundCountAndAnOldCheckShowsTheRecheckLine() {
+        val ctx = TestSupport.context
+        val counter = PrefsOutboundCounter(ctx) { utc }
+        val nineFourteen = java.time.ZonedDateTime.of(2026, 11, 24, 9, 14, 0, 0, utc).toInstant().toEpochMilli()
+        repeat(3) { counter.record(Outbound.EXTRACT_NOTE, nineFourteen) }
+        val caps = Capabilities(MemorySwitches(), PermissionCheck { true })
+        val oldFacts = Providers.ANTHROPIC.copy(checkedOn = LocalDate.of(2025, 1, 1))
+        val model = leavesModel(caps, counter, oldFacts, nineFourteen + 60_000, utc)
+        compose.setContent { androidx.compose.material3.MaterialTheme { LeavesMyPhoneContent(model, {}, {}) } }
+        compose.onNodeWithTag("leaves-header").assertTextContains("2 things can leave your phone.", substring = true)
+        compose.onNodeWithTag("row-state-EXTRACT_NOTE", useUnmergedTree = true).assertTextEquals("On · 3 this month · last today 9:14")
+        compose.onNodeWithTag("row-state-ANSWER_QUESTION", useUnmergedTree = true).assertTextEquals("On · 0 this month")
+        compose.onNodeWithTag("leaves-my-phone").performScrollToNode(hasTestTag("provider-recheck"))
+        compose.onNodeWithTag("provider-recheck").assertTextEquals("Check Anthropic's current terms")
+        // The picture reader is on by default, so its paragraph is there.
+        compose.onNodeWithTag("leaves-my-phone").performScrollToNode(hasTestTag("reader-paragraph"))
+        // A row opens its card.
+        compose.onNodeWithTag("leaves-my-phone").performScrollToNode(hasTestTag("row-EXTRACT_NOTE"))
+        compose.onNodeWithTag("row-EXTRACT_NOTE").performClick()
+        compose.onNodeWithText("A model to understand your notes", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun aFreshCheckShowsNoRecheckLineAndHostedOffShowsTheRowOff() {
+        val switches = MemorySwitches().also { it.setSwitch(Capability.HOSTED_MODEL, false) }
+        val model = leavesModel(Capabilities(switches, PermissionCheck { true }), MemoryOutboundCounter(), Providers.ANTHROPIC, nov24, utc)
+        assertNull(model.recheckLine)
+        assertTrue(model.rows.all { it.state == "Off" })
+        assertEquals("Nothing you chose to send leaves your phone.", model.header.bold)
+    }
+}

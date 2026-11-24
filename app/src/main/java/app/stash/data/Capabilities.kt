@@ -99,6 +99,33 @@ class MemoryOutboundCounter(private val zone: ZoneId = ZoneId.of("UTC")) : Outbo
     override fun stats(kind: Outbound): OutboundStats? = map[kind]
 }
 
+/** Card 23 item 4: what he answered when a capability's card was shown at first use, and when. */
+interface FirstUseStore {
+    fun turnedOnAt(c: Capability): Long?
+    fun notNowAt(c: Capability): Long?
+    fun turnedOn(c: Capability, nowMs: Long)
+    fun notNow(c: Capability, nowMs: Long)
+}
+
+/** Kept in a small preferences file, `first_use`. */
+class PrefsFirstUseStore(context: Context) : FirstUseStore {
+    private val prefs = context.getSharedPreferences("first_use", Context.MODE_PRIVATE)
+    private fun get(key: String): Long? = if (prefs.contains(key)) prefs.getLong(key, 0) else null
+    override fun turnedOnAt(c: Capability) = get("${c.name}.on")
+    override fun notNowAt(c: Capability) = get("${c.name}.not_now")
+    override fun turnedOn(c: Capability, nowMs: Long) { prefs.edit().putLong("${c.name}.on", nowMs).apply() }
+    override fun notNow(c: Capability, nowMs: Long) { prefs.edit().putLong("${c.name}.not_now", nowMs).apply() }
+}
+
+class MemoryFirstUseStore : FirstUseStore {
+    private val on = mutableMapOf<Capability, Long>()
+    private val later = mutableMapOf<Capability, Long>()
+    override fun turnedOnAt(c: Capability) = on[c]
+    override fun notNowAt(c: Capability) = later[c]
+    override fun turnedOn(c: Capability, nowMs: Long) { on[c] = nowMs }
+    override fun notNow(c: Capability, nowMs: Long) { later[c] = nowMs }
+}
+
 /** Refuses a request whose capability is off, before anything is opened; counts one that is allowed. */
 class CapabilityGate(
     private val capabilities: Capabilities,

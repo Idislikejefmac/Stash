@@ -119,6 +119,27 @@ When the app turned it on by default:
 - **If it's off:** Notes are words only.
 - **What it costs:** About 250 KB of storage a picture. The Camera permission if you take pictures inside Stash; none if you share them in from another app. A picture you share in from your gallery is still in your gallery too.
 
+### The camera in Stash *(from card 16k; added here by card 23, 2026-11-24)*
+
+- **What you get:** Take a photo straight into a note. It never goes into your gallery.
+- **What it sends:** Nothing leaves your phone.
+- **If it's off:** Share pictures in from another app, or pick them from your gallery.
+- **What it costs:** The Camera permission. The camera is used only while the camera screen is showing.
+
+### Read the words in pictures *(from card 16k; added here by card 23, 2026-11-24)*
+
+- **What you get:** Find a picture later by the words printed on it, such as a label or a headline.
+- **What it sends:** Your pictures and their words are not sent. The reader is made by Google and sends Google figures about how it is used and how it performs. Stash cannot switch that part off while this is on.
+- **If it's off:** Pictures are found by what you said, the place and the date.
+- **What it costs:** About 4 MB of the app's size. Nothing in money.
+
+### Add a note from the lock screen *(added by card 23, 2026-11-24, for the owner to review: this switch had no card)*
+
+- **What you get:** A notification with an "Add a note" button stays in place, so you can start a note from the lock screen.
+- **What it sends:** Nothing leaves your phone. The notification shows no words from your notes.
+- **If it's off:** You can still use the Quick Settings tile and the button in the app.
+- **What it costs:** The Notifications permission. The notification stays in your notification list while this is on.
+
 ### Offer my latest screenshot
 
 - **What you get:** When you start a note just after taking a screenshot, Stash offers to include it.

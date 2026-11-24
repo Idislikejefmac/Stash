@@ -50,7 +50,7 @@ Revisions 2 and 3 added designs for trips and a leaving list, pictures and scann
 | 11 | [10 Backup, export, delete everything](docs/cards/10-backup-export-delete.md) | 01 | Yes | No |
 | 12 | [02 App gate and the second unlock for Private](docs/cards/02-app-gate.md) | 01 | Yes | No |
 | 13 | [14 Encryption at rest and the release-signed build](docs/cards/14-encryption-at-rest.md) | 01, 10, 15 | Yes | No |
-| 14 | [23 Explanation cards and "What leaves my phone"](docs/cards/23-explanation-cards.md) | 13 | Yes | No |
+| 14 | [23 Explanation cards and "What leaves my phone"](docs/cards/23-explanation-cards.md) — **built 2026-11-24, PC tests only; phone checks not yet run** (before 04 and 02: see the card's "What was built, and what differs") | 13 | Yes | No |
 | 15 | **Pictures**, split on 2026-11-12 into cards 16a to 16l ([index](docs/cards/16-share-and-pictures.md)); build in the order of the rows below | | | |
 | 15.1 | [16a Attachments: table, encrypted file store, delete, sweep](docs/cards/16a-attachment-store.md) | 01, 13 | Yes (his notes must survive the migration) | No |
 | 15.2 | [16b Picture size and format](docs/cards/16b-picture-size-and-format.md) | 16a | Yes | No |

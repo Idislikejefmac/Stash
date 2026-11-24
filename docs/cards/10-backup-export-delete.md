@@ -56,6 +56,8 @@ Library: Tink (`com.google.crypto.tink:tink-android`) for streaming authenticate
 
 ### E. In-app privacy page
 
+*(Card 23 item 7, 2026-11-24: this page is replaced by a link to Settings → "What leaves my phone" (built by card 23) plus the "short version" text of `docs/PRIVACY.md`. Card 23 did not put the short version in the app, because several of its sentences are not true of the build yet (it says the prototype keeps no sound, and names watches and product lookup); bring that text up to date when this item is built. Card 23 also shows a stopgap line on its screen about "Export notes as text", which hands every note, Private ones and places included, to the app he picks; remove that line when this card replaces the export.)*
+
 15. Settings → "What is stored and what is sent": a short screen in the words of `docs/PRIVACY.md` "The short version", plus live facts: hosted model on or off; number of notes marked private; this month's requests and estimated cost; last backup; whether old unencrypted copies still exist.
 
 ## Out of scope

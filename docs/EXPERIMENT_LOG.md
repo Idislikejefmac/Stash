@@ -975,3 +975,21 @@ Installed over the top after a safety copy (`C:\jeffsource\stash-safety-26j`); 5
 - ✅ Step 7: Remove recording: files/att 77 to 76, `AUDIO REMOVED`, words kept.
 - Note: with the debug toggle ON (`debug_screen_flag.xml`, used for `peek.py screen`) the recents card and screenshots show note text; that is the debug build only. Turn it off to test protection.
 - Not run: step 3 (output device), step 6 (other model pack), step 8 (200% font, TalkBack), 9 (could-not-write note), 10 (long note), history line "Recording removed on <date>".
+
+## Card 23: explanation cards and "What leaves my phone" (2026-11-24, JVM only so far)
+
+Built on the PC. **No phone check has been run; nothing was installed.** The card's "Real phone" steps are below, all still to do.
+
+- Unit tests: `ExplanationCardsTest` (18) added. Full run: 1034 tests, 0 failed, 1 skipped (baseline 1016, 1 skipped; the skipped one is still `RealPackImportTest`). No schema change; one new preferences file, `first_use`.
+- What the screen shows on this build, by reading the code: with the default switches the header is "2 things can leave your phone." (the hosted model's switch is on by default), although nothing is actually sent yet (card 04 not built). With the hosted model off it is "Nothing you chose to send leaves your phone. One thing leaves by itself: see below." while "Read the words in pictures" is on.
+- Sentences of `docs/EXPLANATION_CARDS.md` that are not true of this build, and the wording added in their place, are listed in the card's "What was built, and what differs".
+
+To do on the S25 Edge (owner, **one step at a time**: give one step, wait for the reply, read the phone over adb, then the next; write each result here):
+1. Set the phone's font size to the largest (200%). Open Settings in Stash and read the "What Stash may use" cards one at a time: Voice notes, Add a note from the lock screen, Where you were, A model to understand your notes, Reminders, Pictures, The camera in Stash, Read the words in pictures. For each: is any line cut off or overlapping? (`uiautomator dump` and look for each line's text.)
+2. Still at 200%: tap "What leaves my phone". Read the header, both rows, the provider line, the three paragraphs and the Export line: anything cut off? Tap a row: its card opens in full.
+3. Still at 200%: turn a switch on whose permission is not allowed (if there is one): the card appears with Turn on / Not now and nothing is cut off. Put the font size back.
+4. "What leaves my phone": turn the hosted model off in Settings and come back: both rows say "Off" at once and the header changes. Turn it on again: "On · … this month".
+5. Make one note with the hosted model on. Note: card 04 is not built, so **the count is expected not to rise** (nothing is sent). Record what the row says; this check becomes meaningful after card 04.
+6. Tap "Turn everything off": the hosted model switch in Settings is off; voice notes, pictures and reminders still work.
+7. Main screen: with the Camera permission not yet allowed (only if the owner agrees to remove it in Android settings), tap "Take a picture": the camera card appears first, then Android's dialog. "Not now" hides the camera button, and the card does not come back for a month.
+8. Ask the owner whether any sentence on any card or on the screen is unclear or untrue, especially the "Nothing yet" lines of the hosted card, the added card "Add a note from the lock screen", and the Export line. Write his words here.

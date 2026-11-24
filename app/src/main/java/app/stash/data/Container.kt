@@ -504,6 +504,9 @@ class Container(private val app: Application) {
     val outboundCounter: OutboundCounter = PrefsOutboundCounter(app)
     val outboundGate: OutboundGate = CapabilityGate(capabilities, outboundCounter)
 
+    /** Card 23 item 4: answers to the explanation card shown at first use. */
+    val firstUse: FirstUseStore = PrefsFirstUseStore(app)
+
     /** The only HTTP poster the app uses: it names a kind, and refuses it when its capability is off. */
     val poster: HttpPoster = GatedPoster(outboundGate, UrlConnectionPoster())
 

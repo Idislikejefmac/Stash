@@ -514,6 +514,33 @@ private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.N
         OpenSourceNoticesScreen(vm.notices, { vm.noticeText(it) }, onClose = { showNotices = false })
         return
     }
+    // Card 23 item 5: "What leaves my phone" (inside MainActivity: the stopgap for card 02's app gate).
+    var showLeaves by remember { mutableStateOf(false) }
+    if (showLeaves) {
+        val leaves by vm.leaves.collectAsState()
+        androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshLeaves() }
+        app.stash.ui.explain.LeavesMyPhoneScreen(leaves, onTurnEverythingOff = vm::turnEverythingOff, onClose = { showLeaves = false })
+        return
+    }
+    // Card 23 item 3: turning on a switch that needs a permission shows the card first, then Android's dialog. If the
+    // permission is refused, the card's state line says so and the switch stays off.
+    var asking by remember { mutableStateOf<Capability?>(null) }
+    var refused by remember { mutableStateOf(setOf<Capability>()) }
+    var pendingPermission by remember { mutableStateOf<Capability?>(null) }
+    val askForSwitch = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val c = pendingPermission
+        pendingPermission = null
+        if (c != null) {
+            if (granted) { refused = refused - c; vm.setCapability(c, true) } else { refused = refused + c; vm.refreshCapabilities() }
+        }
+    }
+    asking?.let { c ->
+        app.stash.ui.explain.ExplanationDialog(
+            app.stash.domain.ExplanationTexts.of(c, vm.cardLive()),
+            onTurnOn = { asking = null; pendingPermission = c; askForSwitch.launch(c.permissions.first()) },
+            onNotNow = { asking = null },
+        )
+    }
 
     LazyColumn(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -524,34 +551,35 @@ private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.N
                 )
             }
         }
+        item {
+            OutlinedButton(onClick = { showLeaves = true }, modifier = Modifier.heightIn(min = 56.dp).testTag("open-leaves-my-phone")) {
+                Text(app.stash.domain.LeavesMyPhone.TITLE)
+            }
+        }
         item { Text("What Stash may use", style = MaterialTheme.typography.titleMedium) }
-        // Card 26j item 4: "Keep a recording of each voice note" is drawn in the Voice notes section instead.
+        // Card 23 item 3: each capability as its explanation card. Card 26j item 4: "Keep a recording of each voice
+        // note" is drawn in the Voice notes section instead (card 26k makes it a card there).
         items(capRows.filter { it.capability != Capability.VOICE_RECORDING }, key = { "cap" + it.capability.name }) { row ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(row.capability.plainName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Switch(checked = row.switchOn, onCheckedChange = { vm.setCapability(row.capability, it) })
-                }
-                if (row.capability.permissions.isNotEmpty()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            if (row.permissionGranted) "Permission: allowed" else "Permission: not allowed yet",
-                            style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
-                        )
-                        if (!row.permissionGranted) {
-                            TextButton(onClick = { askPermission.launch(row.capability.permissions.first()) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Allow") }
+            val c = row.capability
+            val permission = c.permissions.firstOrNull()
+            val stateLine = app.stash.domain.CardState.line(row.switchOn, row.on, permission, row.permissionGranted, c in refused && !row.switchOn)
+            app.stash.ui.explain.ExplanationCard(
+                app.stash.domain.ExplanationTexts.of(c, vm.cardLive()),
+                app.stash.ui.explain.CardStateView(row.switchOn, stateLine, showAllow = permission != null && row.switchOn && !row.permissionGranted),
+                modifier = Modifier.padding(vertical = 4.dp),
+                onSwitch = { on ->
+                    if (on && permission != null && !row.permissionGranted) asking = c else vm.setCapability(c, on)
+                },
+                onAllow = { if (permission != null) askPermission.launch(permission) },
+                extra = {
+                    if (c == Capability.HOSTED_MODEL) {
+                        Text(vm.provider.line(), style = MaterialTheme.typography.bodySmall)
+                        if (vm.provider.needsRecheck(java.time.LocalDate.now())) {
+                            Text(vm.provider.recheckLine(), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
-                }
-                Text(
-                    (if (row.on) "On. " else "Off. ") + "Without it: " + row.capability.withoutIt,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                // Card 16f item 13: fixed disclosure, until card 23 builds the explanation card.
-                if (row.capability == Capability.PICTURE_TEXT) {
-                    Text(app.stash.domain.PictureTextRules.DISCLOSURE, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("picture-text-disclosure"))
-                }
-            }
+                },
+            )
         }
         val remindersRow = capRows.firstOrNull { it.capability == Capability.REMINDERS }
         reminderSettingsItems(vm, nudge, remindersRow?.permissionGranted ?: false, remindersRow?.switchOn ?: false)
