@@ -955,3 +955,23 @@ To do on the S25 Edge (owner, **one step at a time**: give one step, wait for th
 4. If any note is waiting or could not be written out: tap its line in Settings; the Notes list shows only those notes, and "Show all notes" brings the rest back.
 5. With the speech model removed (only if the owner agrees to add it again afterwards): the section says "No speech model added. …" with "Add the speech model".
 6. Every line of the section at 200% font size, and with TalkBack: the lines, the choices, the delete button and Stop are reachable and named.
+
+## Cards 26h and 26j: phone checks (2026-11-24, S25 Edge, owner step by step, build 024a6c4)
+
+Installed over the top after a safety copy (`C:\jeffsource\stash-safety-26j`); 59 note lines before and after; crash log clean.
+
+26j
+- ✅ Totals line "Recordings: 63, 16 min, using 1MB" matches the database (63 AUDIO, 16.8 min, 1.53 MB). Rounds 1.5 MB down to "1MB": show one decimal under 10 MB (to do).
+- ✅ Real size is about 91 KB a minute; the "Small" quality choice already says about 90 KB, so the card's 170 KB wording does not apply to the default. Recheck after a week.
+- ✅ Speech model line "Moonshine base, 141MB" (folder 138,163 KB). No waiting or failed lines (all 63 DONE).
+- ✅ Switch on; "Recordings never leave this phone" shown below the choices (owner had not scrolled to it).
+- ✅ Delete recordings, "Older than 3 months": "There are no recordings to delete for this choice." with Cancel only; files unchanged. The real delete ("Older than one day") NOT run (would remove nearly all recordings); not checked: 200% font, TalkBack, waiting-line tap, no-model state.
+
+26h
+- ✅ Step 1: Listen plays and is clear; `AUDIO STARTED` n2=1 (MediaPlayer route; fallback not needed).
+- ✅ Step 2: Looks wrong, fix and Remember saved (rule cavett to Cavit; later cabot pinogregio to Cavit Pinot Gregio). A new note came out with Cavit. The learned rules are tied to the exact wrong words the engine produced.
+- ✅ Step 4: Home stops playback within a second; screen off stops it; recents card blank and screenshot refused with the debug toggle off. No media session. Not run: call or alarm while playing.
+- ✅ Step 5: Private note shows "Private recording · Show"; hidden again after Home. Words stay readable until card 02 (as the card says).
+- ✅ Step 7: Remove recording: files/att 77 to 76, `AUDIO REMOVED`, words kept.
+- Note: with the debug toggle ON (`debug_screen_flag.xml`, used for `peek.py screen`) the recents card and screenshots show note text; that is the debug build only. Turn it off to test protection.
+- Not run: step 3 (output device), step 6 (other model pack), step 8 (200% font, TalkBack), 9 (could-not-write note), 10 (long note), history line "Recording removed on <date>".
