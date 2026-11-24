@@ -1,6 +1,9 @@
 package app.stash.data
 
 import androidx.room.withTransaction
+import app.stash.domain.Dbg
+import app.stash.domain.DbgCode
+import app.stash.domain.DbgComponent
 import app.stash.domain.EncodedAudio
 import app.stash.domain.SensitiveReason
 import app.stash.domain.Sensitivity
@@ -242,11 +245,97 @@ class TranscriptionRepository(
 class RecordingRepository(
     private val db: StashDatabase,
     private val attachments: () -> AttachmentRepository,
+    /** Card 26j: the owner asked for this written-out note to be written out again and no offer has come yet. */
+    private val wantsNewOffer: (String) -> Boolean = { false },
 ) {
     suspend fun info(captureId: String): RecordingInfo? = db.attachments().recordingInfo(captureId).firstOrNull()
 
-    /** Count, bytes and total length of every recording kept (card 26j shows them). */
+    /**
+     * Count, bytes and total length of every recording kept (card 26j shows them). Recordings of notes in the bin are
+     * counted until the purge removes them; [inBin] says how many those are.
+     */
     suspend fun totals(): AudioTotals = db.attachments().audioTotals()
+
+    /** Card 26j: how many of [totals] belong to notes in the bin. */
+    suspend fun inBin(): Int = db.attachments().audioInBin()
+
+    /**
+     * Card 26j item 6: the recordings a bulk delete may remove. Only live notes that are written out (`DONE`), have
+     * words, and are not waiting for a new writing-out the owner asked for; made before [olderThan] (epoch ms, the
+     * note's `created_at`; null: any age), oldest first. A recording that is the only thing its note holds is never here.
+     */
+    suspend fun removable(olderThan: Long?): List<RecordingInfo> =
+        db.attachments().removableRecordings(olderThan).filter { wantsNewOffer(it.captureId).not() && hasWords(it.captureId) }
+
+    private suspend fun hasWords(captureId: String): Boolean = db.captures().get(captureId)?.text?.isNotBlank() == true
+
+    /** What a bulk delete would do (card 26j item 7): the recordings, their size, and how many are kept and why. */
+    data class BulkPreview(
+        val recordings: List<RecordingInfo>,
+        /** Kept because their note is waiting to be written out, could not be written out, or is to be written out again. */
+        val keptNotWrittenOut: Int,
+        /** Kept because their note has no words: the recording is all it holds. */
+        val keptNoWords: Int,
+    ) {
+        val count: Int get() = recordings.size
+        val bytes: Long get() = recordings.sumOf { it.byteSize }
+    }
+
+    suspend fun preview(olderThan: Long?): BulkPreview {
+        val list = removable(olderThan)
+        val chosen = list.map { it.captureId }.toSet()
+        var notWrittenOut = 0
+        var noWords = 0
+        for (s in db.attachments().liveRecordingStates(olderThan)) {
+            if (s.captureId in chosen) continue
+            val done = s.state == TranscribeState.DONE.name
+            when {
+                !done || wantsNewOffer(s.captureId) -> notWrittenOut++
+                s.text.isBlank() -> noWords++
+                else -> notWrittenOut++ // cannot happen today; counted, never removed
+            }
+        }
+        return BulkPreview(list, notWrittenOut, noWords)
+    }
+
+    /** How a bulk delete ended. Numbers only. */
+    data class BulkOutcome(val removed: Int, val skipped: Int, val stopped: Boolean, val bytes: Long)
+
+    /**
+     * Card 26j item 8: remove exactly [list] (the recordings the owner was shown and confirmed), [batchSize] at a time,
+     * keeping every note's words. Each recording goes as [remove] does (row, tombstone and `AUDIO_REMOVED` revision in one
+     * transaction, then the file), and is checked again inside that transaction: a note that has since lost its words,
+     * gone to the bin, or gone back to waiting is skipped. Before each batch [keepGoing] is asked and [progress] told
+     * how many are done; stopping (or the process dying) leaves what was done done and the rest untouched, so a second
+     * run finishes them. Then 16a's sweep runs. Never logs anything but numbers.
+     */
+    suspend fun removeMany(
+        list: List<RecordingInfo>,
+        batchSize: Int = BULK_BATCH,
+        keepGoing: () -> Boolean = { true },
+        progress: suspend (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): BulkOutcome {
+        val started = System.currentTimeMillis()
+        var removed = 0
+        var skipped = 0
+        var bytes = 0L
+        var stopped = false
+        progress(0, list.size)
+        for (batch in list.chunked(batchSize.coerceAtLeast(1))) {
+            if (!keepGoing()) { stopped = true; break }
+            for (r in batch) {
+                val outcome = attachments().removeIf(r.attachmentId) { a, c ->
+                    a.kind == AttachmentKind.AUDIO && c != null && c.deletedAt == null && c.text.isNotBlank() &&
+                        c.transcribeState == TranscribeState.DONE && !wantsNewOffer(c.id)
+                }
+                if (outcome == AttachmentRepository.Removal.REMOVED) { removed++; bytes += r.byteSize } else skipped++
+            }
+            progress(removed + skipped, list.size)
+        }
+        runCatching { attachments().sweep() }
+        Dbg.event(DbgComponent.AUDIO, DbgCode.BULK_REMOVED, n1 = removed, n2 = list.size - removed, ms = System.currentTimeMillis() - started)
+        return BulkOutcome(removed, skipped, stopped, bytes)
+    }
 
     enum class Removal {
         REMOVED,
@@ -280,5 +369,10 @@ class RecordingRepository(
         val a = db.attachments().get(attachmentId) ?: return false
         if (a.kind != AttachmentKind.AUDIO) return false
         return attachments().replaceFile(attachmentId, encoded.bytes, encoded.mime)
+    }
+
+    companion object {
+        /** Card 26j item 8: recordings removed between two looks at "stop" and two progress lines. */
+        const val BULK_BATCH = 50
     }
 }

@@ -81,3 +81,43 @@ Building any of section C. Compressing old recordings further. Moving recordings
 - "Kept until deleted" means storage grows for ever. At about 100 MB a year this is small beside the model (141 MB) and beside a year of pictures, and the totals line makes it visible. If a real year turns out much larger, the owner already has the tool.
 
 **Suggested builder: Opus.** The screen is simple, but the bulk delete cannot be undone and section C fixes what the backup card will be told to do with the most private data the app holds.
+
+
+## What was built, and what differs
+
+Built 2026-11-24 on the PC (JVM and Robolectric tests only; nothing installed, no phone check run). Sections A and B are built; section C is documentation only, as the card says. No new dependency; no schema change (queries only, so no migration).
+
+**Files added**
+- `domain/RecordingsStorage.kt` (pure Kotlin): `RecordingAge` (the choices and their cut-off dates; `DAY` is debug-only) and `RecordingsWords` (every sentence of the section).
+- `ui/audio/RecordingsSettings.kt`: `RecordingsHost` and `RepositoryRecordingsHost`, `BulkDeleteController` (the steps: choose, count, confirm, deleting, finished), `NotesFilter`, and the composables `RecordingsLines`, `RecordingsNeverLeave`, `BulkDeleteRecordings`.
+- Test: `RecordingsStorageTest` (11, Robolectric with real Room and real encrypted files).
+
+**Files changed**
+- `data/Daos.kt`: `audioInBin`, `removableRecordings`, `liveRecordingStates`, and the row `RecordingNoteState`.
+- `data/TranscriptionRepository.kt` (`RecordingRepository`): `inBin`, `removable(olderThan)`, `preview`, `removeMany` (batches of 50, `BULK_BATCH`), `BulkPreview`, `BulkOutcome`.
+- `data/Container.kt`: `Repository.transcriptionSummary()` (moved from `Container`, which now calls it, so it can be tested on a seeded database); `RecordingRepository` is told which notes the owner asked to have written out again.
+- `domain/Dbg.kt`: `DbgCode.BULK_REMOVED` (component AUDIO: n1 removed, n2 confirmed but not removed, ms). Numbers only; each recording also logs the existing `AUDIO REMOVED` with its attachment id.
+- `ui/SpeechModelSettings.kt`: the Voice notes section in the card's order; `SpeechModelLines` and `VoiceRecordingSwitchRow` split out so they can be tested; the "Recording quality" choice; the no-model sentence is now the card's.
+- `ui/MainViewModel.kt` (overview, controller, ages, Notes filter, recording quality), `ui/MainActivity.kt` (Settings opens the Notes list filtered; `notesFor`; the switch moved).
+
+**Where it differs from the card, and why**
+- **`removable(olderThan)` takes a moment, not an age**: `olderThan` is an epoch-ms cut-off ("made before"), and `RecordingAge.cutoff` turns "3 months" into one, in calendar months in the phone's time zone. Null means any age.
+- **Also excluded from `removable`: a note the owner asked to have written out again and whose new writing-out has not come back yet** (26c's "asked again" list). Its recording is about to be read, so it counts as "not written out" in the sentence. Not named in the card; it follows from "not waiting to be written out".
+- **The bulk delete removes exactly the recordings it counted for the question**, not a fresh list, so the number on the button is the number deleted. Each one is checked again in the transaction that removes it (live, has words, `DONE`, not asked again); one that changed in between is skipped and the end line says so.
+- **Each recording is its own transaction** (26c's `recordings.remove` path through `AttachmentRepository.removeIf`, with the stricter check). "Batches of 50" are the steps at which the progress line moves and "Stop" is honoured. Stopping, or the process dying, leaves what was done done and the rest untouched; a second run finishes it (tested). The sweep runs once at the end.
+- **A "Stop" button** is shown while deleting. The card asks that it can be interrupted safely; this is the way to do so on purpose. It is not a shortcut to deleting.
+- **The kept-back sentence has a second half** when it applies: "1 recording is kept because its note has no words." The card's sentence covers notes not yet written out only; a wordless note is also kept (item 6).
+- **A choice that finds nothing** says "There are no recordings to delete for this choice." and shows no delete button.
+- **The question and its button are inline in Settings, not a dialog**, for the same reason as 26h (a dialog's window does not have `FLAG_SECURE`).
+- **"Keep a recording of each voice note" moved** from "What Stash may use" into the Voice notes section (item 4), with its permission line and its "Without it" sentence, so it is not drawn twice.
+- **The pictures line (16d) stays where it was**, under "Picture size", a few lines above, rather than being repeated in the Voice notes section.
+- **The waiting lines are buttons** that switch to the Notes tab with a filter ("Showing notes waiting to be written out." and "Show all notes"). The filter uses the same states the counts use.
+- **The C1 sentence** is shown only when something is waiting or could not be written out, and only when the outcome names one: today `TranscriptionWorkShape.OUTCOME` is J1, which names none, so nothing is drawn yet. J2 also names none in the code (26f); only J3 has a sentence.
+- **The totals line, with nothing kept, reads "Recordings: none yet".** Under 1 MB it says "using less than 1 MB", as the pictures line does. Lengths read "3 h 12 min", "12 min" or "40 s".
+- **The "older than one day" choice** is offered only when the app is debuggable (`FLAG_DEBUGGABLE`, as the screen-name line does), never in a release build.
+
+**Section C** is unchanged text for card 10; nothing of it is built.
+
+**Not done**
+- No phone check of any kind (list in the experiment log, "Card 26j").
+- The 200% font check, and the week-of-use size comparison against 170 KB a minute.

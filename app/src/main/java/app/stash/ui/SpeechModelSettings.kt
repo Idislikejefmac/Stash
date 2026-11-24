@@ -41,20 +41,65 @@ import app.stash.speech.ImportWords
 
 object SpeechModelWords {
     const val NO_ENGINE = "This version of Stash has no speech engine. Voice notes use the phone's own speech recogniser."
-    const val NO_MODEL = "Speech model: none. Voice notes use the phone's own speech recogniser."
+    /** Card 26j item 2's wording. */
+    const val NO_MODEL = app.stash.domain.RecordingsWords.NO_MODEL
     const val WHAT_IT_IS = "The speech model is one file you put on the phone once (about 141 MB). Stash never downloads it, " +
         "and it works with no network."
 }
 
-/** The "Voice notes" items of the Settings list. */
-fun LazyListScope.speechModelItems(vm: MainViewModel, showNotices: () -> Unit) {
+/**
+ * The "Voice notes" items of the Settings list (card 26j section A): the recordings line, the speech model, what is
+ * waiting, the switch and the choices, the line that is always true, and "Delete recordings, keep the words".
+ */
+fun LazyListScope.speechModelItems(vm: MainViewModel, showNotices: () -> Unit, onOpenNotes: (app.stash.ui.audio.NotesFilter) -> Unit) {
     item { Text("Voice notes", style = MaterialTheme.typography.titleMedium) }
+    item {
+        val overview by vm.recordingsOverview.collectAsState()
+        LaunchedEffect(Unit) { vm.refreshRecordings() }
+        app.stash.ui.audio.RecordingsLines(overview, vm.outcomeLine, onOpenNotes)
+    }
     item { SpeechModelRow(vm) }
+    item { VoiceRecordingSwitch(vm) }
     item { VoiceNoteChoices(vm) }
+    item { app.stash.ui.audio.RecordingsNeverLeave() }
+    item {
+        val step by vm.bulk.step.collectAsState()
+        app.stash.ui.audio.BulkDeleteRecordings(
+            step, vm.recordingAges,
+            onOpen = vm.bulk::open, onChoose = { vm.bulk.choose(it) }, onConfirm = { vm.bulk.confirm() },
+            onStop = vm.bulk::stop, onClose = vm.bulk::close,
+        )
+    }
     item {
         OutlinedButton(onClick = showNotices, modifier = Modifier.heightIn(min = 56.dp).testTag("open-source-notices")) {
             Text("Open source notices")
         }
+    }
+}
+
+/** Card 26j item 4: the one switch (26g's capability), drawn here instead of in "What Stash may use". */
+@Composable
+private fun VoiceRecordingSwitch(vm: MainViewModel) {
+    val rows by vm.capabilityRows.collectAsState()
+    val row = rows.firstOrNull { it.capability == app.stash.domain.Capability.VOICE_RECORDING } ?: return
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.refreshCapabilities() }
+    VoiceRecordingSwitchRow(row, onSwitch = { vm.setCapability(row.capability, it) }, onAllow = { askPermission.launch(row.capability.permissions.first()) })
+}
+
+@Composable
+fun VoiceRecordingSwitchRow(row: CapabilityRow, onSwitch: (Boolean) -> Unit, onAllow: () -> Unit) {
+    Column(Modifier.fillMaxWidth().testTag("voice-recording-switch"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(row.capability.plainName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            androidx.compose.material3.Switch(checked = row.switchOn, onCheckedChange = onSwitch)
+        }
+        if (row.capability.permissions.isNotEmpty() && !row.permissionGranted) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Permission: not allowed yet", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = onAllow, modifier = Modifier.heightIn(min = 56.dp)) { Text("Allow") }
+            }
+        }
+        Text((if (row.on) "On. " else "Off. ") + "Without it: " + row.capability.withoutIt, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -64,29 +109,11 @@ private fun SpeechModelRow(vm: MainViewModel) {
     LaunchedEffect(Unit) { vm.refreshSpeechModel() }
     var confirmRemove by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importSpeechModel(uri) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val p = state.installed
-        when {
-            !state.engineBuilt -> Text(SpeechModelWords.NO_ENGINE, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("speech-model-line"))
-            p != null -> {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(ImportWords.installedLine(p), Modifier.weight(1f).testTag("speech-model-line"), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { confirmRemove = true }, enabled = !state.busy, modifier = Modifier.heightIn(min = 56.dp)) { Text("Remove") }
-                }
-                Text(p.licenceLine, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("speech-model-licence"))
-            }
-            else -> {
-                Text(SpeechModelWords.NO_MODEL, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("speech-model-line"))
-                Text(SpeechModelWords.WHAT_IT_IS, style = MaterialTheme.typography.bodySmall)
-                Button(
-                    onClick = { picker.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")) },
-                    enabled = !state.busy, modifier = Modifier.heightIn(min = 56.dp),
-                ) { Text("Add the speech model") }
-            }
-        }
-        state.progress?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        state.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("speech-model-message")) }
-    }
+    SpeechModelLines(
+        state,
+        onAdd = { picker.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")) },
+        onRemove = { confirmRemove = true },
+    )
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
@@ -95,6 +122,33 @@ private fun SpeechModelRow(vm: MainViewModel) {
             confirmButton = { TextButton(onClick = { confirmRemove = false; vm.removeSpeechModel() }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Keep it") } },
         )
+    }
+}
+
+/** Item 2: the installed pack's line ("Speech model: <name>, 141 MB") with Remove, or the no-model sentence with "Add the speech model". */
+@Composable
+fun SpeechModelLines(state: SpeechModelState, onAdd: () -> Unit, onRemove: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val p = state.installed
+        when {
+            !state.engineBuilt -> Text(SpeechModelWords.NO_ENGINE, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("speech-model-line"))
+            p != null -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(ImportWords.installedLine(p), Modifier.weight(1f).testTag("speech-model-line"), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = onRemove, enabled = !state.busy, modifier = Modifier.heightIn(min = 56.dp)) { Text("Remove") }
+                }
+                Text(p.licenceLine, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("speech-model-licence"))
+            }
+            else -> {
+                Text(SpeechModelWords.NO_MODEL, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("speech-model-line"))
+                Text(SpeechModelWords.WHAT_IT_IS, style = MaterialTheme.typography.bodySmall)
+                Button(onClick = onAdd, enabled = !state.busy, modifier = Modifier.heightIn(min = 56.dp).testTag("speech-model-add")) {
+                    Text("Add the speech model")
+                }
+            }
+        }
+        state.progress?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        state.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("speech-model-message")) }
     }
 }
 
@@ -119,6 +173,18 @@ private fun VoiceNoteChoices(vm: MainViewModel) {
             }
         }
         Text(VoiceNoteWords.PAUSE_HELP, style = MaterialTheme.typography.bodySmall)
+        // Card 26b item 1, drawn here by 26j item 4.
+        val quality by vm.recordingQuality.collectAsState()
+        Text(VoiceNoteWords.QUALITY_TITLE, style = MaterialTheme.typography.titleSmall)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            app.stash.domain.RecordingQuality.entries.forEach { q ->
+                androidx.compose.material3.FilterChip(
+                    selected = quality == q, onClick = { vm.setRecordingQuality(q) }, label = { Text(q.label) },
+                    modifier = Modifier.heightIn(min = 56.dp).testTag("recording-quality-" + q.name),
+                )
+            }
+        }
+        Text(VoiceNoteWords.QUALITY_HELP, style = MaterialTheme.typography.bodySmall)
         if (blocked) {
             Text(VoiceNoteWords.LOCKED_BLOCKED, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("locked-mic-line"))
             OutlinedButton(onClick = { vm.tryLockedRecordingAgain() }, modifier = Modifier.heightIn(min = 56.dp).testTag("locked-mic-retry")) {
@@ -143,6 +209,8 @@ object VoiceNoteWords {
     const val LOCKED_BLOCKED = "Recording didn't work while the phone was locked, so locked notes are written down as you speak and no sound is kept."
     const val LOCKED_RETRY = "Try recording on the lock screen again"
     const val LOCKED_TITLE = "When the phone is locked"
+    const val QUALITY_TITLE = "Recording quality"
+    const val QUALITY_HELP = "Applies to notes you record from now on."
 }
 
 /** The list of notices, and one notice's full text. Back returns to the list, then to Settings. */

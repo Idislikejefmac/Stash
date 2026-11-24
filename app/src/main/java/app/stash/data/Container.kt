@@ -254,7 +254,17 @@ class Repository(
     )
 
     /** Card 26c: a note's recording (info, totals, remove it alone, replace its file). */
-    val recordings = RecordingRepository(db) { attachments }
+    val recordings = RecordingRepository(db, { attachments }, wantsNewOffer = { transcriptions.wantsNewOffer(it) })
+
+    /** Card 26f item 12, drawn by 26j: how many live notes wait for their words, and how many could not be written out. */
+    suspend fun transcriptionSummary(): TranscriptionStatusSummary {
+        val d = db.transcriptions()
+        return TranscriptionStatusSummary(
+            waiting = d.countInState(TranscribeState.PENDING.name) + d.countInState(TranscribeState.RETRY.name),
+            gaveUp = d.countInState(TranscribeState.GAVE_UP.name),
+            lastDelayMs = d.lastFirstDelayMs(),
+        )
+    }
     val tasks = TaskRepository(db, clock, { settings?.lifetimes ?: app.stash.domain.TaskLifetimes() }, changed = onTasksChanged)
 
     /** Card 07: read-only queries over readings. Card 08's tools call these. */
@@ -736,14 +746,7 @@ class Container(private val app: Application) {
     }
 
     /** Card 26f item 12: what Settings shows (26j draws it). */
-    suspend fun transcriptionSummary(): TranscriptionStatusSummary {
-        val d = database().transcriptions()
-        return TranscriptionStatusSummary(
-            waiting = d.countInState(TranscribeState.PENDING.name) + d.countInState(TranscribeState.RETRY.name),
-            gaveUp = d.countInState(TranscribeState.GAVE_UP.name),
-            lastDelayMs = d.lastFirstDelayMs(),
-        )
-    }
+    suspend fun transcriptionSummary(): TranscriptionStatusSummary = repo.transcriptionSummary()
 
     /** Card 26c's hook, wired by 26f: a saved recording is written out at once (or by the job). */
     @Volatile var afterRecordingSave: (String) -> Unit = { transcriptionScheduler.requestNow() }

@@ -47,6 +47,16 @@ data class AudioTotals(
     @ColumnInfo(name = "duration_ms") val durationMs: Long,
 )
 
+/**
+ * Card 26j: a live note's recording and where its note stands, to count the recordings a bulk delete keeps. [text] is
+ * read only to tell "has words" from "has none"; it is never shown, logged or kept.
+ */
+data class RecordingNoteState(
+    @ColumnInfo(name = "capture_id") val captureId: String,
+    val state: String?,
+    val text: String,
+)
+
 data class RecordRef(
     val id: String,
     @ColumnInfo(name = "capture_id") val captureId: String,
@@ -533,6 +543,28 @@ interface AttachmentDao {
 
     @Query("SELECT COUNT(*) AS count, COALESCE(SUM(byte_size), 0) AS bytes, COALESCE(SUM(duration_ms), 0) AS duration_ms FROM attachment WHERE kind = 'AUDIO'")
     suspend fun audioTotals(): AudioTotals
+
+    /** Card 26j: recordings whose note is in the bin (counted in [audioTotals] until the purge removes them). */
+    @Query("SELECT COUNT(*) FROM attachment a JOIN capture c ON c.id = a.capture_id WHERE a.kind = 'AUDIO' AND c.deleted_at IS NOT NULL")
+    suspend fun audioInBin(): Int
+
+    /**
+     * Card 26j item 6: the recordings of live notes that are written out (`DONE`) and have words, made before [before]
+     * (null: any age), oldest first. The caller still drops blank-only words and notes waiting for a new writing-out.
+     */
+    @Query(
+        "SELECT a.id, a.capture_id, a.duration_ms, a.byte_size, a.mime FROM attachment a JOIN capture c ON c.id = a.capture_id " +
+            "WHERE a.kind = 'AUDIO' AND c.deleted_at IS NULL AND c.transcribe_state = 'DONE' AND TRIM(c.text) != '' " +
+            "AND (:before IS NULL OR c.created_at < :before) ORDER BY c.created_at, a.id",
+    )
+    suspend fun removableRecordings(before: Long?): List<RecordingInfo>
+
+    /** Card 26j item 7: every recording of a live note made before [before] (null: any age), with what its note is waiting for. */
+    @Query(
+        "SELECT a.capture_id AS capture_id, c.transcribe_state AS state, c.text AS text FROM attachment a JOIN capture c ON c.id = a.capture_id " +
+            "WHERE a.kind = 'AUDIO' AND c.deleted_at IS NULL AND (:before IS NULL OR c.created_at < :before)",
+    )
+    suspend fun liveRecordingStates(before: Long?): List<RecordingNoteState>
 
     /** Card 26c item 16: point a row at a new file (the old file is deleted after the transaction). */
     @Query("UPDATE attachment SET file_name = :fileName, file_key = :fileKey, mime = :mime, byte_size = :byteSize, sha256 = :sha256, updated_at = :now WHERE id = :id")

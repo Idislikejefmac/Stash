@@ -52,6 +52,11 @@ enum class DbgCode {
      * n2 1 if it found words).
      */
     TRIMMED, RETRIED,
+    /**
+     * Card 26j (component AUDIO): a bulk "Delete recordings, keep the words" ended (n1 recordings removed, n2 of those
+     * confirmed that were not removed: skipped or left by a stop; ms wall time). Each removal also logs AUDIO REMOVED.
+     */
+    BULK_REMOVED,
 }
 
 /** Where events go. The phone's implementation writes `app_event`; tests use a list. */

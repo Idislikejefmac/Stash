@@ -939,3 +939,19 @@ To do on the S25 Edge (owner, one step at a time; write each result here):
 8. At 200% font size and with TalkBack: Listen, Back 5 s, Save, Looks wrong and Remove are reachable and named.
 9. A note that "could not be written out" shows Listen and Try again; a note with "No words heard" shows Listen and Remove (Remove asks "This note is only this recording. Remove the note?").
 10. A long (2 to 3 minute) note: the position bar moves, Back 5 s works, the sound ends by itself and the button goes back to "Listen".
+
+## Card 26j: recordings in Settings, what is waiting, deleting many and keeping the words (2026-11-24, JVM only so far)
+
+Built on the PC. **No phone check has been run; nothing was installed.** The card's "Real phone" steps are below, all still to do.
+
+- Unit tests: `RecordingsStorageTest` (11) added. Full run: 1016 tests, 0 failed, 1 skipped (baseline 1005, 1 skipped; the skipped one is still `RealPackImportTest`). No schema change.
+- What a bulk delete leaves in the event log: one `AUDIO BULK_REMOVED` (n1 removed, n2 confirmed but not removed, ms), and one `AUDIO REMOVED` per recording with its attachment id. Numbers and ids only.
+- Debug builds offer one extra choice, "Older than one day (test builds only)", for step 3 below.
+
+To do on the S25 Edge (owner, **one step at a time**: give one step, wait for the reply, read the phone over adb, then the next; write each result here):
+1. Open Settings, Voice notes. Read out the recordings line ("Recordings: …, … min, using … MB"). Compare with `peek.py` (count of AUDIO attachments and their bytes) and with `adb shell run-as app.stash ls files/att | wc -l` (pictures are in the same folder, so subtract them).
+2. After about a week of use: the totals line again, and the real average size of a note per minute of sound. Compare with the 170 KB a minute estimate; if it is off by more than a fifth, correct the card's wording.
+3. Before this step take a safety copy of the database (`C:\jeffsource\stash-safety-26j\`). "Delete recordings, keep the words", choose "Older than one day". Read the question aloud: the number, the size, and how many are kept. Tap the button that repeats the number. Then: the count on the totals line and `adb shell run-as app.stash ls files/att | wc -l` fall by the same number; the notes still have their words; a note whose recording went shows no Listen control.
+4. If any note is waiting or could not be written out: tap its line in Settings; the Notes list shows only those notes, and "Show all notes" brings the rest back.
+5. With the speech model removed (only if the owner agrees to add it again afterwards): the section says "No speech model added. …" with "Add the speech model".
+6. Every line of the section at 200% font size, and with TalkBack: the lines, the choices, the delete button and Stop are reachable and named.

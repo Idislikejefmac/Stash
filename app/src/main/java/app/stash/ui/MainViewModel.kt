@@ -18,6 +18,13 @@ import app.stash.ui.pictures.PictureAdder
 import app.stash.ui.audio.ListenFixHost
 import app.stash.ui.audio.ListenSession
 import app.stash.ui.audio.RepositoryListenFixHost
+import app.stash.ui.audio.BulkDeleteController
+import app.stash.ui.audio.NotesFilter
+import app.stash.ui.audio.RecordingsOverview
+import app.stash.ui.audio.RepositoryRecordingsHost
+import app.stash.domain.RecordingAge
+import app.stash.domain.RecordingQuality
+import app.stash.pipeline.TranscriptionWorkShape
 import app.stash.ui.pictures.PictureHost
 import app.stash.ui.pictures.PictureSession
 import app.stash.ui.pictures.RepositoryPictureHost
@@ -128,6 +135,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         modelId = { container.transcriber.id },
         packCount = { container.modelLocator.installed().size },
     )
+
+    // --- recordings in Settings: space used, what is waiting, deleting many (card 26j) ---
+
+    val recordingsOverview = MutableStateFlow(RecordingsOverview())
+    private val recordingsHost = RepositoryRecordingsHost(repo, stopPlayback = { container.notePlayback.stop() })
+    val bulk = BulkDeleteController(recordingsHost, viewModelScope, afterDelete = { refreshRecordings() })
+
+    /** Check C1's sentence ("Recordings are written out when Stash is open or the phone is charging."), if its outcome names one. */
+    val outcomeLine: String? = TranscriptionWorkShape.OUTCOME.settingsLine
+
+    /** The ages offered; "older than one day" only in a debug build (for the real-phone check). */
+    val recordingAges: List<RecordingAge> = RecordingAge.offered(
+        (app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0,
+    )
+
+    /** The Notes list shows only these notes after a tap on a "waiting" line in Settings; null shows all. */
+    val notesFilter = MutableStateFlow<NotesFilter?>(null)
+
+    fun refreshRecordings() {
+        viewModelScope.launch {
+            recordingsOverview.value = withContext(Dispatchers.IO) {
+                runCatching { recordingsHost.overview() }.getOrDefault(recordingsOverview.value)
+            }
+        }
+    }
+
+    val recordingQuality = MutableStateFlow(settings.recordingQuality)
+
+    fun setRecordingQuality(q: RecordingQuality) {
+        settings.recordingQuality = q
+        recordingQuality.value = q
+    }
 
     private val adder by lazy {
         PictureAdder(PreparerIntake(container.picturePreparer, container.attachmentStore, app.contentResolver), container.sink)

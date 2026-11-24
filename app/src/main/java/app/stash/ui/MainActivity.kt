@@ -179,7 +179,7 @@ private fun App(vm: MainViewModel) {
                 1 -> NotesScreen(vm)
                 2 -> TasksScreen(vm, snackbar)
                 3 -> ReadingsScreen(vm)
-                else -> SettingsScreen(vm)
+                else -> SettingsScreen(vm, onOpenNotes = { f -> vm.notesFilter.value = f; tab = 1 })
             }
         }
 
@@ -276,9 +276,12 @@ private fun NotesScreen(vm: MainViewModel) {
     var typed by remember { mutableStateOf("") }
     val typedStatus by vm.typedStatus.collectAsState()
     val now = System.currentTimeMillis()
-    val shown = if (query.isBlank()) notes else {
+    // Card 26j item 3: opened from a "waiting" line in Settings, the list shows only those notes until "Show all notes".
+    val filter by vm.notesFilter.collectAsState()
+    val filtered = notesFor(notes, filter)
+    val shown = if (query.isBlank()) filtered else {
         val kws = Searcher.keywords(query).ifEmpty { Searcher.tokens(query) }
-        notes.filter { n ->
+        filtered.filter { n ->
             val parts = n.records.filter { it.record.deletedAt == null }.map { NoteViews.view(n.capture, it, emptyMap()) }
             val hay = Searcher.tokens("${n.capture.text} " + parts.joinToString(" ") { "${it.item} ${it.place} ${it.person}" }).map(Searcher::stem)
             kws.all { k -> hay.any { it.startsWith(Searcher.stem(k)) } }
@@ -300,6 +303,15 @@ private fun NotesScreen(vm: MainViewModel) {
             value = query, onValueChange = { query = it }, label = { Text("Search notes") },
             modifier = Modifier.fillMaxWidth(), singleLine = true,
         )
+        filter?.let { f ->
+            Row(Modifier.fillMaxWidth().testTag("notes-filter"), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (f == app.stash.ui.audio.NotesFilter.WAITING) app.stash.domain.RecordingsWords.FILTER_WAITING else app.stash.domain.RecordingsWords.FILTER_GAVE_UP,
+                    Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(onClick = { vm.notesFilter.value = null }, modifier = Modifier.heightIn(min = 56.dp)) { Text(app.stash.domain.RecordingsWords.SHOW_ALL) }
+            }
+        }
         pictureMessage?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium) }
         if (shown.isEmpty()) Text(if (notes.isEmpty()) "No notes yet. Tap Add a note, or use the notification or the Add a note tile." else "No notes match.", Modifier.padding(top = 16.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
@@ -418,6 +430,15 @@ private fun NotesScreen(vm: MainViewModel) {
     correcting?.let { n -> CorrectDialog(n, onDismiss = { correcting = null }) { heard, meant -> vm.correctWord(n, heard, meant); correcting = null } }
 }
 
+/** Card 26j item 3: the notes a "waiting" line in Settings opens (the same states Settings counts). */
+internal fun notesFor(notes: List<CaptureWithRecords>, filter: app.stash.ui.audio.NotesFilter?): List<CaptureWithRecords> = when (filter) {
+    null -> notes
+    app.stash.ui.audio.NotesFilter.WAITING -> notes.filter {
+        it.capture.transcribeState == app.stash.data.TranscribeState.PENDING || it.capture.transcribeState == app.stash.data.TranscribeState.RETRY
+    }
+    app.stash.ui.audio.NotesFilter.GAVE_UP -> notes.filter { it.capture.transcribeState == app.stash.data.TranscribeState.GAVE_UP }
+}
+
 /**
  * How a note was filed, so the phone never looks broken (docs/cards/13 C2): a small mark for the offline rules, a
  * plain line for a note that is not sorted, and where a waiting note stands.
@@ -470,7 +491,7 @@ private fun CorrectDialog(note: CaptureWithRecords, onDismiss: () -> Unit, onSav
 }
 
 @Composable
-private fun SettingsScreen(vm: MainViewModel) {
+private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.NotesFilter) -> Unit) {
     val vocab by vm.vocab.collectAsState()
     val corrections by vm.corrections.collectAsState()
     val hosted by vm.hostedEnabled.collectAsState()
@@ -504,7 +525,8 @@ private fun SettingsScreen(vm: MainViewModel) {
             }
         }
         item { Text("What Stash may use", style = MaterialTheme.typography.titleMedium) }
-        items(capRows, key = { "cap" + it.capability.name }) { row ->
+        // Card 26j item 4: "Keep a recording of each voice note" is drawn in the Voice notes section instead.
+        items(capRows.filter { it.capability != Capability.VOICE_RECORDING }, key = { "cap" + it.capability.name }) { row ->
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(row.capability.plainName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
@@ -553,7 +575,7 @@ private fun SettingsScreen(vm: MainViewModel) {
             Text(PictureWords.storageLine(stats.count, stats.bytes), style = MaterialTheme.typography.bodyMedium)
         }
         // Card 26d: the speech model pack, and the Open source notices row.
-        speechModelItems(vm, showNotices = { showNotices = true })
+        speechModelItems(vm, showNotices = { showNotices = true }, onOpenNotes = onOpenNotes)
         item { Text("When I say I did something", style = MaterialTheme.typography.titleMedium) }
         item {
             Text(
