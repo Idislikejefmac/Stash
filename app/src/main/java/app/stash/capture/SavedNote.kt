@@ -82,8 +82,8 @@ object WordsLater {
     /** Card 26g item 11. Listening is built (card 26h), so the line says where to listen. */
     const val GAVE_UP_LINE = "Saved. I couldn't write this one out; you can listen to it in Stash."
 
-    /** Shown once, after the first recorded note (item 14), until card 23's explanation card replaces it. */
-    const val FIRST_TIME_LINE = "Stash now keeps a recording of each voice note. You can turn that off in Settings."
+    // Item 14's one-time line ("Stash now keeps a recording of each voice note. ...") was replaced by card 26k: the
+    // "Keep the recording" card is shown before the first recording instead.
 
     sealed interface Update {
         data object Waiting : Update

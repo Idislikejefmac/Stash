@@ -48,9 +48,24 @@ data class CardLive(
     val recordingsBytes: Long? = null,
     /** Keep the recording: the speech model's size in MB, or null when none is added. */
     val modelMegabytes: Long? = null,
+    /** Keep the recording (card 26k): the added speech model's name as Settings shows it, or null when none is added. */
+    val modelName: String? = null,
+    /** Keep the recording (card 26k): a speech model is added and ready, so a note can be recorded and written out. */
+    val modelReady: Boolean = false,
+    /** Keep the recording (card 26k, check C2): this phone was found to block recording while locked. */
+    val lockedMicBlocked: Boolean = false,
+    /** ...and "When the phone is locked" is "Ask me to unlock first". */
+    val lockedAskUnlock: Boolean = false,
+    /** Keep the recording (card 26k, check C1): recordings are written out only while Stash is open or the phone charges. */
+    val writtenOutOnlyOpenOrCharging: Boolean = false,
     /** Reminders: "Show the first task on the lock screen" (card 06) is on. */
     val lockScreenFirstTask: Boolean = false,
-)
+) {
+    companion object {
+        /** The size a minute in KB, to the nearest 10, as Settings' quality line rounds it. */
+        fun kbPerMinute(bytesPerMinute: Int): Int = (bytesPerMinute + 5_000) / 10_000 * 10
+    }
+}
 
 object ExplanationTexts {
     const val YOU_GET = "What you get"
@@ -86,7 +101,8 @@ object ExplanationTexts {
             costs = "The Microphone permission. The microphone is used only while the \"Listening\" or \"Recording\" screen is showing.",
         )
 
-        // Card 26k adds the state line, the locked-phone and screen-off variants, and shows this card at first use.
+        // Card 26k: the state line is [RecordingCard.stateLine]; the locked-phone and screen-off sentences are added to
+        // "What it costs" only when they are true; the card is shown at first use by the capture screen.
         Capability.VOICE_RECORDING -> CardText(
             title = "Keep the recording",
             youGet = "Every voice note keeps its sound. If a word was written down wrong, you can listen, fix it, and have the note " +
@@ -102,6 +118,13 @@ object ExplanationTexts {
                 }
                 append(".")
                 live.modelMegabytes?.let { append(" The speech model, $it MB on the phone.") }
+                if (live.lockedMicBlocked) {
+                    append(" ")
+                    append(if (live.lockedAskUnlock) RecordingCard.LOCKED_ASK_UNLOCK else RecordingCard.LOCKED_NOT_RECORDED)
+                } else if (live.writtenOutOnlyOpenOrCharging) {
+                    // Not added while locked notes are not recorded at all: then no note is recorded while locked.
+                    append(" ").append(RecordingCard.WRITTEN_OUT_LATER)
+                }
                 append(" You do not see your words while you speak; they appear a moment after the note is saved.")
                 append(" Whoever is nearby hears a recording if you play it aloud.")
             },
@@ -237,4 +260,56 @@ object CardState {
         switchOn && permission != null && !permissionGranted -> "Not working yet: the ${PermissionNames.of(permission)} permission is not allowed."
         else -> OFF
     }
+}
+
+/**
+ * Card 26k: "Keep the recording" (Capability.VOICE_RECORDING). Its state line, its two variant sentences (from
+ * docs/EXPLANATION_CARDS.md) and the first-use rule. Pure Kotlin.
+ */
+object RecordingCard {
+    /** Card 26k item 5's wording. */
+    const val NO_MODEL_LINE = "On, but no speech model is added: voice notes are written down by the phone and nothing is recorded"
+
+    /** Added to "What it costs" only if this phone blocks recording while locked (check C2), as the page gives it. */
+    const val LOCKED_NOT_RECORDED =
+        "From a locked phone, a note is written down by the phone as you speak and is not recorded. Unlock first to keep a recording."
+
+    /**
+     * OWNER REVIEW, added wording: the page's locked sentence is untrue when "When the phone is locked" is "Ask me to
+     * unlock first" (Stash then asks to unlock, and offers "Quick note instead").
+     */
+    const val LOCKED_ASK_UNLOCK =
+        "From a locked phone, Stash asks you to unlock first to keep a recording. A quick note instead is written down by the phone and not recorded."
+
+    /** Added to "What it costs" only if recordings are not written out with the screen off (check C1 outcome J3), as the page gives it. */
+    const val WRITTEN_OUT_LATER =
+        "A note recorded while the phone is locked is sometimes not written out until you next open Stash or charge the phone. " +
+            "It is saved and can be played meanwhile."
+
+    /**
+     * "On · 214 recordings, 34 MB · <the model's name>"; the no-model line; "Off"; or card 23's permission lines. The counts
+     * and the name are left out while they are not known.
+     */
+    fun stateLine(switchOn: Boolean, permissionGranted: Boolean, refusedJustNow: Boolean, live: CardLive): String {
+        val mic = Capability.VOICE_RECORDING.permissions.first()
+        if (!switchOn || !permissionGranted) return CardState.line(switchOn, false, mic, permissionGranted, refusedJustNow)
+        if (!live.modelReady) return NO_MODEL_LINE
+        return buildString {
+            append(CardState.ON)
+            val n = live.recordingsCount
+            val bytes = live.recordingsBytes
+            if (n != null && bytes != null) {
+                // OWNER REVIEW, added wording: "no recordings yet" (the card gives only the form with a count).
+                append(" · ").append(if (n <= 0) "no recordings yet" else "${if (n == 1) "1 recording" else "$n recordings"}, ${RecordingsWords.size(bytes)}")
+            }
+            live.modelName?.let { append(" · ").append(it) }
+        }
+    }
+
+    /**
+     * Card 23 item 4 for this switch (26k item 3): the card is shown before a recording is made, the first time one would
+     * be. Not for someone who has already had a recorded note (26g's one-time line was shown then).
+     */
+    fun askBeforeRecording(wouldRecord: Boolean, firstUseDue: Boolean, alreadyRecorded: Boolean): Boolean =
+        wouldRecord && firstUseDue && !alreadyRecorded
 }

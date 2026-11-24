@@ -558,7 +558,7 @@ private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.N
         }
         item { Text("What Stash may use", style = MaterialTheme.typography.titleMedium) }
         // Card 23 item 3: each capability as its explanation card. Card 26j item 4: "Keep a recording of each voice
-        // note" is drawn in the Voice notes section instead (card 26k makes it a card there).
+        // note" is drawn in the Voice notes section instead, as its card "Keep the recording" (card 26k).
         items(capRows.filter { it.capability != Capability.VOICE_RECORDING }, key = { "cap" + it.capability.name }) { row ->
             val c = row.capability
             val permission = c.permissions.firstOrNull()

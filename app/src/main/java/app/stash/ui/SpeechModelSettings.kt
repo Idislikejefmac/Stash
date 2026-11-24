@@ -77,30 +77,45 @@ fun LazyListScope.speechModelItems(vm: MainViewModel, showNotices: () -> Unit, o
     }
 }
 
-/** Card 26j item 4: the one switch (26g's capability), drawn here instead of in "What Stash may use". */
+/**
+ * Card 26j item 4 put the one switch (26g's capability) here instead of in "What Stash may use"; card 26k draws it as
+ * its explanation card ("Keep the recording"), with the state line "On · 214 recordings, 34 MB · <model>". Turning it
+ * on while the Microphone permission is not allowed asks for it (the card is already on screen); if it is refused, the
+ * state line says so and the switch stays off (card 23 item 3).
+ */
 @Composable
 private fun VoiceRecordingSwitch(vm: MainViewModel) {
     val rows by vm.capabilityRows.collectAsState()
+    // Read so that the card is drawn again when its figures change.
+    vm.recordingsOverview.collectAsState().value
+    vm.speechModel.collectAsState().value
+    vm.speechModelReady.collectAsState().value
+    vm.lockedMicBlocked.collectAsState().value
+    vm.lockedChoice.collectAsState().value
+    vm.recordingQuality.collectAsState().value
     val row = rows.firstOrNull { it.capability == app.stash.domain.Capability.VOICE_RECORDING } ?: return
-    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.refreshCapabilities() }
-    VoiceRecordingSwitchRow(row, onSwitch = { vm.setCapability(row.capability, it) }, onAllow = { askPermission.launch(row.capability.permissions.first()) })
+    var refused by remember { mutableStateOf(false) }
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        refused = !granted
+        if (granted) vm.setCapability(row.capability, true) else vm.refreshCapabilities()
+    }
+    val turningOn = { on: Boolean ->
+        if (on && !row.permissionGranted) askPermission.launch(row.capability.permissions.first())
+        else { refused = false; vm.setCapability(row.capability, on) }
+    }
+    VoiceRecordingCard(row, vm.cardLive(), refused && !row.switchOn, onSwitch = turningOn, onAllow = { askPermission.launch(row.capability.permissions.first()) })
 }
 
 @Composable
-fun VoiceRecordingSwitchRow(row: CapabilityRow, onSwitch: (Boolean) -> Unit, onAllow: () -> Unit) {
-    Column(Modifier.fillMaxWidth().testTag("voice-recording-switch"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(row.capability.plainName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            androidx.compose.material3.Switch(checked = row.switchOn, onCheckedChange = onSwitch)
-        }
-        if (row.capability.permissions.isNotEmpty() && !row.permissionGranted) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Permission: not allowed yet", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = onAllow, modifier = Modifier.heightIn(min = 56.dp)) { Text("Allow") }
-            }
-        }
-        Text((if (row.on) "On. " else "Off. ") + "Without it: " + row.capability.withoutIt, style = MaterialTheme.typography.bodySmall)
-    }
+fun VoiceRecordingCard(row: CapabilityRow, live: app.stash.domain.CardLive, refusedJustNow: Boolean, onSwitch: (Boolean) -> Unit, onAllow: () -> Unit) {
+    val stateLine = app.stash.domain.RecordingCard.stateLine(row.switchOn, row.permissionGranted, refusedJustNow, live)
+    app.stash.ui.explain.ExplanationCard(
+        app.stash.domain.ExplanationTexts.of(row.capability, live),
+        app.stash.ui.explain.CardStateView(row.switchOn, stateLine, showAllow = row.switchOn && !row.permissionGranted),
+        modifier = Modifier.padding(vertical = 4.dp),
+        onSwitch = onSwitch,
+        onAllow = onAllow,
+    )
 }
 
 @Composable

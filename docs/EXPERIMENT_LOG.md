@@ -993,3 +993,16 @@ To do on the S25 Edge (owner, **one step at a time**: give one step, wait for th
 6. Tap "Turn everything off": the hosted model switch in Settings is off; voice notes, pictures and reminders still work.
 7. Main screen: with the Camera permission not yet allowed (only if the owner agrees to remove it in Android settings), tap "Take a picture": the camera card appears first, then Android's dialog. "Not now" hides the camera button, and the card does not come back for a month.
 8. Ask the owner whether any sentence on any card or on the screen is unclear or untrue, especially the "Nothing yet" lines of the hosted card, the added card "Add a note from the lock screen", and the Export line. Write his words here.
+
+## Card 23: phone checks (2026-11-24, S25 Edge, build ad8e23a; driven over adb by the assistant, owner read the first screens)
+
+Installed over the top after a safety copy (`C:\jeffsource\stash-safety-23`); 63 note lines before and after; no crash.
+
+- ✅ "What leaves my phone" opens from Settings. With the hosted model switch at its default (on, no API key saved): header "2 things can leave your phone", rows Sorting a note and Answering a question, both "Goes to: Anthropic", "On · 0 this month"; provider line (claude-haiku-5-5, no training, 30 days, up to 2 years if flagged, checked 11 Nov 2026).
+- ✅ Switch off: both rows "Off" at once; header "Nothing you chose to send leaves your phone. One thing leaves by itself: see below." (Google's text reader sends usage figures; the card names it and says how to stop it.) Switch on again: both rows "On" at once.
+- ✅ "Turn everything off": both rows "Off", app still running, no crash. Hosted switch restored to on afterwards.
+- ✅ Export caveat line and the three fixed paragraphs show; "Stash has no server" shown.
+- ✅ 200% font (set with `settings put system font_scale 2.0`, restored to 1.15): the screen and the Settings cards (Add a note from the lock screen, Where you were, A model to understand your notes) wrap with nothing cut off or overlapping.
+- ❌ At 200% the bottom tab bar labels break mid-word ("handl/e", "Readi/ngs", "Settin/gs"). Not card 23's; the main navigation. To fix (shorter labels, smaller text or scrolling tab bar).
+- ⚠️ With no API key the screen still says the hosted model is "On" and that 2 things can leave. Nothing can leave (no key, no extractor yet). The card text says "Nothing yet", so it is not false, but the rows and header should say "no key added, so nothing is sent". To do together with card 04.
+- Not checked: the first-use card on the Camera button, the card shown before a permission dialog, ask the owner whether any sentence is unclear or untrue.

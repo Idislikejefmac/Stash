@@ -342,11 +342,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             provider = provider.name,
             termsLink = provider.termsLink,
             recordingRoute = container.capabilities.isOn(Capability.VOICE_RECORDING) && speechModelReady.value,
-            recordingKbPerMinute = (recordingQuality.value.format.approxBytesPerMinute + 5_000) / 10_000 * 10,
+            recordingKbPerMinute = app.stash.domain.CardLive.kbPerMinute(recordingQuality.value.format.approxBytesPerMinute),
             recordingsCount = totals.count,
             recordingsBytes = totals.bytes,
             modelMegabytes = speechModel.value.installed?.megabytes,
             lockScreenFirstTask = nudge.value.lockScreenFirstTask,
+            // Card 26k: the state line and the two variant sentences of "Keep the recording".
+            modelName = speechModel.value.installed?.displayName,
+            modelReady = speechModelReady.value,
+            lockedMicBlocked = lockedMicBlocked.value,
+            lockedAskUnlock = lockedChoice.value == app.stash.capture.LockedChoice.ASK_UNLOCK,
+            writtenOutOnlyOpenOrCharging = app.stash.pipeline.TranscriptionWorkShape.OUTCOME.needsCharging,
         )
     }
 

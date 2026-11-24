@@ -95,7 +95,8 @@ class CaptureActivity : ComponentActivity() {
         const val LEFT_SCREEN_GRACE_MS = 800L
     }
 
-    private enum class Phase { NEED_MIC, STARTING, ASK_UNLOCK, LISTENING, RECORDING, SAVING, READY, FAILED, SAVE_FAILED, LEAVING_EMPTY }
+    /** EXPLAIN: card 26k, "Keep the recording" is shown before the first recording; nothing is listening. */
+    private enum class Phase { NEED_MIC, STARTING, EXPLAIN, ASK_UNLOCK, LISTENING, RECORDING, SAVING, READY, FAILED, SAVE_FAILED, LEAVING_EMPTY }
 
     private var phase by mutableStateOf(Phase.LISTENING)
     private var heard by mutableStateOf("")
@@ -462,10 +463,72 @@ class CaptureActivity : ComponentActivity() {
             // Card 26g: recorded, or the quick note as before. Decided afresh for every note.
             val route = force ?: chooseRoute()
             if (mySession != session || phase != Phase.STARTING) return@launch
-            Dbg.event(DbgComponent.CAPTURE, DbgCode.STARTED, n1 = VoiceRoute.code(route), n2 = if (locked) 1 else 0)
-            if (route == Route.AskUnlock) { phase = Phase.ASK_UNLOCK; return@launch }
-            startNote(route, mySession)
+            // Card 26k item 3: the first time a recording would be made, "Keep the recording" is shown first.
+            if (route == Route.Record && recordingCardDue()) {
+                explainLive = withContext(Dispatchers.IO) { recordingCardLive() }
+                if (mySession != session || phase != Phase.STARTING) return@launch
+                phase = Phase.EXPLAIN
+                return@launch
+            }
+            go(route, mySession)
         }
+    }
+
+    private suspend fun go(route: Route, mySession: Int) {
+        Dbg.event(DbgComponent.CAPTURE, DbgCode.STARTED, n1 = VoiceRoute.code(route), n2 = if (locked) 1 else 0)
+        if (route == Route.AskUnlock) { phase = Phase.ASK_UNLOCK; return }
+        startNote(route, mySession)
+    }
+
+    // ------------------------------------------------------------------ card 26k: the card before the first recording
+
+    /** The live values of "Keep the recording" on this screen. No counts: none are needed, and the phone may be locked. */
+    private var explainLive by mutableStateOf(app.stash.domain.CardLive())
+
+    private fun recordingCardDue(): Boolean {
+        val c = container
+        val firstUseDue = app.stash.domain.FirstUse.shouldShow(
+            c.firstUse.turnedOnAt(Capability.VOICE_RECORDING), c.firstUse.notNowAt(Capability.VOICE_RECORDING), System.currentTimeMillis(),
+        )
+        // 26g's one-time line was shown after a recorded note: whoever has seen it has already had a recording made.
+        return app.stash.domain.RecordingCard.askBeforeRecording(wouldRecord = true, firstUseDue, alreadyRecorded = c.settings.recordingNoticeShown)
+    }
+
+    private fun recordingCardLive(): app.stash.domain.CardLive {
+        val c = container
+        return app.stash.domain.CardLive(
+            recordingRoute = true,
+            recordingKbPerMinute = app.stash.domain.CardLive.kbPerMinute(c.settings.recordingQuality.format.approxBytesPerMinute),
+            modelMegabytes = runCatching { c.modelLocator.find()?.pack?.megabytes }.getOrNull(),
+            modelReady = true,
+            lockedMicBlocked = c.settings.lockedMicBlocked,
+            lockedAskUnlock = c.settings.lockedChoice == LockedChoice.ASK_UNLOCK,
+            writtenOutOnlyOpenOrCharging = app.stash.pipeline.TranscriptionWorkShape.OUTCOME.needsCharging,
+        )
+    }
+
+    /** "Turn on": remembered for good; this note is recorded. */
+    private fun explainTurnOn() {
+        if (phase != Phase.EXPLAIN) return
+        val c = container
+        c.firstUse.turnedOn(Capability.VOICE_RECORDING, System.currentTimeMillis())
+        c.capabilities.setSwitch(Capability.VOICE_RECORDING, true)
+        c.settings.recordingNoticeShown = true
+        val mySession = session
+        phase = Phase.STARTING
+        lifecycleScope.launch { go(Route.Record, mySession) }
+    }
+
+    /** "Not now": the switch goes off and this note is a quick note (card 23's month is remembered too). */
+    private fun explainNotNow() {
+        if (phase != Phase.EXPLAIN) return
+        val c = container
+        c.firstUse.notNow(Capability.VOICE_RECORDING, System.currentTimeMillis())
+        c.capabilities.setSwitch(Capability.VOICE_RECORDING, false)
+        c.settings.recordingNoticeShown = true
+        val mySession = session
+        phase = Phase.STARTING
+        lifecycleScope.launch { go(Route.Quick(QuickReason.OFF), mySession) }
     }
 
     /** Reads the switch, the speech model, the lock and what is known about the locked microphone ([VoiceRoute.choose]). */
@@ -608,11 +671,9 @@ class CaptureActivity : ComponentActivity() {
         started = false
         val lines = mutableListOf<String>()
         if (s.endReason == RecordingSession.EndReason.LIMIT) lines += RecordingSession.LIMIT_SAVED_LINE
-        val settings = container.settings
-        if (visible && !settings.recordingNoticeShown) {
-            settings.recordingNoticeShown = true
-            lines += WordsLater.FIRST_TIME_LINE
-        }
+        // Card 26k item 3: 26g's one-time line is replaced by the card shown before the first recording.
+        // The flag now means "a recording has been made"; it keeps the card from being shown after one has.
+        if (!container.settings.recordingNoticeShown) container.settings.recordingNoticeShown = true
         readyLines = lines
         phase = Phase.READY
         startReadyTicker()
@@ -879,7 +940,7 @@ class CaptureActivity : ComponentActivity() {
         ) {
             val title = when (phase) {
                 Phase.NEED_MIC -> "Microphone needed"
-                Phase.STARTING -> ""
+                Phase.STARTING, Phase.EXPLAIN -> ""
                 Phase.ASK_UNLOCK -> VoiceRoute.ASK_UNLOCK_TITLE
                 Phase.LISTENING -> "Listening..."
                 Phase.RECORDING -> "Recording..."
@@ -911,6 +972,13 @@ class CaptureActivity : ComponentActivity() {
                 readyLines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)) }
             }
             if (phase == Phase.LEAVING_EMPTY) Drift("empty", DoneChoice.EMPTY_MESSAGE, DoneChoice.EMPTY_FLOAT_MS)
+            if (phase == Phase.EXPLAIN) {
+                app.stash.ui.explain.ExplanationDialog(
+                    app.stash.domain.ExplanationTexts.of(Capability.VOICE_RECORDING, explainLive),
+                    onTurnOn = { explainTurnOn() },
+                    onNotNow = { explainNotNow() },
+                )
+            }
             Spacer(Modifier.height(24.dp))
             when (phase) {
                 Phase.LISTENING -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

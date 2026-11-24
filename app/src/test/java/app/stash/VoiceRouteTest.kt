@@ -254,7 +254,7 @@ class VoiceRouteTest {
             assertFalse(n.arrived(end).watching)
         }
         assertTrue(WordsLater.GAVE_UP_LINE.startsWith("Saved. I couldn't write this one out"))
-        assertEquals("Stash now keeps a recording of each voice note. You can turn that off in Settings.", WordsLater.FIRST_TIME_LINE)
+        // Card 26k replaced 26g's one-time line (FIRST_TIME_LINE) with the "Keep the recording" card at first use.
     }
 
     @Test fun `a quick note's message is as it was`() {
