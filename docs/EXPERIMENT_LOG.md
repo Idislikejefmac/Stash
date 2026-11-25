@@ -1211,3 +1211,5 @@ Not checked: spoken questions, tapping a source line, "Why this answer?" for the
 Changes: see card 29, "Noise fixes after the phone check". Full suite: 1159 tests, 0 failed, 2 skipped (6 new, `AskNoiseTest`); `assembleDebug` passes. Scorecard marks unchanged: A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. A first version of the "Also:" rule (more than half of the question for every note) failed the bars with W 1 (q036). The corpus has no pictures, so the picture rule is tested only by unit tests. Not installed on the phone.
 
 Limits: a short unrelated note that shares one word can still appear under "Also:"; picture matches are still listed (now labelled), including under "Closest:".
+
+Installed over the top on the S25 Edge 2026-11-25 08:15: the app opens with no crash; database integrity ok, version 5, counts unchanged (111 captures, 106 records, 77 attachments). The three questions were not repeated.
