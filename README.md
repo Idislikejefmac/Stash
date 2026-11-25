@@ -6,7 +6,7 @@ One action from a locked phone starts a voice note. The words are saved on the p
 
 **Scope (2026-11-11):** the owner's own phone only (Samsung Galaxy S25 Edge, Android 17), installed with `adb`, no Play developer account, no spend except an optional $5 of API credit (docs/QUESTIONS.md Q17). In development the owner grants every permission; every optional ability is nevertheless built behind its own switch so that lighter tiers are possible later. The first design's three-household plan is deferred, not dropped (`docs/archive/`, `docs/cards/archive/`).
 
-**Status (2026-11-24).** In daily use on the owner's phone as a development build. Built and tested on the PC: cards 01, 03, 05, 06 (first pass), 07 and 08 (pass 1), 13, 16a to 16g, 23, 26a to 26h, 26j, 26k and 27 to 31; 1153 unit tests, 0 failed, 2 skipped. It saves voice notes with their recordings and writes them out on the phone, keeps pictures, lists to-dos and readings, and answers questions by quoting notes. **No model is called: nothing in the build sends a note anywhere, and there is no API key on the phone.** The database is unencrypted, and there is no app lock and no backup: read docs/PRIVACY.md ("The prototype today") before putting anything sensitive in it. The build with cards 27 to 31 was installed on 2026-11-24; a first phone check with typed notes behaved as built and found three noise problems (docs/EXPERIMENT_LOG.md). Current detail, open checks and rules: [docs/HANDOFF.md](docs/HANDOFF.md).
+**Status (2026-11-25).** In daily use on the owner's phone as a development build. Built and tested on the PC: cards 01, 03, 05, 06 (first pass), 07 and 08 (pass 1), 13, 16a to 16g, 23, 26a to 26h, 26j, 26k and 27 to 31; 1159 unit tests, 0 failed, 2 skipped. It saves voice notes with their recordings and writes them out on the phone, keeps pictures, lists to-dos and readings, and answers questions by quoting notes. **No model is called: nothing in the build sends a note anywhere, and there is no API key on the phone.** The database is unencrypted, and there is no app lock and no backup: read docs/PRIVACY.md ("The prototype today") before putting anything sensitive in it. The build with cards 27 to 31 was installed on 2026-11-24; a first phone check with typed notes behaved as built and found three noise problems. Those were fixed and tested on the PC on 2026-11-25 and are not yet installed (docs/EXPERIMENT_LOG.md). Current detail and open checks: [docs/HANDOFF.md](docs/HANDOFF.md); rules: [CLAUDE.md](CLAUDE.md).
 
 Revisions 2 and 3 added designs for trips and a leaving list, pictures and scanned codes, watches, diagnostics, a storage decision, capability switches and tiers, a choice of model provider, and one Private mark. [docs/PLAN_REVIEW.md](docs/PLAN_REVIEW.md) (2026-11-11) says why the order changed then.
 
@@ -14,7 +14,8 @@ Revisions 2 and 3 added designs for trips and a leaving list, pictures and scann
 
 | File | What it is |
 | --- | --- |
-| [docs/HANDOFF.md](docs/HANDOFF.md) | **Read first in a new session:** current state, next steps, the owner's working rules |
+| [CLAUDE.md](CLAUDE.md) | **Entry point for a new session:** the agent's role and rules, keeping context small, every document's path |
+| [docs/HANDOFF.md](docs/HANDOFF.md) | Current state, next steps, open checks (loaded by CLAUDE.md) |
 | [docs/UNDERSTANDING_DESIGN.md](docs/UNDERSTANDING_DESIGN.md) | How notes are understood and found: the accepted design behind cards 27 to 41 |
 | [docs/LICENSES.md](docs/LICENSES.md) | Every library and model, and its licence (D78) |
 | [docs/PLAN_REVIEW.md](docs/PLAN_REVIEW.md) | An independent review of the whole plan: what changed and why, contradictions fixed, risks re-ranked, the first week |
@@ -133,7 +134,7 @@ Prototype app, package and application id `app.stash`, `minSdk 35`, target/compi
 
 ```sh
 # Windows (PowerShell): $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-./gradlew testDebugUnitTest   # JVM and Robolectric tests (1153 run, 0 failed, 2 skipped on 2026-11-24)
+./gradlew testDebugUnitTest   # JVM and Robolectric tests (1159 run, 0 failed, 2 skipped on 2026-11-25)
 ./gradlew understandingGate   # the understanding scorecard against its floors (card 27)
 ./gradlew assembleDebug       # build app/build/outputs/apk/debug/app-debug.apk
 ./gradlew installDebug        # build and install on a phone connected with USB debugging (adb in Android SDK platform-tools)
