@@ -17,6 +17,7 @@ import app.stash.domain.TaskText
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.ln
 
 /**
  * One record (or one capture that has no records yet) as the lookups see it: plain values, no Room. The source
@@ -134,6 +135,16 @@ data class AboutSubject(val name: String, val counts: Map<RecordKind, Int>, val 
 
 data class CaptureHit(val captureId: String, val title: String, val text: String, val age: String, val recordIds: List<String>)
 
+/** A search's notes, best first, and how many more shared a word with the question but too little of it to be shown. */
+data class SearchFound(val hits: List<NoteHit>, val dropped: Int)
+
+/** The index lookups made for one question, so that each word is asked once however often the question is ranked. */
+class WordHits(private val source: LookupSource) {
+    private val cache = mutableMapOf<String, Set<String>>()
+
+    suspend fun of(word: String): Set<String> = cache[word] ?: source.textHits(word).also { cache[word] = it }
+}
+
 /**
  * The read-only lookups (docs/cards/08 section A). Each takes [includeSensitive] with no default (docs/cards/00 rule 4):
  * a Private note, or a note about a Private subject, is returned only when the caller passes true. No app gate exists
@@ -147,6 +158,25 @@ class Lookups(
 ) {
     companion object {
         const val MAX_NOTES = 8
+
+        /**
+         * Card 28: a note must score this share of the question's total word weight to be shown, unless it holds a
+         * word of the question that no other note holds. A word no note holds at all counts in that total at
+         * [UNSEEN_SHARE] of its weight: it is as likely the asker's own phrasing as the thing asked about. Both were
+         * tuned on the scorecard's cases that are not held out.
+         */
+        const val THRESHOLD = 0.30
+        const val UNSEEN_SHARE = 0.75
+
+        /** How much a matched word counts for where it is found: subject or item, title, quote, elsewhere in the capture. */
+        private const val IN_SUBJECT = 1.5
+        private const val IN_TITLE = 1.2
+        private const val IN_QUOTE = 1.0
+        private const val ELSEWHERE = 0.9
+
+        /** "Recently" lifts notes this new; it never leaves an older one out. */
+        const val RECENT_DAYS = 14L
+        private const val RECENT_BOOST = 1.25
         const val STALE_DAILY_DAYS = 2L
         const val STALE_NORMAL_DAYS = 90L
         const val STALE_STORED_DAYS = 365L
@@ -185,9 +215,11 @@ class Lookups(
     // ---- searchNotes
 
     /**
-     * Up to [MAX_NOTES] notes. [query] may be empty when [place] or [on] is given. Ranking (card 08 A2): how many of the
-     * question's words the full-text index found, then a match in the subject or item above the title above the quote,
-     * then current above superseded, then newer above older.
+     * Up to [MAX_NOTES] notes. [query] may be empty when [place] or [on] is given; its words are read by
+     * [QuestionReader], and the caller passes any date range as [on]. Ranking (card 28): each of the question's words
+     * the full-text index found counts for how rare it is among the notes, times where in the note it is; a note with
+     * too little of the question is left out; then best score, current above superseded, newer above older. With
+     * [on] and no words, the newest notes of those days.
      */
     suspend fun searchNotes(
         query: String?,
@@ -196,52 +228,99 @@ class Lookups(
         place: String? = null,
         hasPicture: Boolean? = null,
         includeSensitive: Boolean,
-    ): List<NoteHit> = rank(source.notes(includeSensitive), query, kind, on, place, hasPicture).map(::hit)
+    ): List<NoteHit> = search(query, kind, on, place, hasPicture, includeSensitive).hits
+
+    /** [searchNotes], also saying how many notes the threshold left out (for the trace). */
+    suspend fun search(
+        query: String?,
+        kind: RecordKind? = null,
+        on: DateRange? = null,
+        place: String? = null,
+        hasPicture: Boolean? = null,
+        includeSensitive: Boolean,
+        words: WordHits = wordHits(),
+    ): SearchFound {
+        val rows = source.notes(includeSensitive)
+        val ranked = rank(rows, rows, read(query), words, kind, on, place, hasPicture)
+        return SearchFound(ranked.rows.take(MAX_NOTES).map(::hit), ranked.dropped)
+    }
+
+    /** A new cache of index lookups, for ranking one question more than once. */
+    fun wordHits() = WordHits(source)
+
+    /** What [question] asks about, with its time words read against today on this phone. */
+    fun read(question: String?): QuestionRead = QuestionReader.read(question.orEmpty(), localDate(now()))
 
     /** How many Private notes (counted by capture) match [query]. A number only: no words leave this function. */
-    suspend fun privateMatchCount(query: String): Int =
-        rank(source.privateNotesForCounting(), query, null, null, null, null, limit = Int.MAX_VALUE).map { it.captureId }.distinct().size
+    suspend fun privateMatchCount(query: String, on: DateRange? = null, words: WordHits = wordHits()): Int {
+        val private = source.privateNotesForCounting()
+        if (private.isEmpty()) return 0
+        // How rare a word is, is judged over every note: among a few Private ones alone it would mean little.
+        val all = source.notes(includeSensitive = false) + private
+        return rank(private, all, read(query), words, null, on, null, null).rows.map { it.captureId }.distinct().size
+    }
 
+    private class Ranked(val rows: List<NoteRow>, val dropped: Int)
+
+    /** [rows] are ranked; [corpus] is what a word's rarity is measured over. */
     private suspend fun rank(
         rows: List<NoteRow>,
-        query: String?,
+        corpus: List<NoteRow>,
+        read: QuestionRead,
+        hits: WordHits,
         kind: RecordKind?,
         on: DateRange?,
         place: String?,
         hasPicture: Boolean?,
-        limit: Int = MAX_NOTES,
-    ): List<NoteRow> {
-        // The words as typed (the index stems them itself), without the question's own words ("where", "my", ...).
-        val words = query?.let { Searcher.tokens(it).filter { w -> !Searcher.isStopWord(w) }.distinct() }.orEmpty()
-        if (words.isEmpty() && on == null && place.isNullOrBlank()) return emptyList()
+    ): Ranked {
+        val words = read.words
+        if (words.isEmpty() && on == null && place.isNullOrBlank()) return Ranked(emptyList(), 0)
         val wantPlace = stems(place)
-        var candidates = rows.filter { n ->
+        val candidates = rows.filter { n ->
             (kind == null || n.kind == kind) &&
                 (on == null || localDate(n.capturedAt) in on || n.happenedOn?.let { d -> runCatching { LocalDate.parse(d) in on }.getOrDefault(false) } == true) &&
                 (wantPlace.isEmpty() || names(wantPlace, stems(n.place)) || names(wantPlace, stems(n.whereText))) &&
                 (hasPicture == null || (n.pictures > 0) == hasPicture)
         }
-        if (words.isEmpty()) return candidates.sortedByDescending { it.capturedAt }.take(limit)
-        val hitsPerWord = words.map { source.textHits(it) }
-        fun found(n: NoteRow) = hitsPerWord.count { h -> n.captureId in h || (n.recordId != null && n.recordId in h) }
-        val scored = candidates.map { it to found(it) }.filter { it.second > 0 }
-        val wordStems = words.map(Searcher::stem).toSet()
-        fun fieldTier(n: NoteRow): Int {
-            fun has(s: String?) = s != null && Searcher.tokens(s).map(Searcher::stem).any { it in wordStems || wordStems.any { w -> it.startsWith(w) } }
-            return when {
-                has(n.subjectName) || has(n.itemText) || n.itemNames.any { has(it) } || n.subjectAliases.any { has(it) } -> 3
-                has(n.title) -> 2
-                has(n.quote) -> 1
-                else -> 0
+        if (words.isEmpty()) return Ranked(candidates.sortedByDescending { it.capturedAt }, 0)
+
+        fun holds(n: NoteRow, found: Set<String>) = n.captureId in found || (n.recordId != null && n.recordId in found)
+        // The index is asked for the word as said: it stems it itself.
+        val found = words.map { hits.of(it.said) }
+        val total = corpus.map { it.captureId }.distinct().size
+        val counts = found.map { f -> corpus.filter { holds(it, f) }.map { it.captureId }.distinct().size }
+        // BM25's inverse document frequency: a word in no note weighs most, one in every note almost nothing.
+        val weights = counts.map { df -> ln(1.0 + (total - df + 0.5) / (df + 0.5)) }
+        val needed = THRESHOLD * weights.indices.sumOf { if (counts[it] == 0) UNSEEN_SHARE * weights[it] else weights[it] }
+        val recentFrom = now() - RECENT_DAYS * DAY_MS
+
+        fun stemmed(parts: List<String?>) = parts.filterNotNull().flatMap { Searcher.tokens(it) }.map(Searcher::stem)
+
+        var dropped = 0
+        val scored = candidates.mapNotNull { n ->
+            val matched = words.indices.filter { holds(n, found[it]) }
+            if (matched.isEmpty()) return@mapNotNull null
+            val fields = listOf(
+                IN_SUBJECT to stemmed(listOf(n.subjectName, n.itemText) + n.itemNames + n.subjectAliases),
+                IN_TITLE to stemmed(listOf(n.title)),
+                IN_QUOTE to stemmed(listOf(n.quote)),
+            )
+            val score = matched.sumOf { i ->
+                val stem = words[i].stem
+                weights[i] * (fields.firstOrNull { (_, have) -> have.any { it.startsWith(stem) } }?.first ?: ELSEWHERE)
             }
+            if (score < needed && matched.none { counts[it] == 1 }) {
+                dropped++
+                return@mapNotNull null
+            }
+            n to if (read.recent && n.capturedAt >= recentFrom) score * RECENT_BOOST else score
         }
-        candidates = scored.sortedWith(
-            compareByDescending<Pair<NoteRow, Int>> { it.second }
-                .thenByDescending { fieldTier(it.first) }
+        val ordered = scored.sortedWith(
+            compareByDescending<Pair<NoteRow, Double>> { it.second }
                 .thenBy { if (it.first.superseded) 1 else 0 }
                 .thenByDescending { it.first.capturedAt },
         ).map { it.first }
-        return candidates.take(limit)
+        return Ranked(ordered, dropped)
     }
 
     // ---- openTasks

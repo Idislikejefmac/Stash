@@ -9,6 +9,7 @@ import app.stash.domain.TaskQuestion
 import app.stash.domain.TaskQuestions
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.Month
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 
@@ -48,7 +49,7 @@ sealed interface Route {
  */
 object Router {
     /** Stored in every answer trace; bump it when a pattern changes. */
-    const val VERSION = "r1"
+    const val VERSION = "r2"
 
     private const val LEAD = "(?:(?:hey|ok|okay|so|please|um|uh)\\s+)*"
     private const val ART = "(?:(?:my|the|our|a|an)\\s+)?"
@@ -134,7 +135,10 @@ object Router {
     private fun clean(s: String): String? = s.trim().replace(ARTICLE, "").trim().takeIf { it.isNotEmpty() }
 }
 
-/** Card 08 B4 "what did I say yesterday / last Tuesday / on the 3rd / this week": the whole phrase must be a time. */
+/**
+ * Card 08 B4 "what did I say yesterday / last Tuesday / on the 3rd / this week": [parse] takes a phrase that is wholly
+ * a time; [find] (card 28) looks for such a phrase anywhere in a question. Only past or current times are read.
+ */
 object QuestionDates {
     private const val DAY = "monday|tuesday|wednesday|thursday|friday|saturday|sunday"
     private const val MONTH = "january|february|march|april|may|june|july|august|september|october|november|december"
@@ -145,6 +149,39 @@ object QuestionDates {
     private val MONTH_DAY = Regex("^(?:on )?($MONTH) (?:the )?($ORD)$")
     private val DAY_OF_MONTH = Regex("^(?:on )?the ($ORD)$")
     private val AGO = Regex("^(\\d+|a|one|two|three|four|five|six|seven|eight|nine|ten) (day|week)s? ago$")
+
+    private val IN_MONTH = Regex("^in ($MONTH)$")
+    private val BARE_WEEKDAY = Regex("^(?:$DAY)$")
+
+    /** The longest phrase [find] tries ("on september the twenty first" is five words). */
+    private const val LONGEST = 5
+
+    /** "since Monday" and "before October" are not that day or month themselves. */
+    private val NOT_THEN = setOf("since", "before", "after", "until", "till")
+
+    /** A time phrase found in a question: which of its words it is, and the days it means. */
+    data class Found(val words: IntRange, val range: DateRange)
+
+    /**
+     * The first (and there the longest) time phrase among a question's lower-cased [words]. Stricter than [parse]: a
+     * weekday needs "on" or "last" ("the Saturday market"), and a day of the month needs "on" and nothing but a
+     * filler word after it ("on the second shelf").
+     */
+    fun find(words: List<String>, today: LocalDate, isFiller: (String) -> Boolean): Found? {
+        for (i in words.indices) {
+            if (i > 0 && words[i - 1] in NOT_THEN) continue
+            for (n in minOf(LONGEST, words.size - i) downTo 1) {
+                val phrase = words.subList(i, i + n).joinToString(" ")
+                if (BARE_WEEKDAY.matches(phrase)) continue
+                if (DAY_OF_MONTH.matches(phrase)) {
+                    val next = words.getOrNull(i + n)
+                    if (!phrase.startsWith("on ") || (next != null && !isFiller(next))) continue
+                }
+                parse(phrase, today)?.let { return Found(i until i + n, it) }
+            }
+        }
+        return null
+    }
 
     fun parse(phrase: String, today: LocalDate): DateRange? {
         val p = phrase.trim().lowercase()
@@ -159,6 +196,13 @@ object QuestionDates {
             }
             "this month" -> return DateRange(today.withDayOfMonth(1), today)
             "last month" -> YearMonth.from(today).minusMonths(1).let { return DateRange(it.atDay(1), it.atEndOfMonth()) }
+            "over the weekend", "on the weekend", "at the weekend", "last weekend", "this weekend" -> return weekend(p, today)
+        }
+        IN_MONTH.matchEntire(p)?.let { m ->
+            // The latest such month that has begun.
+            var ym = YearMonth.of(today.year, Month.valueOf(m.groupValues[1].uppercase()))
+            if (ym.isAfter(YearMonth.from(today))) ym = ym.minusYears(1)
+            return DateRange(ym.atDay(1), minOf(ym.atEndOfMonth(), today))
         }
         if (WEEKDAY.matches(p) || MONTH_DAY.matches(p) || AGO.matches(p)) {
             val d = DateResolver.resolveHappened(DatePhrases.parseWhen(p), today) ?: return null
@@ -175,5 +219,17 @@ object QuestionDates {
             }
         }
         return null
+    }
+
+    /**
+     * The Saturday and Sunday last begun, up to today. "Last weekend", said during a weekend, is the one before; "this
+     * weekend", said on a weekday, has not happened (null).
+     */
+    private fun weekend(p: String, today: LocalDate): DateRange? {
+        val now = today.dayOfWeek == DayOfWeek.SATURDAY || today.dayOfWeek == DayOfWeek.SUNDAY
+        if (p == "this weekend" && !now) return null
+        var sat = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.SATURDAY))
+        if (p == "last weekend" && now) sat = sat.minusWeeks(1)
+        return DateRange(sat, minOf(sat.plusDays(1), today))
     }
 }

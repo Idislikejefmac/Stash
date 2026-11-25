@@ -6,6 +6,8 @@ import app.stash.data.TraceRoute
 import app.stash.data.WrittenBy
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * One lookup in an answer trace (docs/cards/08 16a): its name, its arguments, and the ids and number of what it
@@ -66,6 +68,21 @@ object TraceWords {
         else -> "found $n $many"
     }
 
+    private val DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK)
+
+    /** A search's date range as the trace keeps it: "17 November 2026", or "1 October 2026 to 31 October 2026". */
+    fun dates(r: DateRange): String = if (r.from == r.to) DATE.format(r.from) else "${DATE.format(r.from)} to ${DATE.format(r.to)}"
+
+    private fun searched(s: TraceStep): String {
+        val query = arg(s, "query")
+        val dates = arg(s, "dates")?.let { " from $it" }.orEmpty()
+        val first = if (query == null && dates.isNotEmpty()) "I looked at your notes$dates and ${found(s.count, "note", "notes")}."
+        else "I matched the words of your question" + (query?.let { " (\"$it\")" } ?: "") +
+            " against your notes$dates and ${found(s.count, "note", "notes")}."
+        val dropped = arg(s, "dropped")?.toIntOrNull() ?: 0
+        return if (dropped == 0) first else "$first I left out $dropped that had too little of your question."
+    }
+
     fun step(s: TraceStep): String = when (s.lookup) {
         "where_is" -> "I looked up where ${arg(s, "item") ?: "it"} is and ${found(s.count, "note", "notes")}."
         "loans" -> "I looked up things lent or borrowed" + (arg(s, "person")?.let { " with $it" } ?: "") +
@@ -77,8 +94,7 @@ object TraceWords {
         "last_event" -> "I looked up events like \"${arg(s, "query") ?: "that"}\" and ${found(s.count, "event", "events")}."
         "captures_on" -> "I looked up what you noted ${arg(s, "said") ?: "then"} and ${found(s.count, "note", "notes")}."
         "about_subject" -> "I looked up notes about ${arg(s, "name") ?: "it"} and ${found(s.count, "note", "notes")}."
-        "search_notes" -> "I matched the words of your question" + (arg(s, "query")?.let { " (\"$it\")" } ?: "") +
-            " against your notes and ${found(s.count, "note", "notes")}."
+        "search_notes" -> searched(s)
         "model" -> "I asked the model, which asked for the lookups above."
         else -> "I looked something up and ${found(s.count, "note", "notes")}."
     }

@@ -90,7 +90,7 @@ class AskEngineTest {
         assertEquals(TraceRoute.ROUTER, t.route); assertEquals("where_is", t.routeName); assertEquals(TraceOutcome.ANSWERED, t.outcome)
         assertEquals(listOf(TraceStep("where_is", mapOf("item" to "glasses"), listOf(g.recordId))), TraceJson.parseSteps(t.stepsJson))
         assertTrue(AnswerTraceEntityIds(t).containsAll(listOf(g.recordId, g.captureId)))
-        assertEquals("r1", t.routerVersion); assertEquals("test", t.appVersion); assertNull(t.promptVersion); assertFalse(t.markedWrong)
+        assertEquals("r2", t.routerVersion); assertEquals("test", t.appVersion); assertNull(t.promptVersion); assertFalse(t.markedWrong)
         assertEquals("Where did I put my glasses?", t.question); assertEquals(r.text, t.answerText)
     }
 

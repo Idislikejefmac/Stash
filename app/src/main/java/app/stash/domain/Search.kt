@@ -30,7 +30,14 @@ object Searcher {
 
     fun tokens(s: String): List<String> = s.lowercase().split(SPLIT).filter { it.isNotEmpty() }
 
-    fun stem(w: String) = when {
+    /** The stem search compares words by: Porter's, to match the full-text index. */
+    fun stem(w: String): String = Porter.stem(w)
+
+    /**
+     * Only a plural "s" dropped. What names, items, metrics, task folding and the extraction checks are compared by:
+     * changing it would change which things count as the same.
+     */
+    fun pluralStem(w: String) = when {
         w.length > 4 && w.endsWith("sses") -> w.dropLast(2)
         w.length > 3 && w.endsWith("s") && !w.endsWith("ss") -> w.dropLast(1)
         else -> w
@@ -123,4 +130,4 @@ object AnswerComposer {
 
 /** Two items are "the same" if their words match after lower-casing and dropping plural s. */
 fun itemKey(item: String?): String? =
-    item?.let { Searcher.tokens(it).map(Searcher::stem).joinToString(" ") }?.takeIf { it.isNotEmpty() }
+    item?.let { Searcher.tokens(it).map(Searcher::pluralStem).joinToString(" ") }?.takeIf { it.isNotEmpty() }

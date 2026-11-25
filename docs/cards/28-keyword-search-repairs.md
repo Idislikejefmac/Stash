@@ -1,6 +1,6 @@
 # 28 · Word search repairs: weighting, stemming, dates in questions
 
-**Status: accepted 2026-11-24, not built.** Design: [UNDERSTANDING_DESIGN.md](../UNDERSTANDING_DESIGN.md) section 5. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
+**Status: built 2026-11-24 (JVM only; the install check comes with card 29). See "What was built, and what differs" at the end.** Design: [UNDERSTANDING_DESIGN.md](../UNDERSTANDING_DESIGN.md) section 5. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 | | |
 | --- | --- |
@@ -49,3 +49,38 @@ Meaning search (cards 36 to 38). Sound matching (card 30). New question shapes a
 
 - Changing the stemmer can change which tasks fold together (card 05). That is why item 2 keeps the old function where identity depends on it.
 - Do not lower a floor to make this card pass.
+
+## What was built, and what differs
+
+Built 2026-11-24. Scores: `docs/EXPERIMENT_LOG.md`, "Understanding scorecard". No schema change, no new dependency. Nothing was run on the phone.
+
+**Built**
+
+- `ask/QuestionReader.kt` (content words as said and stemmed, date range, "recent" flag, the words left after the date is cut out).
+- `domain/Porter.kt`, the 1980 algorithm. `Searcher.stem` calls it. The old plural rule is `Searcher.pluralStem`, used by `itemKey`, `TaskText`, `SubjectResolver.normalise`, `ReadingQuestions.norm` and `ExtractionChecks`, so task folding, item and metric identity and the extraction checks behave as before.
+- Weighted ranking in `ask/Lookups.kt`; `QuestionDates.find`, "in <month>" and the weekend phrases in `ask/Router.kt`; the trace's `search_notes` step records words, dates and the number left out, and "Why this answer?" says them. `Router.VERSION` is `r2`.
+- `AskEngine`'s fallback, the Private count and "That's not it" all use the question's date.
+- Tests: `PorterTest`, `QuestionReaderTest` (25 questions), `AskSearchRepairTest`.
+
+**Differs from, or adds to, the card**
+
+- **The threshold is 30%, not 35%, and a word that no note holds counts at 0.75 of its weight in the total** (`Lookups.THRESHOLD`, `UNSEEN_SHARE`). At 35% and full weight, two probe questions that share one ordinary word with their note and otherwise use words no note holds became "no note", under the probe floors.
+- **"The single rarest word" is read as: a word of the question that only one note holds.** Read literally, the rarest word is usually one that no note holds, so the clause never applies, and an existing engine test ("Where is the nightstand key?") finds nothing.
+- Both values were chosen on the probe cases and the not-held-out cases. The choice is narrow: the corpus is small, and several neighbouring settings fall under a probe floor. Measure again when the corpus grows.
+- The best possible score is the sum of the weights without the field multipliers (subject or item 1.5, title 1.2, quote 1.0, elsewhere in the same capture 0.9). "Recently" multiplies a note of the last 14 days by 1.25, after the threshold.
+- A word's rarity is counted over the notes the caller may see; for the Private count, over all notes (a number only comes out).
+- A date inside a question is read more strictly than a whole phrase: a weekday needs "on" or "last"; a day of the month needs "on" and no noun after it; nothing is read after "since", "before", "after" or "until". "This weekend" said on a weekday is not a date. A second date phrase is cut out and ignored.
+- The notes list's search box (`MainActivity`) still matches a half-typed word as a prefix, and now also matches other forms of a whole word.
+- The Porter reference pairs are the paper's examples, typed in; the published word list was not downloaded.
+- "Right note first" reached **63%** of the whole corpus (67% of the probe), not the expected 70%. "No note" answers did not change in total (5 of 15).
+
+**Existing tests changed**
+
+- `AskEngineTest`, `AskRouterTest`: the router version is `r2`.
+- `AskLookupsTest.moreWordsFoundRanksFirstAndCurrentAboveSuperseded`: eight unrelated notes were added. With only two notes, both about glasses, "glasses" is the common word and the note holding nothing else is now left out, which is the point of the card.
+- `UnderstandingScorecardTest.theProbeReproducesTheAuditWithinTwoQuestionsPerMark` is now skipped, as card 27 intended.
+
+**Known limits**
+
+- A date is a hard filter on the day a note was made or says something happened. A question that looks forward ("on Friday" meaning the coming one, "this week") is filtered the same way and can miss the note.
+- The index is asked for each word as a prefix, as before, so a short word also finds longer ones that begin with it. This is why q091 moved from first to second place.

@@ -4,7 +4,7 @@ import app.stash.data.Confidence
 import app.stash.data.TaskState
 
 /**
- * Comparing what a task and an event are about. Uses the stop words and the plural-stripping stemmer of [Searcher],
+ * Comparing what a task and an event are about. Uses the stop words and the plural-stripping [Searcher.pluralStem],
  * plus a few more stop words that carry no task meaning ("need", "soon") and the "-ed", "-ing" and final "e" that
  * past and present forms differ by ("cleaned" and "clean out" meet at "clean").
  */
@@ -15,7 +15,7 @@ object TaskText {
     )
 
     fun stem(word: String): String {
-        var s = Searcher.stem(word)
+        var s = Searcher.pluralStem(word)
         if (s.length > 5 && s.endsWith("ing")) s = s.dropLast(3)
         else if (s.length > 4 && s.endsWith("ed")) s = s.dropLast(2)
         if (s.length > 3 && s.endsWith("e")) s = s.dropLast(1)

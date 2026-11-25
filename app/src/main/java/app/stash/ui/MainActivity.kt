@@ -287,11 +287,12 @@ private fun NotesScreen(vm: MainViewModel) {
     val filter by vm.notesFilter.collectAsState()
     val filtered = notesFor(notes, filter)
     val shown = if (query.isBlank()) filtered else {
-        val kws = Searcher.keywords(query).ifEmpty { Searcher.tokens(query) }
+        val kws = Searcher.tokens(query).filterNot(Searcher::isStopWord).ifEmpty { Searcher.tokens(query) }
         filtered.filter { n ->
             val parts = n.records.filter { it.record.deletedAt == null }.map { NoteViews.view(n.capture, it, emptyMap()) }
-            val hay = Searcher.tokens("${n.capture.text} " + parts.joinToString(" ") { "${it.item} ${it.place} ${it.person}" }).map(Searcher::stem)
-            kws.all { k -> hay.any { it.startsWith(Searcher.stem(k)) } }
+            val hay = Searcher.tokens("${n.capture.text} " + parts.joinToString(" ") { "${it.item} ${it.place} ${it.person}" })
+            // A word being typed matches as a prefix; a whole word also matches its other forms.
+            kws.all { k -> hay.any { Searcher.pluralStem(it).startsWith(Searcher.pluralStem(k)) || Searcher.stem(it) == Searcher.stem(k) } }
         }
     }
     Column(Modifier.padding(top = 24.dp)) {

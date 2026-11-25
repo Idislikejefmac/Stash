@@ -1085,3 +1085,22 @@ A, A+B and A+B+C are over questions that have a note and are not Private.
 **Judgements the scorer makes** (card 27, "What was built"): a never-noted question answered with a list is M; "I don't have a note about that." when there is a note is M, not W (read strictly, design section 12 would make those five W: W would be 8, not 3); I is only detected as a quoted line that is in no note.
 
 **Run notes.** Full suite: 1062 tests, 0 failed, 1 skipped. The first full run had one failure in `SpeechEngineTest.theModelIsLoadedOnFirstUseKeptAndReleasedOnRequest` (an assertion at the model import); it passed on the rerun and the cause was not investigated. Raising the `total.A` floor by one made `understandingGate` fail and name the bar; the file was then restored.
+
+### Card 28, word search repairs (2026-11-24, JVM only, router r2, branch card-26h)
+
+Before is the card 27 baseline, re-run from the unchanged sources in a scratch copy to compare question by question. Chosen values: threshold 0.30, a word no note holds counted at 0.75, or the note holds a word only one note holds. Nothing was run on the phone.
+
+| Set | | A | B | C | N | P | M | W | I | A+B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Probe cases alone (60) | before | 10 | 26 | 14 | 0 | 2 | 5 | 3 | 0 | 36/58 (62%) |
+| | after | 10 | 29 | 11 | 0 | 2 | 5 | 3 | 0 | 39/58 (67%) |
+| Whole corpus (112) | before | 12 | 42 | 14 | 5 | 7 | 29 | 3 | 0 | 54/90 (60%) |
+| | after | 12 | 45 | 12 | 5 | 7 | 28 | 3 | 0 | 57/90 (63%) |
+| of which held out (17) | before | 0 | 7 | 0 | 2 | 2 | 6 | 0 | 0 | 7/10 |
+| | after | 0 | 7 | 0 | 2 | 2 | 6 | 0 | 0 | 7/10 |
+
+Marks that changed: q028, q043, q052 C to B; q097 M to B; **q091 B to C** (misheard name: an ordinary word the question shares with another note is now rarer than the half-heard name, which only matches as a prefix). No held-out mark changed. The three W are the same (q001, q017, q019; card 29).
+
+Tuning (probe and not-held-out cases): at the card's 35% with unseen words at full weight and only a one-note word as the exception, the not-held-out cases improved ("no note" 3 to 6) but the probe fell under two floors (top three 48 against 50, missed 7 against 5). The first full run, with those values, also showed the held-out set under its floors (top three 6 against 7, missed 7 against 6); its questions were not read, and the second sweep of values used only the probe and not-held-out cases. Of the settings that kept every floor on those, the best was taken. Read the card's "recently, dates, rare words" gain as modest: most remaining misses share no word with their note (cards 36 to 38) or are misheard (card 30).
+
+Bars raised in `eval/bars.json`: probe A+B 39; total A+B 57, top three 69, M 28. Held-out unchanged. Full suite: 1077 tests, 0 failed, 2 skipped.

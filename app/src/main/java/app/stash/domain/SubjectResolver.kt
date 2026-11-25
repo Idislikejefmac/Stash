@@ -83,9 +83,9 @@ class SubjectResolver(
             return s.trim()
         }
 
-        /** Lower case, no leading my/the/a/our, each word singular by [Searcher.stem]. */
+        /** Lower case, no leading my/the/a/our, each word singular by [Searcher.pluralStem]. */
         fun normalise(name: String): String =
-            Searcher.tokens(displayName(name)).map(Searcher::stem).joinToString(" ")
+            Searcher.tokens(displayName(name)).map(Searcher::pluralStem).joinToString(" ")
 
         fun aliasesJson(list: List<String>): String = JSONArray(list).toString()
     }

@@ -92,7 +92,7 @@ object ExtractionChecks {
     }
 
     private fun contentWords(s: String): Set<String> =
-        Searcher.tokens(s).filter { !Searcher.isStopWord(it) }.map(Searcher::stem).toSet()
+        Searcher.tokens(s).filter { !Searcher.isStopWord(it) }.map(Searcher::pluralStem).toSet()
 
     /** The quotes together hold fewer than half of the text's content words. */
     fun partlyFiled(quotes: List<String>, text: String): Boolean {

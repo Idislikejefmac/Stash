@@ -55,6 +55,8 @@ class AskLookupsTest {
     @Test fun moreWordsFoundRanksFirstAndCurrentAboveSuperseded() = runBlocking {
         val one = seed.note("My glasses are on the desk", RecordKind.PLACED, daysAgo = 1.0, title = "Glasses on the desk")
         val both = seed.note("Reading glasses in the nightstand drawer", RecordKind.PLACED, daysAgo = 5.0, title = "Glasses in the nightstand")
+        // Among notes mostly about other things, "glasses" alone is rare enough to be shown.
+        for (i in 1..8) seed.note("Watered plant number $i", RecordKind.EVENT, daysAgo = 2.0 + i)
         assertEquals(listOf(both.recordId, one.recordId), lookups.searchNotes("glasses nightstand", includeSensitive = false).map { it.id })
         // an older current note above a newer one that it replaced
         val newer = seed.note("Passport in the desk", RecordKind.PLACED, daysAgo = 1.0)

@@ -11,7 +11,6 @@ import app.stash.domain.Dbg
 import app.stash.domain.DbgCode
 import app.stash.domain.DbgComponent
 import app.stash.domain.ReadingQuestion
-import app.stash.domain.Searcher
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.coroutines.cancellation.CancellationException
@@ -71,6 +70,8 @@ class AskEngine(
     private class Run {
         val steps = mutableListOf<TraceStep>()
         var routeName: String? = null
+        /** The index lookups of this question, shared by the search and the Private count. */
+        var words: WordHits? = null
         var reached = TraceRoute.NONE
     }
 
@@ -92,6 +93,8 @@ class AskEngine(
             AskResult(id, text, AskResult.Kind.NOTHING, emptyList(), WrittenBy.CODE, 0)
         }
     }
+
+    private fun wordHits(run: Run): WordHits = run.words ?: lookups.wordHits().also { run.words = it }
 
     private suspend fun answer(question: String, run: Run, id: String, start: Long): AskResult {
         val t = now()
@@ -122,8 +125,18 @@ class AskEngine(
         }
 
         run.reached = TraceRoute.SEARCH
-        val hits = lookups.searchNotes(question, includeSensitive = false)
-        run.steps += TraceStep("search_notes", mapOf("query" to Searcher.keywords(question).joinToString(" ")), hits.map { it.id })
+        val read = lookups.read(question)
+        val search = lookups.search(question, on = read.on, includeSensitive = false, words = wordHits(run))
+        val hits = search.hits
+        run.steps += TraceStep(
+            "search_notes",
+            mapOf(
+                "query" to read.words.joinToString(" ") { it.said },
+                "dates" to read.on?.let(TraceWords::dates),
+                "dropped" to search.dropped.toString(),
+            ),
+            hits.map { it.id },
+        )
         val outcome = if (gaveUp != null) TraceOutcome.GAVE_UP else null
         if (hits.isNotEmpty()) {
             val heading = if (gaveUp != null) AnswerWriter.LIST_GAVE_UP else AnswerWriter.LIST_NO_MODEL
@@ -192,7 +205,7 @@ class AskEngine(
         error: String? = null, prompt: String? = null, extraIds: List<String> = emptyList(),
     ): AskResult {
         // After any answer: how many Private notes also match. A number only; never stored in the trace.
-        val privateCount = lookups.privateMatchCount(question)
+        val privateCount = lookups.privateMatchCount(question, lookups.read(question).on, wordHits(run))
         val ms = ticker() - start
         val ids = sources.map { it.id } + sources.map { it.captureId } + extraIds
         traces.write(trace(id, question, run, route, ids, text, writtenBy, outcome, error, ms, prompt))
@@ -218,7 +231,7 @@ class AskEngine(
         val t = traces.markWrong(traceId) ?: return emptyList()
         Dbg.event(DbgComponent.ASK, DbgCode.MARKED_WRONG, refId = traceId)
         if (t.question.isBlank()) return emptyList()
-        return lookups.searchNotes(t.question, includeSensitive = false).map(AnswerWriter::source)
+        return lookups.searchNotes(t.question, on = lookups.read(t.question).on, includeSensitive = false).map(AnswerWriter::source)
     }
 
     /** "Why this answer?": the trace in plain sentences, or null when it has been deleted. */

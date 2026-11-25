@@ -39,7 +39,7 @@ object ReadingQuestions {
     private val SESSION_WORDS = setOf("test", "tests", "reading", "readings", "result", "results", "numbers")
 
     /** Lower case, each word singular (the same rule the subject names use). */
-    fun norm(s: String): String = Searcher.tokens(s).map(Searcher::stem).joinToString(" ")
+    fun norm(s: String): String = Searcher.tokens(s).map(Searcher::pluralStem).joinToString(" ")
 
     private fun clean(q: String): String {
         var s = q.lowercase().trim()
