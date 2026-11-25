@@ -41,6 +41,14 @@ The lead session is the developer and technical lead. The owner decides what get
 **This machine**
 - Another project (`C:\jeffsource\EmbodiedAgent`) runs Gradle here. Never stop its processes or run `gradlew --stop`. Do not `taskkill` adb.
 
+## Clean up what you open
+Standing rule (owner, 2026-11-25): each session keeps track of what it starts or creates and closes or removes it as soon as it is no longer needed, without waiting to be asked.
+
+- This covers build daemons and test workers, other background processes, shells, monitors and agents, adb connections, changed phone settings, files left on the phone, and temporary files, above all anything holding note content (database copies, screenshots, screen dumps).
+- Do it when a piece of work ends, and always before telling the owner it is safe to `/clear` or shut down. Then check (list processes and the temporary folder) and report what is left, idle helpers included.
+- After the last build of a session, end this project's Gradle and Kotlin daemons by process ID, once their command line or log shows they are ours. Never `gradlew --stop`.
+- Only close what this project's sessions opened. If ownership is unclear, ask. Safety copies of notes are deleted only with the owner's agreement.
+
 ## Keeping context small
 Every turn resends the whole conversation, so everything read or printed is paid for again on each later turn.
 

@@ -16,6 +16,7 @@ Current state only. The entry point, with the rules and the document list, is [C
 Built: cards 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a to 16g, 23, 26a to 26h, 26j, 26k, 27 to 31. Not built: 02, 04, 09 to 12, 14, 15, 16h to 16l, 17 to 22, 26i, 26l, 32 to 41. "Built" means tested on the PC; what has been seen on the phone is in the log.
 
 ## Next
+0. **First thing next session, remind the owner** (asked 2026-11-25) to add the clean-up rule (`CLAUDE.md`, "Clean up what you open") to their other projects too, such as `C:\jeffsource\EmbodiedAgent`. Do not edit another project without their go-ahead. Remove this line once reminded.
 1. **Behaviour check of the three noise fixes** (installed 2026-11-25, not yet tried on the phone: repeat the three questions): picture matches are labelled and never the headline; "glass" no longer counts as "glasses" in newer notes; long notes holding half the question or less get no "Also:" line.
 2. **Card 32** (topics, opinions, wishes; database version 6, so a safety copy first), then 33 to 35. Builders are suggested on each card.
 3. Cards 36 to 38 (meaning search) start with a spike on the phone. D86 holds only if it passes.
