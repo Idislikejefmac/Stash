@@ -28,9 +28,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import app.stash.domain.AgainRules
+import app.stash.domain.SoundOffers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -78,10 +83,20 @@ fun LooksWrongPanel(
                 host = host, onShowPrivate = { session.showPrivate(captureId) },
             )
 
+            // The field keeps its own cursor; the words are the controller's. Opened from "Fix it", the word in
+            // question is selected, so that typing replaces it.
+            val focus = remember(captureId) { FocusRequester() }
+            val select = remember(captureId) { session.selectWord?.let { SoundOffers.rangeOf(st.draft, it) } }
+            var field by remember(captureId) {
+                mutableStateOf(TextFieldValue(st.draft, select?.let { TextRange(it.first, it.last + 1) } ?: TextRange.Zero))
+            }
             OutlinedTextField(
-                value = st.draft, onValueChange = controller::edit, label = { Text("The words") },
-                modifier = Modifier.fillMaxWidth().testTag("words-field"),
+                value = if (field.text == st.draft) field else TextFieldValue(st.draft, TextRange(st.draft.length)),
+                onValueChange = { field = it; if (it.text != st.draft) controller.edit(it.text) },
+                label = { Text("The words") },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("words-field"),
             )
+            if (select != null) LaunchedEffect(captureId) { focus.requestFocus() }
             st.remember.forEach { r ->
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("remember-${r.heard}"),

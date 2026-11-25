@@ -11,7 +11,8 @@ import java.util.Locale
 
 /**
  * One lookup in an answer trace (docs/cards/08 16a): its name, its arguments, and the ids and number of what it
- * returned. Ids only: never a note's words. Card 08 pass 2 adds the model's turns as their own steps.
+ * returned. Ids only: never a note's words, but for the word or name of a shown note that a search matched by sound
+ * (card 30), which a purge blanks with the other arguments. Card 08 pass 2 adds the model's turns as their own steps.
  */
 data class TraceStep(val lookup: String, val args: Map<String, String?>, val ids: List<String>, val count: Int = ids.size)
 
@@ -85,7 +86,8 @@ object TraceWords {
         else "I matched the words of your question" + (query?.let { " (\"$it\")" } ?: "") +
             " against your notes$dates and ${found(s.count, "note", "notes")}."
         val dropped = arg(s, "dropped")?.toIntOrNull() ?: 0
-        return if (dropped == 0) first else "$first I left out $dropped that had too little of your question."
+        val left = if (dropped == 0) first else "$first I left out $dropped that had too little of your question."
+        return arg(s, "sound")?.let { "$left Matched by sound: $it." } ?: left
     }
 
     fun step(s: TraceStep): String = when (s.lookup) {

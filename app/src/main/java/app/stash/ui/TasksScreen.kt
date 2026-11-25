@@ -201,13 +201,20 @@ private fun LaterButton(item: TaskItem, actions: TaskActions) {
 
 /** The capture a task came from: the whole text, the other things made from it, and "Read it again". */
 @Composable
-internal fun CaptureDetailDialog(n: CaptureWithRecords, onReadAgain: () -> Unit, onClose: () -> Unit) {
+internal fun CaptureDetailDialog(
+    n: CaptureWithRecords,
+    onReadAgain: () -> Unit,
+    onClose: () -> Unit,
+    /** Something to offer under the words (card 30), when there is anything. */
+    offer: @Composable () -> Unit = {},
+) {
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("What you said") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(n.capture.text, style = MaterialTheme.typography.titleMedium)
+                offer()
                 val parts = n.records.filter { it.record.deletedAt == null }.sortedBy { it.record.seq }
                 if (parts.isNotEmpty()) Text("Made from it:", style = MaterialTheme.typography.labelLarge)
                 parts.forEach { r ->

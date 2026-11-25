@@ -81,6 +81,20 @@ class SubjectResolverTest {
         assertEquals("Alise", near.subject.name)
     }
 
+    @Test fun aNameThatSoundsTheSameIsFlaggedAndNeverMerged() {
+        val r = resolver(subject("s1", "Liquid Mike", SubjectType.THING))
+        val got = r.resolve("liquid mic", SubjectType.THING, false)!!
+        assertTrue(got.created)
+        assertEquals("s1", got.sameAsId)
+        assertEquals("liquid mic", got.subject.name)
+        assertEquals("s2", resolver(subject("s2", "Caitlin", SubjectType.PERSON)).resolve("Kate Lynn", SubjectType.PERSON, false)!!.sameAsId)
+        // A person is not offered as a thing, two ordinary words are not names, and a Private subject is not pointed to.
+        assertNull(resolver(subject("s3", "Zavier", SubjectType.PERSON)).resolve("Xavier", SubjectType.THING, false)!!.sameAsId)
+        assertNull(resolver(subject("s4", "hail", SubjectType.THING)).resolve("hale", SubjectType.THING, false)!!.sameAsId)
+        val secret = subject("s5", "Zavier", SubjectType.PERSON).copy(sensitive = true)
+        assertNull(resolver(secret).resolve("Xavier", SubjectType.PERSON, false)!!.sameAsId)
+    }
+
     @Test fun noMatchCreates() {
         val r = resolver(subject("s1", "Tide"))
         val got = r.resolve("ground beef", SubjectType.ITEM, true)!!

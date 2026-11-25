@@ -50,6 +50,8 @@ data class AskResult(
     val privateCount: Int,
     /** Lines under the headline about newer notes (card 29). */
     val extras: List<ExtraLine> = emptyList(),
+    /** Names the shown notes were found to hold by sound rather than spelling (card 30). */
+    val sounds: List<SoundMatch> = emptyList(),
 ) {
     /** [QUOTE] is one clear note and no fields: the headline is its words. */
     enum class Kind { ANSWER, QUOTE, LIST, NOTHING }
@@ -170,18 +172,21 @@ class AskEngine(
         // A date said in the question still counts when only the name is searched for.
         val query = name ?: question
         val on = whole.on
-        val found = lookups.search(query, on = on, includeSensitive = false, words = wordHits(run))
+        val found = lookups.search(query, on = on, includeSensitive = false, words = wordHits(run), asked = question)
         val place = (route as? Route.OpenTasks)?.atPlace
         val hidden = lookups.privateMatchCount(query, on, wordHits(run))
+        // The notes that hold the whole of a place's name, as written.
+        val holding = if (place == null) emptyList() else lookups.searchHolding(query, on, includeSensitive = false, words = wordHits(run))
 
         val kind: AskResult.Kind
         val heading: String
         var shown: List<NoteHit> = emptyList()
         var how = "none"
         when {
-            // "Nothing filed" for a place: only notes that hold the whole name mention it.
-            place != null -> {
-                shown = lookups.searchHolding(query, on, includeSensitive = false, words = wordHits(run))
+            // "Nothing filed" for a place: only notes that hold the whole name mention it. A name that only sounds
+            // like one in a note falls through to the closest notes.
+            place != null && (holding.isNotEmpty() || found.sounds.isEmpty()) -> {
+                shown = holding
                 kind = if (shown.isEmpty()) AskResult.Kind.NOTHING else AskResult.Kind.LIST
                 heading = if (shown.isEmpty()) AnswerWriter.NOTHING else AnswerWriter.nothingFiledAt(place)
                 if (shown.isNotEmpty()) how = "list"
@@ -212,16 +217,16 @@ class AskEngine(
             }
         }
         val read = lookups.read(query)
-        run.steps += TraceStep(
-            "search_notes",
-            mapOf(
-                "query" to read.words.joinToString(" ") { it.said },
-                "dates" to on?.let(TraceWords::dates),
-                "dropped" to found.dropped.toString(),
-                "shown" to how,
-            ),
-            shown.map { it.id },
+        // Only what was heard in a note that is shown: the trace names that note, so purging it blanks these words too.
+        val sounds = found.sounds.filter { s -> shown.any { it.captureId == s.captureId } }
+        val args = mapOf(
+            "query" to read.words.joinToString(" ") { it.said },
+            "dates" to on?.let(TraceWords::dates),
+            "dropped" to found.dropped.toString(),
+            "shown" to how,
         )
+        val heard = if (sounds.isEmpty()) emptyMap() else mapOf("sound" to sounds.map { it.label }.distinct().joinToString(", "))
+        run.steps += TraceStep("search_notes", args + heard, shown.map { it.id })
         // A closest list is not an answer: the question is one that was missed.
         val missed = how == "none" || how == "closest"
         if (missed) traces.recordMiss(question, MissReason.NO_MATCH)
@@ -232,7 +237,7 @@ class AskEngine(
         }
         val traced = if (kind == AskResult.Kind.NOTHING) TraceRoute.NONE else TraceRoute.SEARCH
         return finish(question, query, run, id, start, traced, heading, kind, shown.map(AnswerWriter::source), WrittenBy.CODE, outcome,
-            error = gaveUp?.reason, prompt = gaveUp?.promptVersion, hidden = hidden)
+            error = gaveUp?.reason, prompt = gaveUp?.promptVersion, hidden = hidden, sounds = sounds)
     }
 
     /** The coded answer for a route, or null when its lookup found nothing (the engine then goes on). */
@@ -321,7 +326,7 @@ class AskEngine(
         question: String, searched: String, run: Run, id: String, start: Long, route: TraceRoute, text: String, kind: AskResult.Kind,
         sources: List<SourceNote>, writtenBy: WrittenBy, outcome: TraceOutcome,
         error: String? = null, prompt: String? = null, extraIds: List<String> = emptyList(),
-        extras: List<ExtraLine> = emptyList(), hidden: Int? = null,
+        extras: List<ExtraLine> = emptyList(), hidden: Int? = null, sounds: List<SoundMatch> = emptyList(),
     ): AskResult {
         // After any answer: how many Private notes also match. A number only; never stored in the trace.
         val privateCount = hidden ?: lookups.privateMatchCount(searched, lookups.read(question).on, wordHits(run))
@@ -334,7 +339,7 @@ class AskEngine(
         val stored = (listOf(text) + added.map { it.text }).joinToString("\n")
         traces.write(trace(id, question, run, route, ids, stored, writtenBy, outcome, error, ms, prompt))
         Dbg.event(DbgComponent.ASK, DbgCode.ASKED, n1 = code(route), n2 = code(outcome), refId = id, ms = ms)
-        return AskResult(id, text, kind, shown, writtenBy, privateCount, added)
+        return AskResult(id, text, kind, shown, writtenBy, privateCount, added, sounds)
     }
 
     private fun trace(

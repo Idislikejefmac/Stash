@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import app.stash.audio.NotePlayback
 import app.stash.audio.PlayStatus
 import app.stash.audio.PlaybackState
@@ -438,6 +439,28 @@ class ListenAndFixTest {
         host.removeRecording(c.id)
         // the panel closes itself (the recording is gone), but the line is what it would read
         assertNotNull(host.recordingRemovedAt(c.id))
+    }
+
+    // ---------------------------------------------------------------- "Fix it" from an answer (card 30)
+
+    @Test fun thePanelOpensWithTheWordInQuestionSelectedAndTypingFixesIt() = runBlocking<Unit> {
+        val c = spoken("watch doon part two")
+        val session = ListenSession(playback)
+        session.openPanel(c.id, select = "doon")
+        compose.setContent { MaterialTheme { app.stash.ui.audio.LooksWrongPanel(c.id, host, session, onClose = {}) } }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("words-field").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        val field = compose.onNodeWithTag("words-field")
+        assertEquals(
+            androidx.compose.ui.text.TextRange(6, 10),
+            field.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.TextSelectionRange],
+        )
+        field.performTextInput("Dune")
+        compose.waitForIdle()
+        field.assertTextContains("watch Dune part two")
+        compose.onNodeWithTag("remember-doon").assertExists()
+        session.closePanel()
+        assertNull(session.selectWord)
     }
 
     // ---------------------------------------------------------------- where it is drawn

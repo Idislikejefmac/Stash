@@ -212,6 +212,7 @@ private fun AskScreen(vm: MainViewModel) {
     val st by vm.ask.collectAsState()
     val notes by vm.notes.collectAsState()
     var detail by remember { mutableStateOf<String?>(null) }
+    var fixing by remember { mutableStateOf<Pair<CaptureWithRecords, app.stash.ask.SoundMatch>?>(null) }
     val micPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) vm.startVoice() }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -244,7 +245,32 @@ private fun AskScreen(vm: MainViewModel) {
     detail?.let { id ->
         val n = notes.firstOrNull { it.capture.id == id }
         if (n == null) detail = null
-        else CaptureDetailDialog(n, onReadAgain = { vm.readAgain(n) }, onClose = { detail = null })
+        else {
+            // Card 30: a note found by how a name sounds asks once whether the word was heard wrongly. Not after
+            // "That's not it".
+            val offer = remember(id, st.result?.traceId) {
+                st.result?.sounds?.takeIf { st.wrongList == null }
+                    ?.let { vm.soundOffer(id, n.capture.text, n.capture.sensitive, it) }
+            }
+            CaptureDetailDialog(n, onReadAgain = { vm.readAgain(n) }, onClose = { detail = null }) {
+                if (offer != null && st.wrongList == null) {
+                    TextButton(
+                        onClick = {
+                            detail = null
+                            vm.fixSound(offer) { fixing = n to offer }
+                        },
+                        modifier = Modifier.heightIn(min = 56.dp).testTag("soundOffer"),
+                    ) { Text(app.stash.domain.SoundOffers.line(offer.heard, offer.asked)) }
+                }
+            }
+        }
+    }
+    // "Fix it" on a note with no recording: the same "Which word is wrong?" as on the Notes list, filled in.
+    fixing?.let { (n, m) ->
+        CorrectDialog(n, onDismiss = { fixing = null }, heard = m.heard, suggested = m.asked) { heard, meant ->
+            vm.correctWord(n, heard, meant)
+            fixing = null
+        }
     }
 }
 
@@ -469,12 +495,19 @@ private fun filingNote(n: CaptureWithRecords): String? {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CorrectDialog(note: CaptureWithRecords, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+private fun CorrectDialog(
+    note: CaptureWithRecords,
+    onDismiss: () -> Unit,
+    /** Already filled in (card 30): the word or words heard, and what they may have been. */
+    heard: String? = null,
+    suggested: String = "",
+    onSave: (String, String) -> Unit,
+) {
     val words = remember(note.capture.id) {
         Regex("[\\p{L}\\p{N}'][\\p{L}\\p{N}']*").findAll(note.capture.text).map { it.value }.distinct().toList()
     }
-    var picked by remember { mutableStateOf<String?>(null) }
-    var meant by remember { mutableStateOf("") }
+    var picked by remember { mutableStateOf(heard) }
+    var meant by remember { mutableStateOf(suggested) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Which word is wrong?") },

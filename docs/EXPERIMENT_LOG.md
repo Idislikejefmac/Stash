@@ -1135,3 +1135,22 @@ Held-out independence, to be honest about it: the builder saw the held-out misse
 7. Tap a source line: its note opens. At the largest text size the lines wrap and nothing is cut off.
 8. Record each result here.
 
+
+### Card 30, names that sound alike (2026-11-24, JVM only, router r3 unchanged, branch card-26h)
+
+Before is card 29's run. A word of a question that looks like a name, and that no visible note holds, is also looked for by sound. Chosen values: a sound match counts 0.8 of the word's weight; 2 consonant sounds for one word, 3 for words run together. Nothing was run on the phone.
+
+| Set | | A | B | C | N | P | M | W | I | A+B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Probe cases alone (60) | before | 34 | 9 | 10 | 0 | 2 | 5 | 0 | 0 | 43/58 (74%) |
+| | after | 34 | 9 | 11 | 0 | 2 | 4 | 0 | 0 | 43/58 (74%) |
+| Whole corpus (112) | before | 39 | 22 | 11 | 5 | 7 | 28 | 0 | 0 | 61/90 (68%) |
+| | after | 39 | 23 | 13 | 5 | 7 | 25 | 0 | 0 | 62/90 (69%) |
+| of which held out (17) | before | 3 | 4 | 0 | 2 | 2 | 6 | 0 | 0 | 7/10 |
+| | after | 3 | 4 | 0 | 2 | 2 | 6 | 0 | 0 | 7/10 |
+
+No question's mark got worse. Changes: q091 C to B (the card 28 loss), q044 "Did I want to see Dune?" M to C, q094 and q096 M to C (the right note is third, under notes sharing an ordinary word). The 10 misheard-name questions: 9 offer their note (3 of 3 held out, 6 of 7 others), against 7 before; the card asked for 8. The one left, q088, is "Siobhan" written "Shivon": the key keeps b and v apart, and no rule was added for it. "No note" answers 5 of 15, unchanged. Private words shown 0; invented 0.
+
+Bars in `eval/bars.json`: probe top three 54, missed 4; total A+B 62, top three 75, missed 25. Held-out unchanged. Full suite: 1129 tests, 0 failed, 2 skipped; `assembleDebug` passes and the word list is in the APK.
+
+**Found while measuring: one held-out question's list differs between runs** of the same code (same mark each time; the notes listed vary). Its text was not read and the cause is not confirmed. From reading the code, a likely one, older than this card: `SearchDao.match` matches the whole `search_fts` row, which includes the random `doc_id`, so a short word made of digits or the letters a to f can "match" a random id. That would also make card 30 treat such a word as found and not listen for it. Not changed here.

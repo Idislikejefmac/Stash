@@ -73,6 +73,9 @@ interface LookupSource {
     /** Ids (capture and record) of the indexed documents that hold every word of [words] (each as a prefix). */
     suspend fun textHits(words: String): Set<String>
 
+    /** Changes whenever the full-text index does (card 30): what [SoundIndex] keeps in memory is then dropped. */
+    fun indexVersion(): Long = 0
+
     suspend fun tasks(includeSensitive: Boolean): List<TaskItem>
     suspend fun readingCatalog(includeSensitive: Boolean): ReadingCatalog
     suspend fun latestReadings(metricId: String, n: Int, includeSensitive: Boolean): List<ReadingFact>
@@ -154,6 +157,8 @@ data class SearchFound(
     val share: Double = 0.0,
     val covers: Boolean = false,
     val leads: Boolean = false,
+    /** Card 30: the words of the question that notes in [hits] or [near] were found to hold by sound. */
+    val sounds: List<SoundMatch> = emptyList(),
 )
 
 /** A newer note an answer must mention: [about] is the name it shares with the answer, or the task it says is done. */
@@ -180,6 +185,8 @@ class Lookups(
     private val now: () -> Long,
     private val zone: () -> ZoneId,
 ) {
+    private val sound = SoundIndex()
+
     companion object {
         const val MAX_NOTES = 8
 
@@ -204,6 +211,12 @@ class Lookups(
         private const val IN_TITLE = 1.2
         private const val IN_QUOTE = 1.0
         private const val ELSEWHERE = 0.9
+
+        /**
+         * Card 30: a word found by sound counts for this much of its weight: less than the same word found by spelling
+         * anywhere ([ELSEWHERE]).
+         */
+        private const val BY_SOUND = 0.8
 
         /** "Recently" lifts notes this new; it never leaves an older one out. */
         const val RECENT_DAYS = 14L
@@ -260,6 +273,10 @@ class Lookups(
      * the full-text index found counts for how rare it is among the notes, times where in the note it is; a note with
      * too little of the question is left out; then best score, current above superseded, newer above older. With
      * [on] and no words, the newest notes of those days.
+     *
+     * Card 30: a word of the question that looks like a name and that no note holds is also looked for by sound
+     * ([SoundIndex]), judged on the question as typed ([asked]). Such a match scores lower, never makes a note hold
+     * every word, and is named in [SearchFound.sounds].
      */
     suspend fun searchNotes(
         query: String?,
@@ -279,9 +296,12 @@ class Lookups(
         hasPicture: Boolean? = null,
         includeSensitive: Boolean,
         words: WordHits = wordHits(),
+        asked: String? = query,
     ): SearchFound {
         val rows = source.notes(includeSensitive)
-        val ranked = rank(rows, rows, read(query), words, kind, on, place, hasPicture)
+        val read = read(query)
+        val names = QuestionNames.of(asked.orEmpty(), read.words)
+        val ranked = rank(rows, rows, read, words, kind, on, place, hasPicture, names)
         val first = ranked.rows.firstOrNull()
         val next = ranked.rows.indices.firstOrNull { ranked.rows[it].captureId != first?.captureId }
         return SearchFound(
@@ -290,6 +310,7 @@ class Lookups(
             near = ranked.dropped.take(MAX_NOTES).map(::hit),
             share = ranked.shares.firstOrNull() ?: 0.0,
             covers = ranked.covers.firstOrNull() ?: false,
+            sounds = (ranked.rows.take(MAX_NOTES) + ranked.dropped.take(MAX_NOTES)).flatMap { ranked.sounds[it].orEmpty() }.distinct(),
             leads = first != null && (next == null || (ranked.scores.isNotEmpty() && ranked.scores[0] >= LEAD_RATIO * ranked.scores[next])),
         )
     }
@@ -386,16 +407,23 @@ class Lookups(
         return rank(private, all, read(query), words, null, on, null, null).rows.map { it.captureId }.distinct().size
     }
 
-    /** [scores], [shares] and [covers] go with [rows]; [dropped] are the notes under the threshold, best first. */
+    /**
+     * [scores], [shares] and [covers] go with [rows]; [dropped] are the notes under the threshold, best first. [sounds]
+     * is what was heard in a note, for the notes matched by sound.
+     */
     private class Ranked(
         val rows: List<NoteRow>,
         val dropped: List<NoteRow>,
         val scores: List<Double> = emptyList(),
         val shares: List<Double> = emptyList(),
         val covers: List<Boolean> = emptyList(),
+        val sounds: Map<NoteRow, List<SoundMatch>> = emptyMap(),
     )
 
-    /** [rows] are ranked; [corpus] is what a word's rarity is measured over. */
+    /**
+     * [rows] are ranked; [corpus] is what a word's rarity is measured over. [names] may be matched by sound; none are
+     * unless the caller gives them (never when counting Private notes).
+     */
     private suspend fun rank(
         rows: List<NoteRow>,
         corpus: List<NoteRow>,
@@ -405,6 +433,7 @@ class Lookups(
         on: DateRange?,
         place: String?,
         hasPicture: Boolean?,
+        names: List<Name> = emptyList(),
     ): Ranked {
         val words = read.words
         if (words.isEmpty() && on == null && place.isNullOrBlank()) return Ranked(emptyList(), emptyList())
@@ -432,9 +461,16 @@ class Lookups(
 
         val whole = weights.sum()
         val dropped = mutableListOf<Scored>()
+        // Card 30: only a word that no note holds as written is listened for.
+        val unfound = words.indices.filter { counts[it] == 0 }.toSet()
+        val version = source.indexVersion()
+        val sounds = mutableMapOf<NoteRow, List<SoundMatch>>()
         val scored = candidates.mapNotNull { n ->
             val matched = words.indices.filter { holds(n, found[it]) }
-            if (matched.isEmpty()) return@mapNotNull null
+            val heard = if (unfound.isEmpty()) emptyList() else names.mapNotNull { sound.find(it, unfound, n, version) }
+            val bySound = heard.flatMap { it.first }.distinct()
+            if (matched.isEmpty() && bySound.isEmpty()) return@mapNotNull null
+            if (heard.isNotEmpty()) sounds[n] = heard.map { it.second }
             val fields = listOf(
                 IN_SUBJECT to stemmed(listOf(n.subjectName, n.itemText) + n.itemNames + n.subjectAliases),
                 IN_TITLE to stemmed(listOf(n.title)),
@@ -443,8 +479,10 @@ class Lookups(
             val score = matched.sumOf { i ->
                 val stem = words[i].stem
                 weights[i] * (fields.firstOrNull { (_, have) -> have.any { it.startsWith(stem) } }?.first ?: ELSEWHERE)
-            }
+            } + bySound.sumOf { weights[it] * BY_SOUND }
             if (score < needed && matched.none { counts[it] == 1 }) {
+                // Nothing but a sound, and too little of the question: not even one of the closest.
+                if (matched.isEmpty()) return@mapNotNull null
                 dropped += Scored(n, score, matched)
                 return@mapNotNull null
             }
@@ -460,6 +498,7 @@ class Lookups(
             scores = ordered.map { it.score },
             shares = ordered.map { o -> if (whole == 0.0) 0.0 else o.matched.sumOf { weights[it] } / whole },
             covers = ordered.map { it.matched.size == words.size },
+            sounds = sounds,
         )
     }
 

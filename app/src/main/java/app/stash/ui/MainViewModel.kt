@@ -12,6 +12,7 @@ import app.stash.domain.Capability
 import app.stash.domain.SensitiveReason
 import app.stash.data.CaptureWithRecords
 import app.stash.data.PictureStats
+import app.stash.data.PrefsCaptureIdSet
 import app.stash.domain.PictureWords
 import app.stash.share.PreparerIntake
 import app.stash.ui.pictures.PictureAdder
@@ -462,6 +463,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val lines = withContext(Dispatchers.IO) { container.askEngine.why(r.traceId) } ?: listOf("This answer's record has been deleted.")
             ask.value = ask.value.copy(why = lines)
+        }
+    }
+
+    /** Card 30: notes already asked about a word heard wrongly. Ids only. */
+    private val soundOffered = PrefsCaptureIdSet(app, "sound_offered")
+
+    /** The question to put on a note opened from an answer, or null. Each note is asked about once. */
+    fun soundOffer(captureId: String, text: String, sensitive: Boolean, sounds: List<app.stash.ask.SoundMatch>): app.stash.ask.SoundMatch? {
+        val offer = sounds.firstOrNull { it.captureId == captureId && app.stash.domain.SoundOffers.mayAsk(text, sensitive, it.heard, it.asked) }
+            ?: return null
+        if (soundOffered.contains(captureId)) return null
+        soundOffered.add(captureId)
+        return offer
+    }
+
+    /** "Fix it": card 26h's panel with the word selected when the note has a recording, else [typed]. */
+    fun fixSound(offer: app.stash.ask.SoundMatch, typed: () -> Unit) {
+        viewModelScope.launch {
+            if (listenHost.recording(offer.captureId) != null) listen.openPanel(offer.captureId, select = offer.heard) else typed()
         }
     }
 

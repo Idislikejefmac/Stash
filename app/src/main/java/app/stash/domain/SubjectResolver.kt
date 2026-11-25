@@ -41,9 +41,14 @@ class SubjectResolver(
         val merged = all.firstOrNull { it.mergedIntoId != null && compatible(it.type, type) && matches(it, norm) }
         if (merged != null) return ResolvedSubject(follow(merged), created = false)
 
+        // Close in spelling, or (card 30) alike in sound ("Liquid Mike", "liquid mic"). Flagged for him to say; never
+        // merged (D39). A Private subject is not pointed to because of how it sounds.
         val near = all.firstOrNull {
             it.mergedIntoId == null && compatible(it.type, type) && norm.length >= 5 && it.normName.length >= 5 &&
                 Corrector.closeMatch(norm, it.normName)
+        } ?: all.firstOrNull {
+            it.mergedIntoId == null && compatible(it.type, type) && !it.sensitive &&
+                SoundKey.sameName(Searcher.tokens(display), Searcher.tokens(it.name), CommonWords::has)
         }
         val s = SubjectEntity(
             id = newId(), type = type, name = display, normName = norm, aliases = "[]", sensitive = sensitive,

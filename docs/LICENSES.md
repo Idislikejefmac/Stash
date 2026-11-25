@@ -140,3 +140,10 @@ APK sizes (unsigned release): before 81,048,163 bytes (all four ABIs); after, wi
 ## Owner decisions on licences (2026-11-12, continued)
 
 - **Google Play services libraries under the "Android Software Development Kit License"** (play-services-base, basement, tasks, android.odml image) that come with ML Kit text reading: **accepted for now by the owner**; flagged for the lawyer review (Q48) if Stash becomes a product. If declined later, card 16f would need an open-source text reader (usually less accurate).
+
+## Data and code written for the app (card 30, 2026-11-24)
+
+| Item | Licence | Notes |
+| --- | --- | --- |
+| `app/src/main/resources/common-words.txt` (12,706 different English words, 104 KB) | the app's own | Typed by the builder (an AI model) from general knowledge for card 30; not downloaded or copied from any list. Not compared with any published list; include it in the lawyer review (Q48) |
+| `domain/SoundKey.kt` | the app's own | A Metaphone-style reduction written for this app; no library |

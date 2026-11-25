@@ -70,6 +70,8 @@ class AskRepository(
         return out
     }
 
+    override fun indexVersion(): Long = SearchIndex.version
+
     override suspend fun textHits(words: String): Set<String> =
         index.search(words).flatMap { listOf(it.docId, it.captureId) }.toSet()
 

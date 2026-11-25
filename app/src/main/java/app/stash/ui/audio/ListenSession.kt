@@ -13,6 +13,10 @@ class ListenSession(private val playback: NotePlayback) {
     private val shown = MutableStateFlow<Set<String>>(emptySet())
     private val panel = MutableStateFlow<String?>(null)
 
+    /** A word of the open panel's note to show selected (card 30's "Fix it"), or null. */
+    var selectWord: String? = null
+        private set
+
     /** Notes whose Private recording may be drawn now. */
     val shownPrivate: StateFlow<Set<String>> get() = shown
 
@@ -21,9 +25,13 @@ class ListenSession(private val playback: NotePlayback) {
 
     fun showPrivate(captureId: String) { shown.value = shown.value + captureId }
 
-    fun openPanel(captureId: String) { panel.value = captureId }
+    fun openPanel(captureId: String, select: String? = null) {
+        selectWord = select
+        panel.value = captureId
+    }
 
     fun closePanel() {
+        selectWord = null
         panel.value = null
         playback.stop() // closing the panel ends what was playing in it
     }
@@ -31,6 +39,7 @@ class ListenSession(private val playback: NotePlayback) {
     /** The activity stopped: hide every Private recording, close the panel, stop the sound, forget the bytes. */
     fun onStop() {
         shown.value = emptySet()
+        selectWord = null
         panel.value = null
         playback.stop()
     }

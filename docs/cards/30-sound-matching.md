@@ -1,6 +1,6 @@
 # 30 · Names that sound alike: finding "Dune" in "doon"
 
-**Status: accepted 2026-11-24, not built.** Design: [UNDERSTANDING_DESIGN.md](../UNDERSTANDING_DESIGN.md) section 5. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
+**Status: built 2026-11-24 (JVM only; nothing run on the phone). See "What was built, and what differs" at the end.** Design: [UNDERSTANDING_DESIGN.md](../UNDERSTANDING_DESIGN.md) section 5. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 | | |
 | --- | --- |
@@ -43,3 +43,50 @@ Meaning search. Changing what the speech engine writes. Sound matching of ordina
 
 - False matches are the cost. That is why sound runs last, on names only, and ranks last. If the "no note" bar falls, tighten (require the first letter to match in spelling) before loosening anything else.
 - English only. Say so in the file header.
+
+## What was built, and what differs
+
+Built 2026-11-24. Scores: `docs/EXPERIMENT_LOG.md`, "Understanding scorecard". No schema change, no new library, no model, nothing run on the phone.
+
+**Built**
+
+- `domain/SoundKey.kt`: the key and its rules (the file is the specification).
+- `domain/CommonWords.kt` and `app/src/main/resources/common-words.txt` (registered in `docs/LICENSES.md`).
+- `ask/SoundIndex.kt`: which words of a question are names (`QuestionNames`), the keys kept in memory, and the matching. `SearchIndex.version` counts index writes; the kept keys are dropped when it changes.
+- `ask/Lookups.kt`: a name word that no visible note holds is looked for by sound inside `rank`. `ask/AskEngine.kt`, `ask/Trace.kt`: the match is in `AskResult.sounds`, in the `search_notes` step (`sound`: "dune ~ doon") and in "Why this answer?" ("Matched by sound: dune ~ doon.").
+- `domain/SubjectResolver.kt`: a new subject that sounds like an existing one is flagged `SAME_AS` and never merged.
+- `domain/SoundOffers.kt` and the screens: a note opened from an answer that found it by sound asks once `Is "doon" really "Dune"? · Fix it`.
+- Tests: `SoundKeyTest` (45 pairs alike, 45 not), `AskSoundTest`, one in `ProjectorTest`, one in `ListenAndFixTest`.
+
+**Differs from, or adds to, the card**
+
+- **A sound match never asserts.** Typed lookups ("where is", loans, to-dos, "did I") do not use sound. A note matched by sound does not count as holding that word, so it is not quoted as the answer, does not count towards the "Notes that match" heading, and does not count as mentioning a place under "I have nothing filed ...". It appears in a list. A note found by sound alone that scores under card 28's threshold is not shown at all.
+- **Private notes are not listened to, even for the count** "1 private note also matches". A misheard name in a Private note is therefore not counted.
+- A record is heard in its quote, title, subject and item names; the whole capture only when it has no record (a capture can also hold words about a Private subject).
+- **The key adds to the card's groups:** the class of the first vowel (Tom and Tim differ; "oo" and "u" do not), a mark for a sounded last vowel (Dana is not Dan), and English digraphs (ch, sh, th, gh, silent letters). The card's "silent initial k, g, w, p before n, r, s" is read as only kn, gn, wr, pn, ps. Two words must also be within 3 letters in length.
+- **A single word of a note is matched only when it is not an ordinary word.** A name may also be matched against two or three words run together ("Caitlin", "Kate Lynn"; "Celadon", "Sell A Don"): only when typed with a capital, with 3 consonant sounds, and, when all those words are ordinary, only if the note wrote the first and last with capitals. The card did not ask for this; the split misheard names need it, and it is the loosest rule here.
+- A name of several words is capitalised words in a row. It matches word for word in order, or run together ("Bon Iver", "Boney Vair").
+- A capital that only starts a sentence does not make an ordinary word a name; when every word is capitalised, capitals are ignored.
+- **The word list is `app/src/main/resources/common-words.txt`, not under `assets/`**, so the app and the JVM tests read it the same way. It holds about 12,700 words, not 3,000: a longer list means fewer sound searches.
+- "Fix it" opens card 26h's panel with the word selected when the note has a recording; otherwise the "Which word is wrong?" box, filled in. The note screen is the one opened from an answer. "Once" is once per note, kept as note ids in preferences (`sound_offered`).
+- `Router.VERSION` stays `r3`: no pattern changed.
+
+**Known false matches** (each puts a wrong note in a list; none makes it the answer)
+
+- d and t share a symbol: "Tina" finds "Dina" (tested).
+- Long and short vowels, and doubled letters, share a key: "Jack" and "Jake", "Carl" and "Carol", "Sid" and "Sit" (in a note, an ordinary word such as "sit" is not matched alone).
+- A rare word the list lacks can sound like a name; words run together can sound like a name they only resemble.
+- The heading can still be "Notes that match:" when the other words match well enough and a listed note was also matched by sound.
+- A never-noted name that sounds like a noted one now shows the closest note instead of "I couldn't find a note about that." (not seen in the corpus).
+
+**Known limits**
+
+- "Siobhan" written "Shivon" is not matched (b and v are kept apart, as the card's groups say).
+- Nothing is listened for when the typed word begins any indexed word ("Dan" and "dance"), because the index matches prefixes.
+- A misheard name competes with ordinary words: in two corpus questions the right note is third.
+- English only. A name typed in lower case is matched only if it is not an ordinary word, and not across words run together.
+
+**Not done**
+
+- Nothing on the phone: the offer, the selected word and "Fix it" have not been seen there. The offer's wiring on the Ask screen has no screen test (its rules and the panel selection do).
+- Wording for the owner to review: `Is "doon" really "Dune"? · Fix it`; "Matched by sound: dune ~ doon."
