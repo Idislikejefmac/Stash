@@ -5,6 +5,7 @@ import app.stash.ask.AskResult
 import app.stash.ask.Lookups
 import app.stash.ask.TraceJson
 import app.stash.data.Repository
+import app.stash.data.SearchIndex
 import app.stash.data.StashDatabase
 import app.stash.domain.RecordKind
 import kotlinx.coroutines.runBlocking
@@ -42,6 +43,16 @@ class AskSearchRepairTest {
         seed.note(text, RecordKind.OTHER, daysAgo = daysAgo, sensitive = sensitive)
 
     private suspend fun search(q: String) = lookups.searchNotes(q, includeSensitive = false).map { it.id }
+
+    @Test fun aSearchReadsTheNotesWordsNotItsIdOrType() = runBlocking {
+        val n = note("The kayak paddle is in the shed", 1.0)
+        val index = SearchIndex(db)
+        assertTrue(index.search("kayak").any { it.captureId == n.captureId })
+        // The type column, and the pieces of the random id, are not the note's words.
+        assertTrue(index.search("capture").isEmpty())
+        assertTrue(index.search("record").isEmpty())
+        for (piece in n.captureId.split("-")) assertTrue(piece, index.search(piece).isEmpty())
+    }
 
     @Test fun theSizeNoteOutranksTheHomeDepotNote() = runBlocking {
         val size = note("The furnace filter is 20 by 25 by 1", 40.0)

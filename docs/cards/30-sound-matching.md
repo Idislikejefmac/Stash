@@ -90,3 +90,5 @@ Built 2026-11-24. Scores: `docs/EXPERIMENT_LOG.md`, "Understanding scorecard". N
 
 - Nothing on the phone: the offer, the selected word and "Fix it" have not been seen there. The offer's wiring on the Ask screen has no screen test (its rules and the panel selection do).
 - Wording for the owner to review: `Is "doon" really "Dune"? · Fix it`; "Matched by sound: dune ~ doon."
+
+**Fix found during card 30 (2026-11-24, by the parent session):** `SearchDao.match` searched the whole `search_fts` row, so a typed word could match a row's random id or its type ("record" matched every record, and a short word such as "bed" could match part of an id). It now searches `body` only, with a test in `AskSearchRepairTest`. Full run after it: 1130 tests, 0 failed, 2 skipped; scorecard marks unchanged.

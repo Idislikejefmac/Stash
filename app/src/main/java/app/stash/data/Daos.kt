@@ -658,7 +658,8 @@ interface SearchDao {
     @Query("DELETE FROM search_fts")
     suspend fun clear()
 
-    @Query("SELECT doc_id, doc_type FROM search_fts WHERE search_fts MATCH :query")
+    // `body` only: matching the table would also search each row's random id and its type.
+    @Query("SELECT doc_id, doc_type FROM search_fts WHERE body MATCH :query")
     suspend fun match(query: String): List<DocKey>
 
     @Query("SELECT doc_id, doc_type FROM search_fts")
