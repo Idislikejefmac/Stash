@@ -86,6 +86,26 @@ Revisions 2 and 3 added designs for trips and a leaving list, pictures and scann
 | any time after 13, 04 | [20 ◆ Diagnostics](docs/cards/20-diagnostics.md) (stage 1 now; the rest at product stage) | 13, 04 | Yes | No |
 | after 05, 06 | [11 ◆ Place-aware reminders](docs/cards/11-place-reminders.md) | 05, 06 | Yes, over weeks | No |
 
+**Accepted by the owner 2026-11-24: an "understanding and finding" block, cards 27 to 41.** An audit of 60 invented notes and 60 questions through the real code found 32 notes filed `other`, no note split, and 2 confident wrong answers. [docs/UNDERSTANDING_DESIGN.md](docs/UNDERSTANDING_DESIGN.md) is the design (its first page is a plain summary and the nine choices only the owner can make); DECISIONS.md D85 to D94 record the accepted choices. Build in number order; **the first twelve need no API key**:
+
+| Card | What | Depends on | Size | Builder | API key |
+| --- | --- | --- | --- | --- | --- |
+| [27](docs/cards/27-understanding-scorecard.md) | The scorecard: the audit as a permanent test | 08 | Small | Sonnet | No |
+| [28](docs/cards/28-keyword-search-repairs.md) | Word search repairs: weighting, stemming, dates in questions | 27 | Small to medium | Sonnet | No |
+| [29](docs/cards/29-quoted-answers-and-no-note.md) | Quoted answers, honest "no note", no confident wrong answer | 27, 28 | Medium | Sonnet | No |
+| [30](docs/cards/30-sound-matching.md) | Names that sound alike | 27, 28 | Small | Sonnet | No |
+| [31](docs/cards/31-private-marking-and-number-blanking.md) | Phone numbers not Private; long numbers blanked before sending | 27 | Small to medium | Opus | No |
+| [32](docs/cards/32-categories-and-new-kinds.md) | Topics, opinions, wishes: shape version 2, database version 6 | 27 | Medium | Opus | No |
+| [33](docs/cards/33-rules-v3.md) | The phone's own sorting, version 3: splitting and new shapes | 27, 32 | Large | Opus | No |
+| [34](docs/cards/34-refile-and-corrections.md) | One tap to re-file; corrections that link themselves | 32, 33 | Medium | Sonnet and Opus | No |
+| [35](docs/cards/35-lists.md) | Lists that keep themselves | 32, 33, 34 | Medium | Sonnet | No |
+| [36 ◆](docs/cards/36-spike-embedding-on-phone.md) | Spike: a small meaning model on the phone | 27 | Medium | Opus or Fable | No |
+| [37](docs/cards/37-vector-store-and-embedding-job.md) | Meaning vectors: model, table (version 7), job | 36, 32 | Medium to large | Opus | No |
+| [38](docs/cards/38-hybrid-retrieval.md) | Search by meaning; topic by meaning | 28, 30, 32, 34, 37 | Medium | Opus | No |
+| [39](docs/cards/39-hosted-extraction-v2.md) | The online model sorts ordinary notes (**amends card 04**; build them as one) | 04, 27, 31, 32, 33 | Large | Opus or Fable | **Yes** |
+| [40](docs/cards/40-hosted-answer-with-quotes.md) | The online model words an answer, every quote checked (**defers card 08 section D**) | 39, 29, 31 | Medium | Opus or Fable | **Yes** |
+| [41 ◆](docs/cards/41-spike-small-model-on-phone.md) | Spike: a small language model on the phone for Private notes (beside **card 12**, which no longer needs 04) | 27, 32, 33 | Medium | Opus or Fable | No |
+
 Why this order, in three sentences: what is least known is whether a model files his real speech well and whether he keeps using the app, so those come first and everything else waits behind a written check. Hardening (backup, gate, encryption, release build) is one block, done when the build stops being a debug build and before pictures, trips and watches raise what is at stake. Watches are last because they are the furthest from the core and send a different kind of thing. The full reasoning is in [docs/PLAN_REVIEW.md](docs/PLAN_REVIEW.md) and DECISIONS.md D56.
 
 **Added 2026-11-12 (D77, D78):** voice notes will keep their audio. [Card 24](docs/cards/24-spike-keep-audio.md) (spike, done: verdict C, the phone's recogniser cannot take recorded audio and cannot share the microphone) leads to [card 25](docs/cards/25-spike-speech-engine.md) (spike: which engine of our own, if any, on the owner's voice; also the smallest legible audio size and the licence check). A later card 26 builds voice notes with audio if 25 says yes. Every dependency and model is recorded in [docs/LICENSES.md](docs/LICENSES.md) before use. Order chosen by the owner: 25, then 16.
