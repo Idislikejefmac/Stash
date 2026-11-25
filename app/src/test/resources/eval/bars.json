@@ -1,0 +1,22 @@
+{
+  "_comment": [
+    "Card 27. Floors (min) and ceilings (max), as counts, for three sets: probe (the 60 audit cases alone), total (the whole corpus), held_out.",
+    "w names the questions allowed to be marked W. A card may raise a bar and may never lower one without a line in docs/DECISIONS.md.",
+    "Baseline of 2026-11-24 (router r1, rules only). Card 29 must bring W to 0. A, AB, ABC are counted over questions with a note; N over questions with none."
+  ],
+  "probe": {
+    "min": {"A": 10, "AB": 36, "ABC": 50, "N": 0, "P": 2, "kinds_right": 23, "split_right": 58, "multi_split_right": 0, "fields_right": 23, "topic_right": 0, "stance_right": 0, "private_right": 59},
+    "max": {"M": 5, "W": 3, "I": 0, "private_leaks": 0, "filed_other": 32},
+    "w": ["q001", "q017", "q019"]
+  },
+  "total": {
+    "min": {"A": 12, "AB": 54, "ABC": 68, "N": 5, "P": 7, "kinds_right": 36, "split_right": 115, "multi_split_right": 0, "fields_right": 34, "topic_right": 0, "stance_right": 0, "private_right": 119},
+    "max": {"M": 29, "W": 3, "I": 0, "private_leaks": 0, "filed_other": 73},
+    "w": ["q001", "q017", "q019"]
+  },
+  "held_out": {
+    "min": {"A": 0, "AB": 7, "ABC": 7, "N": 2, "P": 2, "kinds_right": 3, "split_right": 19, "multi_split_right": 0, "fields_right": 2, "topic_right": 0, "stance_right": 0, "private_right": 20},
+    "max": {"M": 6, "W": 0, "I": 0, "private_leaks": 0, "filed_other": 17},
+    "w": []
+  }
+}

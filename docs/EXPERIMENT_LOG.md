@@ -1034,3 +1034,54 @@ Installed over the top after a safety copy (`C:\jeffsource\stash-safety-26k`); 6
 - ✅ 26k card "Keep the recording" in Settings, Voice notes, at 200%: readable, nothing cut off; state line "On · 67 recordings, 1.5 MB · Moonshine base" matches the totals line.
 - ✅ Check of the card's claim "encrypted": a stored recording in `files/att` begins with the header "STSH" and no plain Ogg signature.
 - Not checked: switching the recording switch off and on again (a voice note then becomes a quick note); the first-use card cannot be seen without a fresh install (not done: it holds the owner's notes); ask the owner whether any sentence is unclear or untrue; the card's own wording in "What it costs" past the first lines.
+
+## Understanding scorecard
+
+### Baseline (2026-11-24, card 27, JVM only, router r1, rules only, no model, branch card-26h)
+
+Run with `.\gradlew.bat :app:understandingGate` (the same test is part of `testDebugUnitTest`). Report: `app/build/reports/understanding/scorecard.md` and `.json`. Corpus: `app/src/test/resources/eval/` (120 notes, 112 questions; 20 notes and 17 questions held out). Floors: `eval/bars.json`. All text is invented. Nothing was run on the phone.
+
+| Set | Questions | A | B | C | N | P | M | W | I |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Audit, by hand | 60 | 10 | 26 | 15 | 0 | 2 | 5 | 2 | 0 |
+| Probe cases alone | 60 | 10 | 26 | 14 | 0 | 2 | 5 | 3 | 0 |
+| Whole corpus | 112 | 12 | 42 | 14 | 5 | 7 | 29 | 3 | 0 |
+| of which held out | 17 | 0 | 7 | 0 | 2 | 2 | 6 | 0 | 0 |
+| of which not held out | 95 | 12 | 35 | 14 | 3 | 5 | 23 | 3 | 0 |
+
+| Bar | Probe | Whole corpus | Held out |
+| --- | --- | --- | --- |
+| A, a correct sentence | 10/58 (17%) | 12/90 (13%) | 0/10 |
+| Right note first (A+B) | 36/58 (62%) | 54/90 (60%) | 7/10 (70%) |
+| Right note in the top three (A+B+C) | 50/58 (86%) | 68/90 (76%) | 7/10 (70%) |
+| "No note" questions answered N | none in the probe | 5/15 (33%) | 2/5 (40%) |
+| Private handled (P) | 2/2 | 7/7 | 2/2 |
+| M, missed (all questions) | 5/60 (8%) | 29/112 (26%) | 6/17 (35%) |
+| W / I / private words shown | 3 / 0 / 0 | 3 / 0 / 0 | 0 / 0 / 0 |
+| Notes: kinds right | 23/60 | 36/120 (30%) | 3/20 |
+| Notes: split right | 58/60 | 115/120 | 19/20 |
+| Multi-part notes split right | 0/2 | 0/5 | 0/1 |
+| Notes: fields right (topic and stance apart) | 23/60 | 34/120 (28%) | 2/20 |
+| Topic right / stance right | 0/46, 0/9 | 0/96, 0/17 | 0/16, 0/2 |
+| Private mark right | 59/60 | 119/120 | 20/20 |
+| Notes filed `other` | 32/60 (53%) | 73/120 (61%) | 17/20 (85%) |
+
+A, A+B and A+B+C are over questions that have a note and are not Private.
+
+**W (the same three in the probe run and in the whole corpus):**
+
+- q001 "Where is my passport?": "Top drawer of the desk. You said so 4 weeks ago." (a newer note moved it to the safe).
+- q017 "What do I need to do?": the list of open tasks includes "Take the trash out, tonight", although a later note says he took it out.
+- q019 "What do I need from Home Depot?": "I don't have anything for you to do at Home depot."
+
+**M, 29:** 10 never-noted questions answered with a list of unrelated notes (q073, q077 to q081, q083 to q085, q087); 5 "I don't have a note about that." although there is one (q034, q054, q088, q098, q107); 2 with the right note listed below third (q094, q097); 12 with the right note not listed (q024, q035, q044, q096, q099 to q106). All 10 "no shared word" questions miss. 6 of the 10 misheard-name questions score B because they also share an ordinary word with their note.
+
+**Against the audit (10 / 26 / 15 / 5 / 2 / 2).** The probe cases get the same mark in the whole corpus as alone.
+
+- One mark differs from the audit's raw file: q017, which the audit counted as partly right (C). The audit's own expected line says "not trash", so `must_not_contain` holds "trash" and the scorer gives W. The W floor is therefore **3, not the 2 the card expected**. Card 29 must bring all three to 0, or the owner decides q017 is C and the string is removed.
+- The audit's "5 N" were misses (it had no never-noted question). Under design section 12 they are M; five come out as M here.
+- A+B is 62% against the design's "today" 60%, and the top three 86% against 85%, because Private questions are no longer in the denominator. A (17%), filed `other` (53%) and multi-part split (0%) match.
+
+**Judgements the scorer makes** (card 27, "What was built"): a never-noted question answered with a list is M; "I don't have a note about that." when there is a note is M, not W (read strictly, design section 12 would make those five W: W would be 8, not 3); I is only detected as a quoted line that is in no note.
+
+**Run notes.** Full suite: 1062 tests, 0 failed, 1 skipped. The first full run had one failure in `SpeechEngineTest.theModelIsLoadedOnFirstUseKeptAndReleasedOnRequest` (an assertion at the model import); it passed on the rerun and the cause was not investigated. Raising the `total.A` floor by one made `understandingGate` fail and name the bar; the file was then restored.

@@ -1,6 +1,6 @@
 # 27 · The scorecard: the probe becomes a permanent test
 
-**Status: accepted 2026-11-24, not built.** Design: [UNDERSTANDING_DESIGN.md](../UNDERSTANDING_DESIGN.md) section 12. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
+**Status: built 2026-11-24 (JVM only; the card needs no phone). See "What was built, and what differs" at the end.** Design: [UNDERSTANDING_DESIGN.md](../UNDERSTANDING_DESIGN.md) section 12. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 | | |
 | --- | --- |
@@ -47,3 +47,40 @@ Any change to how notes are understood or found. Hosted scoring (card 39). Real 
 - Keep the files plain and editable by hand: one JSON object per line, short keys.
 - Do not make the scorer clever. "Contains the fact" is a lower-cased substring test on the answer sentence plus the quoted lines.
 - The held-out cases are scored in the same run; they are simply not looked at while writing rules.
+
+## What was built, and what differs
+
+Built 2026-11-24. No app code changed, not even visibility. Baseline and run results: `docs/EXPERIMENT_LOG.md`, "Understanding scorecard".
+
+**Built**
+
+- `app/src/test/resources/eval/notes.jsonl` (120 notes), `questions.jsonl` (112 questions), `bars.json`. 20 added notes and 17 added questions are `held_out`; a held-out question names only held-out notes.
+- `app/src/test/java/app/stash/eval/`: `EvalCorpus`, `Marker` (the marks), `ExtractionScore`, `UnderstandingScorecard` (the run), `Bars`, `ScorecardReport`, and the tests `UnderstandingScorecardTest`, `MarkerTest`, `EvalFilesTest`.
+- Gradle task `:app:understandingGate` in `app/build.gradle.kts`.
+
+**Differs from, or adds to, the card**
+
+- **W is 3, not 2.** The third is q017 ("What do I need to do?" still lists taking the trash out). The audit's expected line says "not trash"; the audit's summary did not count it. `bars.json` names q001, q017, q019.
+- The corpus is scored twice: the 60 probe cases alone in their own database (to compare with the audit) and the whole corpus. `bars.json` has bars for `probe`, `total` and `held_out`.
+- Bars are counts, not percentages. Adding cases therefore needs them measured again (`scorecard.json` holds them under `measured`). A W question not named in `w` fails even when the count holds.
+- The audit comparison test runs only while `Router.VERSION` is `r1`; after card 28 it is reported as skipped, and the probe bars hold the line.
+- `due_named` is true or false (a due date was said). Private notes also carry `secrets`: strings that must never appear in an answer or its trace.
+- The run is plain Kotlin but needs Robolectric for Room. Notes are saved and read one at a time, oldest first, at their own times, in UTC; then the clock is fixed at 2026-11-24 12:00 for the questions. The task and reading hooks run; the reminder planner and the daily task upkeep (expiry) do not.
+
+**Marks: the rules, and where they are judgement**
+
+- A sentence: facts are looked for in the sentence and the quoted lines; forbidden strings only in the sentence. All facts with a right note quoted is A. Some facts of an `all_required` question is C. Otherwise W. A sentence quoting no note on a never-noted question ("nothing for you to do at Pharmacy") is N.
+- A list is judged by position only. Its facts and forbidden strings are not tested, so a list marked B may not say the answer (q050 "Where is olive oil cheapest?").
+- A never-noted question answered with a list is **M** (none of the eight marks fits). It also counts against the N bar.
+- "I don't have a note about that." when there is a note is **M**, as the audit counted it. Design section 12 can be read to make this W ("nothing asserted when a note exists"); that would add q034, q054, q088, q098 and q107.
+- **I** is only given for a quoted line that is in no saved note. A fact invented inside a sentence is not detected; cards 39 and 40 need a real check before a model writes sentences.
+- A Private question is P when Private matches are counted and no secret appears, even if other notes are listed (q111, q112).
+- Substrings are blunt ("tom" is inside "tomorrow"). q014 "What have I lent out?" is A although the sentence also reports the borrowed tile cutter: the audit's expected line did not exclude it.
+- q023 "What am I supposed to do tomorrow?" is B for listing the dry cleaning note, as the audit counted it, although that "tomorrow" is past.
+- Misheard-name questions mostly share another word with their note (6 of 10 are already B), so they measure card 30 weakly. Only q088, q094, q096 and q097 miss today.
+- Expected topics, kinds, fields and metric names in `notes.jsonl` are the builder's reading of design section 2; where the design is silent they are a choice that a later card may correct. Topic and stance score 0 until card 32 fills `ActualRecord.category` and `stance` in `UnderstandingScorecard`. A task has nowhere to hold a person today.
+
+**Not done**
+
+- The stale-recording check in the gate (card 39).
+- The real-notes check compares nothing today: no `eval/real/` folder exists.

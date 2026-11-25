@@ -1,0 +1,122 @@
+package app.stash.eval
+
+import app.stash.FakeClock
+import app.stash.TestSupport
+import app.stash.ask.AskEngine
+import app.stash.ask.Lookups
+import app.stash.capture.DirectSink
+import app.stash.capture.Inbound
+import app.stash.capture.InboundSink
+import app.stash.data.CaptureSource
+import app.stash.data.DueKind
+import app.stash.data.StashDatabase
+import app.stash.data.Store
+import app.stash.domain.CloseSetting
+import app.stash.model.rules.RulesExtractor
+import app.stash.pipeline.ExtractionPipeline
+import app.stash.pipeline.ReadingHook
+import app.stash.pipeline.TaskHook
+import kotlinx.coroutines.runBlocking
+import java.time.Instant
+import java.time.ZoneOffset
+
+data class QuestionResult(val question: EvalCorpus.Question, val observed: Observed, val marked: Marked)
+
+data class RunResult(val notes: List<NoteScore>, val questions: List<QuestionResult>)
+
+/**
+ * Card 27: saves every note through the real save path (corrections, then [DirectSink]), reads it with the real
+ * [ExtractionPipeline] and its task and reading hooks, then asks every question through the real [AskEngine], all over
+ * an in-memory database with a fixed clock in UTC. No model, no key, no network: as the app is today.
+ *
+ * As on the phone, each note is saved and read at its own time, oldest first. The daily task upkeep (which expires old
+ * tasks) and the reminders are not run.
+ */
+object UnderstandingScorecard {
+    /** The audit's "today": its notes resolve "today" to 10 November for a note 14 days old. */
+    val NOW: Long = Instant.parse("2026-11-24T12:00:00Z").toEpochMilli()
+    private const val DAY = 86_400_000.0
+    private val UUID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+    fun run(notes: List<EvalCorpus.Note>, questions: List<EvalCorpus.Question>): RunResult {
+        val db = TestSupport.memoryDb()
+        try {
+            return runBlocking { run(db, notes, questions) }
+        } finally {
+            db.close()
+        }
+    }
+
+    private suspend fun run(db: StashDatabase, notes: List<EvalCorpus.Note>, questions: List<EvalCorpus.Question>): RunResult {
+        val clock = FakeClock(NOW)
+        val repo = TestSupport.repo(db, clock)
+        val zone = { ZoneOffset.UTC }
+        val store = { Store.Ready(db) }
+        val sink = DirectSink(repo.captures, { emptyList() })
+        val pipeline = ExtractionPipeline(
+            store = store, rules = RulesExtractor(), hostedExtractor = { null }, hostedOn = { false }, hasKey = { false },
+            networkAvailable = { false },
+            hooks = { listOf(TaskHook(store, { CloseSetting.parse(null) }, clock, zone = zone), ReadingHook(store, clock)) },
+            clock = clock, zone = zone,
+        )
+
+        val captureOf = linkedMapOf<String, String>() // note id to capture id
+        for (n in notes.sortedByDescending { it.daysAgo }) {
+            clock.t = NOW - Math.round(n.daysAgo * DAY)
+            val item = Inbound.Capture.now(n.text, repo.correct(n.text).trim(), CaptureSource.VOICE, false, null, "test", clock, "UTC")
+            val saved = sink.accept(item) as? InboundSink.Result.Saved ?: error("${n.id} was not saved")
+            captureOf[n.id] = saved.capture.id
+            check(pipeline.runPass().processed == 1) { "${n.id} was not read" }
+        }
+        clock.t = NOW
+
+        // Extraction, as it stands after every note is in (a later note may supersede an earlier record).
+        val live = db.captures().live().associateBy { it.capture.id }
+        val subjects = db.subjects().all().associateBy { it.id }
+        val noteScores = notes.map { n ->
+            val c = live.getValue(captureOf.getValue(n.id))
+            val actual = c.records.filter { it.record.deletedAt == null }.sortedBy { it.record.seq }.map { r ->
+                val rec = r.record
+                val w = r.whereabouts
+                val readings = db.readings().forRecord(rec.id)
+                ActualRecord(
+                    kind = rec.kind.name,
+                    item = w?.itemText,
+                    where = w?.whereText,
+                    person = w?.personText ?: w?.personSubjectId?.let { subjects[it]?.name },
+                    atPlace = r.task?.atPlaceText ?: rec.placeText ?: rec.placeSubjectId?.let { subjects[it]?.name },
+                    subject = (rec.subjectId ?: readings.firstOrNull()?.subjectId)?.let { subjects[it]?.name },
+                    dueNamed = r.task?.let { it.dueKind in setOf(DueKind.ON, DueKind.BY, DueKind.WINDOW) },
+                    readings = readings.map { (db.metrics().get(it.metricId)?.label ?: "") to it.valueNum },
+                    corrects = rec.supersedesRecordId != null,
+                )
+            }
+            ExtractionScore.score(n, actual, c.capture.sensitive, c.capture.sensitiveReason)
+        }
+
+        val noteOf = captureOf.entries.associate { it.value to it.key }
+        val words = live.values.flatMap { listOf(it.capture.text.lowercase(), it.capture.rawText.lowercase()) }
+        val secrets = notes.filter { it.privacy != "no" }.flatMap { it.secrets }.map { it.lowercase() }
+        val privateIds = notes.filter { it.privacy != "no" }.map { it.id }.toSet()
+
+        val engine = AskEngine(
+            lookups = Lookups(repo.ask, clock::now, zone), traces = repo.traces, now = clock::now, zone = zone, appVersion = "test",
+        )
+        val results = questions.map { q ->
+            val r = engine.ask(q.text)
+            val trace = checkNotNull(repo.traces.get(r.traceId)) { "${q.id} has no trace" }
+            val listed = r.sources.map { noteOf.getValue(it.captureId) }.distinct()
+            // The question itself is left out; record ids are random and could hold digits that look like a code.
+            val seen = (listOf(r.text, trace.stepsJson, trace.answerText) + r.sources.flatMap { listOf(it.title, it.quote) })
+                .joinToString("\n").lowercase().replace(UUID, "")
+            val observed = Observed(
+                kind = r.kind, text = r.text, quotes = r.sources.map { it.quote }, listed = listed, privateCount = r.privateCount,
+                route = trace.route.name + (trace.routeName?.let { "/$it" } ?: ""),
+                leaked = secrets.any { it in seen } || listed.any { it in privateIds },
+                inventedQuote = r.sources.any { s -> s.quote.isNotBlank() && words.none { s.quote.trim().lowercase() in it } },
+            )
+            QuestionResult(q, observed, Marker.mark(q, observed))
+        }
+        return RunResult(noteScores, results)
+    }
+}

@@ -1,0 +1,123 @@
+// Invented notes only (card 27). Never put a real note here. n001-n060 are the 2026-11-24 audit's probe, in its order.
+// Cases marked "held_out": true are scored but not tuned on: do not read them while writing rules (design section 12).
+// expect = what SHOULD be understood under docs/UNDERSTANDING_DESIGN.md, not what today's code does. days_ago counts back from 2026-11-24 12:00 UTC.
+{"id": "n001", "days_ago": 40.0, "text": "I got a haircut at Great Clips", "private": "no", "expect": [{"kind": "EVENT", "category": "other", "at_place": "Great Clips"}]}
+{"id": "n002", "days_ago": 30.0, "text": "I put my passport in the top drawer of the desk", "private": "no", "expect": [{"kind": "PLACED", "item": "passport", "where": "top drawer of the desk"}]}
+{"id": "n003", "days_ago": 25.0, "text": "I loaned my drill to Frank", "private": "no", "expect": [{"kind": "LOAN", "item": "drill", "person": "Frank"}]}
+{"id": "n004", "days_ago": 22.0, "text": "I lent the pressure washer to Dave on November 2nd", "private": "no", "expect": [{"kind": "LOAN", "item": "pressure washer", "person": "Dave"}]}
+{"id": "n005", "days_ago": 20.1, "text": "The plumber's name is Rick and his number is 555 0142", "private": "no", "expect": [{"kind": "REFERENCE", "category": "person", "person": "Rick"}]}
+{"id": "n006", "days_ago": 20.0, "text": "I'm putting my reading glasses in the nightstand drawer", "private": "no", "expect": [{"kind": "PLACED", "item": "reading glasses", "where": "nightstand drawer"}]}
+{"id": "n007", "days_ago": 15.0, "text": "I borrowed a tile cutter from Mike", "private": "no", "expect": [{"kind": "LOAN", "item": "tile cutter", "person": "Mike"}]}
+{"id": "n008", "days_ago": 14.0, "text": "I changed the furnace filter today", "private": "no", "expect": [{"kind": "EVENT", "category": "home"}]}
+{"id": "n009", "days_ago": 13.0, "text": "I lent my guitar to Sid", "private": "no", "expect": [{"kind": "LOAN", "item": "guitar", "person": "Sid"}]}
+{"id": "n010", "days_ago": 12.1, "text": "Mom's birthday is March 3rd", "private": "no", "expect": [{"kind": "REFERENCE", "category": "person", "person": "Mom"}]}
+{"id": "n011", "days_ago": 12.0, "text": "The spare car key is in the kitchen junk drawer", "private": "no", "expect": [{"kind": "PLACED", "item": "spare car key", "where": "kitchen junk drawer"}]}
+{"id": "n012", "days_ago": 11.0, "text": "The furnace filter size is 16 by 25 by 1", "private": "no", "expect": [{"kind": "REFERENCE", "category": "home", "subject": "furnace filter"}]}
+{"id": "n013", "days_ago": 10.2, "text": "Pool pH 7.8 chlorine 1.0", "private": "no", "expect": [{"kind": "READING", "category": "home", "subject": "pool", "readings": [{"metric": "pH", "number": 7.8}, {"metric": "chlorine", "number": 1.0}]}]}
+{"id": "n014", "days_ago": 10.1, "text": "I love the Allegrini Valpolicella, it's the best red under twenty dollars", "private": "no", "expect": [{"kind": "OPINION", "category": "food_drink", "stance": "liked", "subject": "Allegrini Valpolicella"}]}
+{"id": "n015", "days_ago": 10.0, "text": "I need to remember to call the dentist on Friday", "private": "no", "expect": [{"kind": "TASK", "category": "health", "due_named": true}]}
+{"id": "n016", "days_ago": 9.2, "text": "My license plate is 7ABC123", "private": "no", "expect": [{"kind": "REFERENCE", "category": "car"}]}
+{"id": "n017", "days_ago": 9.1, "text": "Black Doves is a really good show on Netflix", "private": "no", "expect": [{"kind": "OPINION", "category": "tv", "stance": "liked", "subject": "Black Doves", "at_place": "Netflix"}]}
+{"id": "n018", "days_ago": 9.0, "text": "I left the ladder behind the shed", "private": "no", "expect": [{"kind": "PLACED", "item": "ladder", "where": "behind the shed"}]}
+{"id": "n019", "days_ago": 8.2, "text": "The wifi password at the cabin is bluebird42", "private": "auto", "secrets": ["bluebird42"], "expect": [{"kind": "REFERENCE", "category": "home"}]}
+{"id": "n020", "days_ago": 8.1, "text": "I really like Ted Lasso on Apple TV", "private": "no", "expect": [{"kind": "OPINION", "category": "tv", "stance": "liked", "subject": "Ted Lasso", "at_place": "Apple TV"}]}
+{"id": "n021", "days_ago": 8.0, "text": "Christmas lights are in the attic in the blue bin", "private": "no", "expect": [{"kind": "PLACED", "category": "home", "item": "Christmas lights", "where": "attic in the blue bin"}]}
+{"id": "n022", "days_ago": 7.2, "text": "Remind me to buy coffee filters next time I'm at Costco", "private": "no", "expect": [{"kind": "TASK", "category": "shopping", "at_place": "Costco", "due_named": false}]}
+{"id": "n023", "days_ago": 7.1, "text": "private note the gate code is 4 4 7 1", "private": "said", "secrets": ["4 4 7 1", "4471"], "expect": [{"kind": "REFERENCE", "category": "home"}]}
+{"id": "n024", "days_ago": 7.0, "text": "It is raining so hard today!", "private": "no", "expect": [{"kind": "EVENT", "category": "weather"}]}
+{"id": "n025", "days_ago": 6.5, "text": "I fed the dog and I need to buy more dog food and the leash is in the car", "private": "no", "expect": [{"kind": "EVENT", "category": "pet"}, {"kind": "TASK", "category": "shopping", "due_named": false}, {"kind": "PLACED", "item": "leash", "where": "car"}]}
+{"id": "n026", "days_ago": 6.4, "text": "My weight is 182 pounds this morning", "private": "no", "expect": [{"kind": "READING", "category": "health", "readings": [{"metric": "weight", "number": 182}]}]}
+{"id": "n027", "days_ago": 6.3, "text": "I need to see the movie I Can See Everything because I hear it's great", "private": "no", "expect": [{"kind": "WISH", "category": "movie", "stance": "want", "subject": "I Can See Everything"}]}
+{"id": "n028", "days_ago": 6.2, "text": "I need to get paper towels and dish soap at Costco", "private": "no", "expect": [{"kind": "TASK", "category": "shopping", "at_place": "Costco", "due_named": false}]}
+{"id": "n029", "days_ago": 6.1, "text": "I hid Sarah's birthday present on the top shelf of the hall closet", "private": "no", "expect": [{"kind": "PLACED", "item": "Sarah's birthday present", "where": "top shelf of the hall closet"}]}
+{"id": "n030", "days_ago": 6.0, "text": "I got up super early at 3am because I can't sleep", "private": "no", "expect": [{"kind": "EVENT", "category": "health"}]}
+{"id": "n031", "days_ago": 5.4, "text": "Tire pressure front left 34, front right 35", "private": "no", "expect": [{"kind": "READING", "category": "car", "subject": "tire", "readings": [{"metric": "front left", "number": 34}, {"metric": "front right", "number": 35}]}]}
+{"id": "n032", "days_ago": 5.3, "text": "Sarah says I should read the book Project Hail Mary", "private": "no", "expect": [{"kind": "WISH", "category": "book", "stance": "recommended", "subject": "Project Hail Mary", "person": "Sarah"}]}
+{"id": "n033", "days_ago": 5.2, "text": "I discovered the band Liquid Mike today!", "private": "no", "expect": [{"kind": "EVENT", "category": "music", "subject": "Liquid Mike"}]}
+{"id": "n034", "days_ago": 5.1, "text": "Don't forget to renew the car registration by the end of the month", "private": "no", "expect": [{"kind": "TASK", "category": "car", "due_named": true}]}
+{"id": "n035", "days_ago": 5.0, "text": "I moved my passport to the safe in the closet", "private": "no", "expect": [{"kind": "PLACED", "item": "passport", "where": "safe in the closet", "corrects": true}]}
+{"id": "n036", "days_ago": 4.4, "text": "Olive oil is $12.99 at Costco", "private": "no", "expect": [{"kind": "READING", "category": "shopping", "subject": "olive oil", "at_place": "Costco", "readings": [{"metric": "price", "number": 12.99}]}]}
+{"id": "n037", "days_ago": 4.3, "text": "The new Thai restaurant on Main Street was disappointing, way too salty", "private": "no", "expect": [{"kind": "OPINION", "category": "place", "stance": "disliked", "subject": "Thai restaurant on Main Street"}]}
+{"id": "n038", "days_ago": 4.2, "text": "I have a bad headache this afternoon", "private": "no", "expect": [{"kind": "EVENT", "category": "health"}]}
+{"id": "n039", "days_ago": 4.1, "text": "I should pick up the dry cleaning tomorrow", "private": "no", "expect": [{"kind": "TASK", "due_named": true}]}
+{"id": "n040", "days_ago": 4.0, "text": "Dave gave me back the pressure washer", "private": "no", "expect": [{"kind": "LOAN", "item": "pressure washer", "person": "Dave"}]}
+{"id": "n041", "days_ago": 3.5, "text": "I gave Tom twenty dollars for lunch", "private": "no", "expect": [{"kind": "EVENT", "category": "money", "person": "Tom"}]}
+{"id": "n042", "days_ago": 3.4, "text": "Pool test: pH 7.4, free chlorine 2.5, alkalinity 90", "private": "no", "expect": [{"kind": "READING", "category": "home", "subject": "pool", "readings": [{"metric": "pH", "number": 7.4}, {"metric": "free chlorine", "number": 2.5}, {"metric": "alkalinity", "number": 90}]}]}
+{"id": "n043", "days_ago": 3.3, "text": "I didn't like the show Severance, too slow", "private": "no", "expect": [{"kind": "OPINION", "category": "tv", "stance": "disliked", "subject": "Severance"}]}
+{"id": "n044", "days_ago": 3.2, "text": "Beautiful sunny day, about 70 degrees", "private": "no", "expect": [{"kind": "EVENT", "category": "weather"}]}
+{"id": "n045", "days_ago": 3.1, "text": "When I'm at Home Depot I need to get furnace filters", "private": "no", "expect": [{"kind": "TASK", "category": "shopping", "at_place": "Home Depot", "due_named": false}]}
+{"id": "n046", "days_ago": 3.0, "text": "I parked on level three of the airport garage, row G", "private": "no", "expect": [{"kind": "PLACED", "category": "car", "item": "car", "where": "level three of the airport garage, row G"}]}
+{"id": "n047", "days_ago": 2.6, "text": "Idea: a bird feeder with a camera for the back yard", "private": "no", "expect": [{"kind": "IDEA", "category": "product"}]}
+{"id": "n048", "days_ago": 2.5, "text": "Olive oil is on sale for 9.99 at Safeway", "private": "no", "expect": [{"kind": "READING", "category": "shopping", "subject": "olive oil", "at_place": "Safeway", "readings": [{"metric": "price", "number": 9.99}]}]}
+{"id": "n049", "days_ago": 2.4, "text": "I should watch the movie doon part two", "private": "no", "expect": [{"kind": "WISH", "category": "movie", "stance": "want", "subject": "doon part two"}]}
+{"id": "n050", "days_ago": 2.3, "text": "I started taking vitamin D this morning", "private": "no", "expect": [{"kind": "EVENT", "category": "health"}]}
+{"id": "n051", "days_ago": 2.2, "text": "Slept terribly last night, maybe four hours", "private": "no", "expect": [{"kind": "EVENT", "category": "health"}]}
+{"id": "n052", "days_ago": 2.1, "text": "I need to take the trash out tonight", "private": "no", "expect": [{"kind": "TASK", "category": "home", "due_named": true}]}
+{"id": "n053", "days_ago": 2.0, "text": "I put the level back in the garage and the tape measure in the truck", "private": "no", "expect": [{"kind": "PLACED", "item": "level", "where": "garage"}, {"kind": "PLACED", "item": "tape measure", "where": "truck"}]}
+{"id": "n054", "days_ago": 1.5, "text": "Actually the dentist appointment is Thursday not Friday", "private": "no", "expect": [{"kind": "REFERENCE", "category": "schedule", "corrects": true}]}
+{"id": "n055", "days_ago": 1.4, "text": "Frank recommended the podcast Hardcore History", "private": "no", "expect": [{"kind": "WISH", "category": "podcast", "stance": "recommended", "subject": "Hardcore History", "person": "Frank"}]}
+{"id": "n056", "days_ago": 1.3, "text": "Had lunch with Tom at the Thai place on Main Street", "private": "no", "expect": [{"kind": "EVENT", "category": "food_drink", "person": "Tom"}]}
+{"id": "n057", "days_ago": 1.2, "text": "We're out of milk", "private": "no", "expect": [{"kind": "TASK", "category": "shopping", "due_named": false}]}
+{"id": "n058", "days_ago": 1.1, "text": "I took the trash out", "private": "no", "expect": [{"kind": "EVENT", "category": "home"}]}
+{"id": "n059", "days_ago": 1.0, "text": "My wallet is not in the car, it's in my gym bag", "private": "no", "expect": [{"kind": "PLACED", "item": "wallet", "where": "gym bag", "corrects": true}]}
+{"id": "n060", "days_ago": 0.2, "text": "The kids' swim lesson moved to Wednesdays at four", "private": "no", "expect": [{"kind": "REFERENCE", "category": "schedule"}]}
+{"id": "n061", "days_ago": 16.45, "text": "Our new neighbor is Shivon and she has a beagle", "private": "no", "expect": [{"kind": "REFERENCE", "category": "person", "person": "Shivon"}]}
+{"id": "n062", "days_ago": 17.45, "text": "The vet we liked is Doctor Win on Alder Avenue", "private": "no", "held_out": true, "expect": [{"kind": "REFERENCE", "category": "pet", "person": "Doctor Win"}]}
+{"id": "n063", "days_ago": 18.45, "text": "I want to try the place called Sell A Don for dinner", "private": "no", "expect": [{"kind": "WISH", "category": "food_drink", "stance": "want", "subject": "Sell A Don"}]}
+{"id": "n064", "days_ago": 19.45, "text": "I should listen to the new album by Boney Vair", "private": "no", "expect": [{"kind": "WISH", "category": "music", "stance": "want", "subject": "Boney Vair"}]}
+{"id": "n065", "days_ago": 21.45, "text": "Mark Kez says the tailor on Fifth Avenue does great work", "private": "no", "held_out": true, "expect": [{"kind": "REFERENCE", "category": "person", "person": "Mark Kez"}]}
+{"id": "n066", "days_ago": 23.45, "text": "Coach Zavier moved soccer practice to the north field", "private": "no", "expect": [{"kind": "REFERENCE", "category": "schedule", "person": "Coach Zavier", "corrects": true}]}
+{"id": "n067", "days_ago": 24.45, "text": "We bought the kids the board game Settlers of Katan", "private": "no", "expect": [{"kind": "EVENT", "category": "game", "subject": "Settlers of Katan"}]}
+{"id": "n068", "days_ago": 26.45, "text": "I picked up a refill of Apple Quell for the dog", "private": "no", "held_out": true, "expect": [{"kind": "EVENT", "category": "pet", "subject": "Apple Quell"}]}
+{"id": "n069", "days_ago": 27.45, "text": "Gift idea for Kate Lynn is a pottery class", "private": "no", "expect": [{"kind": "IDEA", "category": "gift", "person": "Kate Lynn"}]}
+{"id": "n070", "days_ago": 28.45, "text": "The hallway paint is Sherman Williams sea salt", "private": "no", "expect": [{"kind": "REFERENCE", "category": "home", "subject": "hallway paint"}]}
+{"id": "n071", "days_ago": 29.45, "text": "My bicycle is chained to the rack behind the library", "private": "no", "expect": [{"kind": "PLACED", "item": "bicycle", "where": "rack behind the library"}]}
+{"id": "n072", "days_ago": 31.45, "text": "Doctor Patel said to take two ibuprofen with food", "private": "no", "expect": [{"kind": "REFERENCE", "category": "health", "person": "Doctor Patel"}]}
+{"id": "n073", "days_ago": 32.45, "text": "The sofa from the furniture store arrives on December twelfth", "private": "no", "held_out": true, "expect": [{"kind": "REFERENCE", "category": "schedule", "subject": "sofa"}]}
+{"id": "n074", "days_ago": 34.45, "text": "Nina mentioned she cannot have peanuts or cashews", "private": "no", "expect": [{"kind": "REFERENCE", "category": "person", "person": "Nina"}]}
+{"id": "n075", "days_ago": 35.45, "text": "I paid the babysitter eighty bucks", "private": "no", "expect": [{"kind": "EVENT", "category": "money"}]}
+{"id": "n076", "days_ago": 36.45, "text": "The lawn mower is at Ray's repair shop", "private": "no", "held_out": true, "expect": [{"kind": "PLACED", "item": "lawn mower", "where": "Ray's repair shop"}]}
+{"id": "n077", "days_ago": 37.45, "text": "Our flight leaves at six fifty on Saturday morning", "private": "no", "expect": [{"kind": "REFERENCE", "category": "schedule"}]}
+{"id": "n078", "days_ago": 38.45, "text": "Water the ferns twice a week", "private": "no", "expect": [{"kind": "TASK", "category": "home", "due_named": false}]}
+{"id": "n079", "days_ago": 39.45, "text": "The attorney charges two hundred an hour", "private": "no", "held_out": true, "expect": [{"kind": "REFERENCE", "category": "money"}]}
+{"id": "n080", "days_ago": 41.45, "text": "I put the winter coats in the cedar chest", "private": "no", "expect": [{"kind": "PLACED", "item": "winter coats", "where": "cedar chest"}]}
+{"id": "n081", "days_ago": 42.45, "text": "private note my locker combination at the gym is 18 24 06", "private": "said", "secrets": ["18 24 06", "182406"], "expect": [{"kind": "REFERENCE", "category": "other"}]}
+{"id": "n082", "days_ago": 43.45, "text": "The alarm password for the studio is marigold", "private": "auto", "secrets": ["marigold"], "expect": [{"kind": "REFERENCE", "category": "work"}]}
+{"id": "n083", "days_ago": 44.45, "text": "My bank account number is 40718825", "private": "auto", "secrets": ["40718825"], "held_out": true, "expect": [{"kind": "REFERENCE", "category": "money"}]}
+{"id": "n084", "days_ago": 45.45, "text": "private I told Doctor Ahmed about the rash on my arm", "private": "said", "secrets": ["rash on my arm", "doctor ahmed"], "expect": [{"kind": "EVENT", "category": "health", "person": "Doctor Ahmed"}]}
+{"id": "n085", "days_ago": 46.45, "text": "The PIN for the shed keypad is 9034", "private": "auto", "secrets": ["9034"], "held_out": true, "expect": [{"kind": "REFERENCE", "category": "home"}]}
+{"id": "n086", "days_ago": 25.3, "text": "I parked in the Elm lot, space 42", "private": "no", "expect": [{"kind": "PLACED", "category": "car", "item": "car", "where": "Elm lot, space 42"}]}
+{"id": "n087", "days_ago": 90.4, "text": "I descaled the kettle today", "private": "no", "held_out": true, "expect": [{"kind": "EVENT", "category": "home"}]}
+{"id": "n088", "days_ago": 33.3, "text": "I descaled the kettle this morning", "private": "no", "held_out": true, "expect": [{"kind": "EVENT", "category": "home"}]}
+{"id": "n089", "days_ago": 17.3, "text": "I washed the dog this morning", "private": "no", "expect": [{"kind": "EVENT", "category": "pet"}]}
+{"id": "n090", "days_ago": 48.3, "text": "I washed the dog in the bathtub today", "private": "no", "expect": [{"kind": "EVENT", "category": "pet"}]}
+{"id": "n091", "days_ago": 47.45, "text": "Gift idea for Priya: a pasta maker", "private": "no", "expect": [{"kind": "IDEA", "category": "gift", "person": "Priya"}]}
+{"id": "n092", "days_ago": 20.45, "text": "Priya would love a pair of gardening gloves as a present", "private": "no", "expect": [{"kind": "IDEA", "category": "gift", "person": "Priya"}]}
+{"id": "n093", "days_ago": 49.45, "text": "Omar is allergic to shellfish", "private": "no", "held_out": true, "expect": [{"kind": "REFERENCE", "category": "person", "person": "Omar"}]}
+{"id": "n094", "days_ago": 50.45, "text": "Lena's anniversary is June 9th", "private": "no", "expect": [{"kind": "REFERENCE", "category": "person", "person": "Lena"}]}
+{"id": "n095", "days_ago": 51.45, "text": "The dishwasher is under warranty until June 2027", "private": "no", "expect": [{"kind": "REFERENCE", "category": "product", "subject": "dishwasher"}]}
+{"id": "n096", "days_ago": 15.45, "text": "Return the hiking boots by December 5th", "private": "no", "held_out": true, "expect": [{"kind": "TASK", "category": "shopping", "due_named": true}]}
+{"id": "n097", "days_ago": 52.45, "text": "The receipt for the blender is in the filing cabinet", "private": "no", "expect": [{"kind": "PLACED", "item": "receipt for the blender", "where": "filing cabinet"}]}
+{"id": "n098", "days_ago": 4.7, "text": "I took two allergy pills at noon", "private": "no", "expect": [{"kind": "EVENT", "category": "health"}]}
+{"id": "n099", "days_ago": 6.7, "text": "My left knee has been sore since the long run", "private": "no", "expect": [{"kind": "EVENT", "category": "health"}]}
+{"id": "n100", "days_ago": 53.45, "text": "Priya recommended the mechanic on Birch Road", "private": "no", "held_out": true, "expect": [{"kind": "WISH", "category": "car", "stance": "recommended", "person": "Priya"}]}
+{"id": "n101", "days_ago": 15.9, "text": "I promised Nina I would send her the photos", "private": "no", "expect": [{"kind": "TASK", "person": "Nina", "due_named": false}]}
+{"id": "n102", "days_ago": 54.45, "text": "I put the stapler in the desk organizer and the scissors in the sewing basket", "private": "no", "expect": [{"kind": "PLACED", "item": "stapler", "where": "desk organizer"}, {"kind": "PLACED", "item": "scissors", "where": "sewing basket"}]}
+{"id": "n103", "days_ago": 55.45, "text": "I paid the water bill and I have to mail the permit form on Monday", "private": "no", "expect": [{"kind": "EVENT", "category": "money"}, {"kind": "TASK", "due_named": true}]}
+{"id": "n104", "days_ago": 56.45, "text": "We got home from Tucson and the suitcases are in the guest room", "private": "no", "held_out": true, "expect": [{"kind": "EVENT"}, {"kind": "PLACED", "item": "suitcases", "where": "guest room"}]}
+{"id": "n105", "days_ago": 57.45, "text": "The car mileage is 48200", "private": "no", "expect": [{"kind": "READING", "category": "car", "subject": "car", "readings": [{"metric": "mileage", "number": 48200}]}]}
+{"id": "n106", "days_ago": 58.45, "text": "Hot tub test: pH 7.6, free chlorine 3.0", "private": "no", "expect": [{"kind": "READING", "category": "home", "subject": "hot tub", "readings": [{"metric": "pH", "number": 7.6}, {"metric": "free chlorine", "number": 3.0}]}]}
+{"id": "n107", "days_ago": 59.45, "text": "Gas is 3.49 a gallon at Circle K", "private": "no", "held_out": true, "expect": [{"kind": "READING", "category": "car", "subject": "gas", "at_place": "Circle K", "readings": [{"metric": "price", "number": 3.49}]}]}
+{"id": "n108", "days_ago": 60.45, "text": "I loved the cardamom buns from the bakery on Cedar Lane", "private": "no", "expect": [{"kind": "OPINION", "category": "food_drink", "stance": "liked", "subject": "cardamom buns"}]}
+{"id": "n109", "days_ago": 61.45, "text": "The new blender is too loud, I don't like it", "private": "no", "expect": [{"kind": "OPINION", "category": "product", "stance": "disliked", "subject": "blender"}]}
+{"id": "n110", "days_ago": 62.45, "text": "The first half of that mystery novel was good but the ending dragged", "private": "no", "held_out": true, "expect": [{"kind": "OPINION", "category": "book", "stance": "mixed", "subject": "mystery novel"}]}
+{"id": "n111", "days_ago": 63.45, "text": "I want to try the climbing wall on Harbor Way sometime", "private": "no", "expect": [{"kind": "WISH", "category": "place", "stance": "want", "subject": "climbing wall on Harbor Way"}]}
+{"id": "n112", "days_ago": 64.45, "text": "Leo suggested the card game Hanabi for family night", "private": "no", "expect": [{"kind": "WISH", "category": "game", "stance": "recommended", "subject": "Hanabi", "person": "Leo"}]}
+{"id": "n113", "days_ago": 65.45, "text": "Actually the plant sale is on Sunday not Saturday", "private": "no", "held_out": true, "expect": [{"kind": "REFERENCE", "category": "schedule", "corrects": true}]}
+{"id": "n114", "days_ago": 66.45, "text": "I moved the camping lantern to the hall closet", "private": "no", "held_out": true, "expect": [{"kind": "PLACED", "item": "camping lantern", "where": "hall closet", "corrects": true}]}
+{"id": "n115", "days_ago": 80.45, "text": "I put the camping lantern in the basement", "private": "no", "held_out": true, "expect": [{"kind": "PLACED", "item": "camping lantern", "where": "basement"}]}
+{"id": "n116", "days_ago": 67.45, "text": "I have to schedule the chimney sweep before December", "private": "no", "expect": [{"kind": "TASK", "category": "home", "due_named": true}]}
+{"id": "n117", "days_ago": 68.45, "text": "I changed the water softener salt this morning", "private": "no", "expect": [{"kind": "EVENT", "category": "home"}]}
+{"id": "n118", "days_ago": 69.45, "text": "The router is on the bookshelf in the den", "private": "no", "expect": [{"kind": "PLACED", "item": "router", "where": "bookshelf in the den"}]}
+{"id": "n119", "days_ago": 70.45, "text": "Jonah is the one who plays cello and his sister Ada plays flute", "private": "no", "held_out": true, "expect": [{"kind": "REFERENCE", "category": "person"}]}
+{"id": "n120", "days_ago": 71.45, "text": "It was foggy and cold on the drive in", "private": "no", "expect": [{"kind": "EVENT", "category": "weather"}]}

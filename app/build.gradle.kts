@@ -98,6 +98,25 @@ val verifySherpaAar = tasks.register("verifySherpaAar") {
 }
 tasks.named("preBuild") { dependsOn(verifySherpaAar) }
 
+// Card 27: the release gate for understanding and finding. It runs the scorecard against app/src/test/resources/eval/
+// bars.json, every time it is asked (never "up to date"). Card 39 adds the check for stale hosted recordings. The same
+// test also runs inside testDebugUnitTest.
+afterEvaluate {
+    val unit = tasks.named<Test>("testDebugUnitTest")
+    tasks.register<Test>("understandingGate") {
+        group = "verification"
+        description = "Fails when the understanding scorecard is under a floor (app/build/reports/understanding/)."
+        val base = unit.get()
+        testClassesDirs = base.testClassesDirs
+        classpath = base.classpath
+        javaLauncher.set(base.javaLauncher)
+        jvmArgs = base.jvmArgs
+        systemProperties = base.systemProperties
+        filter { includeTestsMatching("app.stash.eval.UnderstandingScorecardTest") }
+        outputs.upToDateWhen { false }
+    }
+}
+
 // Card 25 spike: Spike25MlKit.kt needed the ML Kit GenAI library, which card 26d removed; a stand-in replaces it.
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
     exclude("**/Spike25MlKit.kt")
