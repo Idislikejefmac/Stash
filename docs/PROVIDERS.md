@@ -38,7 +38,7 @@ Tier 0 is not a degraded mode that the app apologises for; it is the app, and ti
 | Readings spoken loosely ("the chlorine was about five and the pH looked like seven two") | Saved as text; "what was my pH" will not find it |
 | Prices in a sentence ("the Tide is on sale for $24.99") | Saved as text, found by "Tide"; no price history |
 | "I cleaned out the car" closing the car task | The event is saved; the attention list asks "Did this finish …?" when exactly one open task shares its words |
-| A question outside the fixed patterns | "Without a model I can only match words. Notes that match:" and a list |
+| A question outside the fixed patterns | The one clear note quoted with its date; else "Notes that match:" and a list; else the closest notes, or "I couldn't find a note about that." |
 | Trend and combining questions ("how has the chlorine been this month?") | The same list |
 | Synonyms ("specs" for "glasses") | Not found unless he said that word; the miss is logged |
 | Pulling name, maker and type out of a label's text | The label's text is searchable as it was read; the fields are not filled |

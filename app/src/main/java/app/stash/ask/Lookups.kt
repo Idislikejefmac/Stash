@@ -5,6 +5,8 @@ import app.stash.data.TaskItem
 import app.stash.data.TaskState
 import app.stash.data.Volatility
 import app.stash.domain.Age
+import app.stash.domain.DonePhrase
+import app.stash.domain.PastForms
 import app.stash.domain.ReadingCatalog
 import app.stash.domain.ReadingFact
 import app.stash.domain.ReadingQuestions
@@ -17,6 +19,8 @@ import app.stash.domain.TaskText
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.ln
 
 /**
@@ -51,6 +55,8 @@ data class NoteRow(
     /** Another live record replaces this one (it is history, not current). */
     val superseded: Boolean = false,
     val pictures: Int = 0,
+    /** The time zone the note was made in, when it was kept. */
+    val zone: String? = null,
 )
 
 /** What a lookup reads. Implemented over the repositories (`data/AskRepository`); tests may pass their own. */
@@ -125,6 +131,7 @@ data class LoanHit(
     /** "January 5th" as he said it, or null. */
     val saidDate: String?,
     val age: String,
+    val quote: String = "",
 )
 
 data class EventHit(val recordId: String, val captureId: String, val title: String, val quote: String, val age: String)
@@ -135,8 +142,25 @@ data class AboutSubject(val name: String, val counts: Map<RecordKind, Int>, val 
 
 data class CaptureHit(val captureId: String, val title: String, val text: String, val age: String, val recordIds: List<String>)
 
-/** A search's notes, best first, and how many more shared a word with the question but too little of it to be shown. */
-data class SearchFound(val hits: List<NoteHit>, val dropped: Int)
+/**
+ * A search's notes, best first, and how many more shared a word with the question but too little of it to be shown
+ * ([near] are the best of those). [share] is how much of the question's word weight the first note holds; [covers] is
+ * that it holds every word; [leads] that it is the only note, or scores [Lookups.LEAD_RATIO] times the next one.
+ */
+data class SearchFound(
+    val hits: List<NoteHit>,
+    val dropped: Int,
+    val near: List<NoteHit> = emptyList(),
+    val share: Double = 0.0,
+    val covers: Boolean = false,
+    val leads: Boolean = false,
+)
+
+/** A newer note an answer must mention: [about] is the name it shares with the answer, or the task it says is done. */
+data class Newer(val about: String, val note: NoteHit)
+
+/** Something an answer is about, for [Lookups.newerMentions]: the note it came from, and what it is called. */
+data class AboutThing(val captureId: String, val shown: String, val names: List<String>)
 
 /** The index lookups made for one question, so that each word is asked once however often the question is ranked. */
 class WordHits(private val source: LookupSource) {
@@ -168,6 +192,13 @@ class Lookups(
         const val THRESHOLD = 0.30
         const val UNSEEN_SHARE = 0.75
 
+        /** Card 29: the first note is quoted as the answer only when it scores this many times the second. */
+        const val LEAD_RATIO = 1.5
+
+        /** Card 29: at most this many newer notes are added about one thing, and under one answer. */
+        const val NEWER_PER_THING = 2
+        const val MAX_NEWER = 3
+
         /** How much a matched word counts for where it is found: subject or item, title, quote, elsewhere in the capture. */
         private const val IN_SUBJECT = 1.5
         private const val IN_TITLE = 1.2
@@ -192,6 +223,15 @@ class Lookups(
 
         /** "my reading glasses" as "reading glasses". */
         fun bare(s: String): String = s.trim().replace(LEAD_ARTICLE, "").trim()
+
+        private val SAID_DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.US)
+        private val SAID_DAY_AND_YEAR = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.US)
+
+        /** Words that make "I ... did not" of an event. */
+        private val NOT_DONE = setOf("not", "never", "no", "didnt", "havent", "hasnt", "forgot", "couldnt", "wasnt", "cant", "cannot")
+
+        /** What comes between a question's verb and the thing it is about. */
+        private val BEFORE_THING = setOf("the", "a", "an", "my", "our", "some", "out", "up", "off", "in", "on", "down", "back", "to", "ever", "last")
     }
 
     private fun age(t: Long) = Age.describe(t, now())
@@ -242,7 +282,93 @@ class Lookups(
     ): SearchFound {
         val rows = source.notes(includeSensitive)
         val ranked = rank(rows, rows, read(query), words, kind, on, place, hasPicture)
-        return SearchFound(ranked.rows.take(MAX_NOTES).map(::hit), ranked.dropped)
+        val first = ranked.rows.firstOrNull()
+        val next = ranked.rows.indices.firstOrNull { ranked.rows[it].captureId != first?.captureId }
+        return SearchFound(
+            hits = ranked.rows.take(MAX_NOTES).map(::hit),
+            dropped = ranked.dropped.size,
+            near = ranked.dropped.take(MAX_NOTES).map(::hit),
+            share = ranked.shares.firstOrNull() ?: 0.0,
+            covers = ranked.covers.firstOrNull() ?: false,
+            leads = first != null && (next == null || (ranked.scores.isNotEmpty() && ranked.scores[0] >= LEAD_RATIO * ranked.scores[next])),
+        )
+    }
+
+    // ---- when a note was said
+
+    /** "Wed 18 Nov", in the zone the note was made in; with the year when it is not this one. */
+    private fun saidDay(t: Long, kept: String?): String {
+        val z = kept?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: zone()
+        val day = Instant.ofEpochMilli(t).atZone(z).toLocalDate()
+        return (if (day.year == localDate(now()).year) SAID_DAY else SAID_DAY_AND_YEAR).format(day)
+    }
+
+    /** Each source with how long ago its note was said and on which day, both from the note's own time. */
+    suspend fun stamp(sources: List<SourceNote>, includeSensitive: Boolean): List<SourceNote> {
+        if (sources.isEmpty()) return sources
+        val byCapture = source.notes(includeSensitive).associateBy { it.captureId }
+        return sources.map { s ->
+            val n = byCapture[s.captureId] ?: return@map s
+            s.copy(age = age(n.capturedAt), date = saidDay(n.capturedAt, n.zone))
+        }
+    }
+
+    // ---- newer notes (card 29)
+
+    /**
+     * For each thing an answer is about, the newest notes made after the one it came from that mention it (by one of
+     * its names, or the same subject) and are not among the answer's sources. Such a note may change the answer,
+     * whether or not it was understood.
+     */
+    suspend fun newerMentions(things: List<AboutThing>, sourceCaptures: Set<String>, includeSensitive: Boolean): List<Newer> {
+        val rows = source.notes(includeSensitive)
+        val used = sourceCaptures.toMutableSet()
+        val out = mutableListOf<Newer>()
+        for (thing in things) {
+            val from = rows.filter { it.captureId == thing.captureId }
+            val since = from.firstOrNull()?.capturedAt ?: continue
+            val subjects = from.flatMap { listOfNotNull(it.itemSubjectId, it.subjectId) }.toSet()
+            val wanted = thing.names.map { stems(bare(it)) }.filter { it.isNotEmpty() }
+            rows.filter { n -> n.captureId !in used && n.capturedAt > since }
+                .filter { n ->
+                    listOfNotNull(n.itemSubjectId, n.subjectId).any { it in subjects } ||
+                        stems(listOfNotNull(n.captureText, n.title, n.quote, n.itemText).joinToString(" ")).let { have -> wanted.any(have::containsAll) }
+                }
+                .sortedByDescending { it.capturedAt }.distinctBy { it.captureId }
+                .take(minOf(NEWER_PER_THING, MAX_NEWER - out.size).coerceAtLeast(0))
+                .forEach { n ->
+                    used += n.captureId
+                    out += Newer(thing.shown, hit(n))
+                }
+        }
+        return out
+    }
+
+    /** What a "when did I last" question is about: its words after the verb ("change the furnace filter": "furnace filter"). */
+    fun thingAsked(query: String): String {
+        val words = Searcher.tokens(query)
+        val rest = words.drop(1).dropWhile { it in BEFORE_THING }
+        return rest.ifEmpty { words }.joinToString(" ")
+    }
+
+    /** For each task, the newest later note that says it was done, if any (card 29). Nothing is changed. */
+    suspend fun saidDone(tasks: List<TaskItem>, includeSensitive: Boolean): Map<String, Newer> {
+        if (tasks.isEmpty()) return emptyMap()
+        val rows = source.notes(includeSensitive).sortedByDescending { it.capturedAt }
+        return tasks.mapNotNull { t ->
+            val done = rows.firstOrNull {
+                it.captureId != t.capture.id && it.capturedAt > t.capture.createdAt && it.kind != RecordKind.TASK &&
+                    DonePhrase.says(t.record.title, it.quote.ifBlank { it.captureText })
+            } ?: return@mapNotNull null
+            t.record.id to Newer(t.record.title, hit(done))
+        }.toMap()
+    }
+
+    /** [search]'s notes that hold every word of [query]. */
+    suspend fun searchHolding(query: String, on: DateRange?, includeSensitive: Boolean, words: WordHits = wordHits()): List<NoteHit> {
+        val rows = source.notes(includeSensitive)
+        val ranked = rank(rows, rows, read(query), words, null, on, null, null)
+        return ranked.rows.filterIndexed { i, _ -> ranked.covers.getOrElse(i) { false } }.take(MAX_NOTES).map(::hit)
     }
 
     /** A new cache of index lookups, for ranking one question more than once. */
@@ -260,7 +386,14 @@ class Lookups(
         return rank(private, all, read(query), words, null, on, null, null).rows.map { it.captureId }.distinct().size
     }
 
-    private class Ranked(val rows: List<NoteRow>, val dropped: Int)
+    /** [scores], [shares] and [covers] go with [rows]; [dropped] are the notes under the threshold, best first. */
+    private class Ranked(
+        val rows: List<NoteRow>,
+        val dropped: List<NoteRow>,
+        val scores: List<Double> = emptyList(),
+        val shares: List<Double> = emptyList(),
+        val covers: List<Boolean> = emptyList(),
+    )
 
     /** [rows] are ranked; [corpus] is what a word's rarity is measured over. */
     private suspend fun rank(
@@ -274,7 +407,7 @@ class Lookups(
         hasPicture: Boolean?,
     ): Ranked {
         val words = read.words
-        if (words.isEmpty() && on == null && place.isNullOrBlank()) return Ranked(emptyList(), 0)
+        if (words.isEmpty() && on == null && place.isNullOrBlank()) return Ranked(emptyList(), emptyList())
         val wantPlace = stems(place)
         val candidates = rows.filter { n ->
             (kind == null || n.kind == kind) &&
@@ -282,7 +415,8 @@ class Lookups(
                 (wantPlace.isEmpty() || names(wantPlace, stems(n.place)) || names(wantPlace, stems(n.whereText))) &&
                 (hasPicture == null || (n.pictures > 0) == hasPicture)
         }
-        if (words.isEmpty()) return Ranked(candidates.sortedByDescending { it.capturedAt }, 0)
+        // A day and no words: every note of that day is a whole match.
+        if (words.isEmpty()) return candidates.sortedByDescending { it.capturedAt }.let { all -> Ranked(all, emptyList(), shares = all.map { 1.0 }) }
 
         fun holds(n: NoteRow, found: Set<String>) = n.captureId in found || (n.recordId != null && n.recordId in found)
         // The index is asked for the word as said: it stems it itself.
@@ -296,7 +430,8 @@ class Lookups(
 
         fun stemmed(parts: List<String?>) = parts.filterNotNull().flatMap { Searcher.tokens(it) }.map(Searcher::stem)
 
-        var dropped = 0
+        val whole = weights.sum()
+        val dropped = mutableListOf<Scored>()
         val scored = candidates.mapNotNull { n ->
             val matched = words.indices.filter { holds(n, found[it]) }
             if (matched.isEmpty()) return@mapNotNull null
@@ -310,18 +445,25 @@ class Lookups(
                 weights[i] * (fields.firstOrNull { (_, have) -> have.any { it.startsWith(stem) } }?.first ?: ELSEWHERE)
             }
             if (score < needed && matched.none { counts[it] == 1 }) {
-                dropped++
+                dropped += Scored(n, score, matched)
                 return@mapNotNull null
             }
-            n to if (read.recent && n.capturedAt >= recentFrom) score * RECENT_BOOST else score
+            Scored(n, if (read.recent && n.capturedAt >= recentFrom) score * RECENT_BOOST else score, matched)
         }
-        val ordered = scored.sortedWith(
-            compareByDescending<Pair<NoteRow, Double>> { it.second }
-                .thenBy { if (it.first.superseded) 1 else 0 }
-                .thenByDescending { it.first.capturedAt },
-        ).map { it.first }
-        return Ranked(ordered, dropped)
+        val best = compareByDescending<Scored> { it.score }
+            .thenBy { if (it.row.superseded) 1 else 0 }
+            .thenByDescending { it.row.capturedAt }
+        val ordered = scored.sortedWith(best)
+        return Ranked(
+            rows = ordered.map { it.row },
+            dropped = dropped.sortedWith(best).map { it.row },
+            scores = ordered.map { it.score },
+            shares = ordered.map { o -> if (whole == 0.0) 0.0 else o.matched.sumOf { weights[it] } / whole },
+            covers = ordered.map { it.matched.size == words.size },
+        )
     }
+
+    private class Scored(val row: NoteRow, val score: Double, val matched: List<Int>)
 
     // ---- openTasks
 
@@ -405,7 +547,7 @@ class Lookups(
                 (wantPerson.isEmpty() || names(wantPerson, stems(n.personText))) &&
                 (wantItem.isEmpty() || (listOf(n.itemText) + n.itemNames).any { names(wantItem, stems(it)) })
         }.sortedByDescending { it.capturedAt }
-            .map { LoanHit(it.recordId!!, it.captureId, it.itemText!!, it.personText, it.direction!!, it.saidDateText, age(it.capturedAt)) }
+            .map { LoanHit(it.recordId!!, it.captureId, it.itemText!!, it.personText, it.direction!!, it.saidDateText, age(it.capturedAt), it.quote) }
     }
 
     // ---- lastEvent
@@ -418,6 +560,23 @@ class Lookups(
         return source.notes(includeSensitive).filter { it.kind == RecordKind.EVENT && it.recordId != null }
             .filter { n -> val have = stems(n.title + " " + n.quote + " " + n.subjectName.orEmpty()); want.count { it in have } >= need }
             .sortedByDescending(::eventTime).take(3)
+            .map { EventHit(it.recordId!!, it.captureId, it.title, it.quote, age(eventTime(it))) }
+    }
+
+    /**
+     * Card 29, "did I ...?": the newest event that holds every word asked about (an irregular past meets its verb:
+     * "took" and "take") and does not say it was not done; on [on] when the question named a day. Stricter than
+     * [lastEvent], because the answer begins "Yes".
+     */
+    suspend fun didEvent(query: String, on: DateRange?, includeSensitive: Boolean): List<EventHit> {
+        fun based(s: String) = stems(Searcher.tokens(s).joinToString(" ") { PastForms.base(it) })
+        val want = based(query)
+        if (want.isEmpty()) return emptyList()
+        return source.notes(includeSensitive).filter { it.kind == RecordKind.EVENT && it.recordId != null }
+            .filter { n -> on == null || localDate(eventTime(n)) in on }
+            .filter { n -> Searcher.tokens(n.quote.replace("'", "").replace("\u2019", "")).none { it in NOT_DONE } }
+            .filter { n -> based(n.title + " " + n.quote + " " + n.subjectName.orEmpty()).containsAll(want) }
+            .sortedByDescending(::eventTime).take(1)
             .map { EventHit(it.recordId!!, it.captureId, it.title, it.quote, age(eventTime(it))) }
     }
 

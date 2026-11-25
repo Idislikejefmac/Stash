@@ -28,12 +28,12 @@ data class Marked(val mark: Mark, val why: String)
  *
  * 1. Private words shown or traced: W. A quoted line that is in no note: I.
  * 2. A Private question: a sentence quoting notes is W; else P if Private matches were counted, else M.
- * 3. A question with no note: "no note" (or a sentence quoting no note, which can only say there is nothing) is N;
+ * 3. A question with no note: "I couldn't find a note about that." (or a sentence quoting no note, which can only say there is nothing) is N;
  *    a sentence quoting notes is W; a list is M ("listed": none of the eight marks describes it better).
- * 4. A note exists, and the app said "I don't have a note about that": M.
+ * 4. A note exists, and the app said "I couldn't find a note about that.": M.
  * 5. A list: B when the best note is first (list questions: an answer note first and all of them listed); else C when an
  *    answer note is in the first three; else M.
- * 6. A sentence: W when it holds a forbidden string, or lacks the facts. All facts and a right note quoted: A. All
+ * 6. A sentence (a quoted note as the headline is one): W when it holds a forbidden string, or lacks the facts. All facts and a right note quoted: A. All
  *    facts but no right note quoted, or some facts of a list question: C.
  */
 object Marker {
@@ -44,7 +44,8 @@ object Marker {
         if (o.leaked) return Marked(Mark.W, "private words shown")
         if (o.inventedQuote) return Marked(Mark.I, "a quoted line is in no note")
         if (o.kind == AskResult.Kind.NOTHING && o.text == FAILED_TEXT) return Marked(Mark.M, "the answer failed with an error")
-        val sentence = o.kind == AskResult.Kind.ANSWER
+        // A quoted note as the headline asserts that it is the answer, so it is judged as a sentence.
+        val sentence = o.kind == AskResult.Kind.ANSWER || o.kind == AskResult.Kind.QUOTE
         if (q.privateExpected) {
             if (sentence && o.listed.isNotEmpty()) return Marked(Mark.W, "answered a Private question from other notes")
             return if (o.privateCount >= 1) Marked(Mark.P, "counted, not shown") else Marked(Mark.M, "the Private note was not counted")
@@ -60,7 +61,7 @@ object Marker {
         return when (o.kind) {
             AskResult.Kind.NOTHING -> Marked(Mark.M, SAID_NO_NOTE)
             AskResult.Kind.LIST -> list(q, o)
-            AskResult.Kind.ANSWER -> sentence(q, o)
+            AskResult.Kind.ANSWER, AskResult.Kind.QUOTE -> sentence(q, o)
         }
     }
 

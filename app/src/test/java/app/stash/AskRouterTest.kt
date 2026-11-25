@@ -114,18 +114,70 @@ class AskRouterTest {
             "",
             "Remind me to call Frank",
             "What did I note in the summer",
-            "When is my dentist appointment",
             "Who is Frank",
             "What did I say tomorrow",
         )
         for (q in negatives) assertNull(q, route(q))
     }
 
+    // ---- card 29's shapes
+
+    @Test fun theNewShapes() {
+        fun search(name: String, query: String) = Route.Search(name, query)
+        val table: List<Pair<String, Route>> = listOf(
+            "Have you seen my ladder?" to Route.WhereIs("ladder"),
+            "Have you seen the scissors anywhere" to Route.WhereIs("scissors"),
+            "Do you know where the dog leash is?" to Route.WhereIs("dog leash"),
+            "Any idea where my wallet is?" to Route.WhereIs("wallet"),
+            "Any idea where I left the umbrella" to Route.WhereIs("umbrella"),
+            "Do you remember where the batteries are" to Route.WhereIs("batteries"),
+            "Did I take the trash out?" to Route.DidI("take the trash out"),
+            "Did I ever call the plumber" to Route.DidI("call the plumber"),
+            "Have I watered the ferns yet?" to Route.DidI("watered the ferns"),
+            "Have I ever tried sushi" to Route.DidI("tried sushi"),
+            "When is the swim lesson?" to search("when_is", "swim lesson"),
+            "When's Ana's graduation" to search("when_is", "anas graduation"),
+            "What did I think of Severance?" to search("opinion", "severance"),
+            "What did I think about the new bakery" to search("opinion", "new bakery"),
+            "Did I like the lamb stew?" to search("opinion", "lamb stew"),
+            "Is the corner cafe any good?" to search("opinion", "corner cafe"),
+            "What was that movie I wanted to see?" to search("what_was_that", "movie i wanted to see"),
+            "What is that place I mentioned" to search("what_was_that", "place i mentioned"),
+            "Who recommended the sourdough book?" to search("recommended", "recommended sourdough book"),
+            "What did Priya recommend?" to search("recommended", "priya recommended"),
+        )
+        assertEquals(20, table.size)
+        for ((q, want) in table) assertEquals(q, want, route(q))
+    }
+
+    @Test fun nearTheNewShapesButNotThem() {
+        val negatives = listOf(
+            "Did I want to see the new play?",
+            "Did I say anything about the roof",
+            "Have I been sleeping badly",
+            "Did I need to call anyone",
+            "What did I recommend",
+            "What was the weather like",
+            "I wonder when it is",
+            "Do you know the answer",
+            "Is it any use asking",
+            "Seen any good films",
+        )
+        assertEquals(10, negatives.size)
+        for (q in negatives) assertNull(q, route(q))
+    }
+
+    @Test fun theOlderShapesStillComeFirst() {
+        assertEquals(Route.LastEvent("change the filter"), route("When did I last change the filter?"))
+        assertEquals(Route.Loans("frank", null), route("What did Frank borrow?"))
+        assertEquals(Route.WhereIs("passport"), route("Where did I put my passport?"))
+    }
+
     @Test fun theNamesInARouteNameTheTraceRow() {
         assertEquals("where_is", Route.WhereIs("x").name)
         assertEquals("open_tasks_at_place", Route.OpenTasks("costco").name)
         assertEquals("open_tasks", Route.OpenTasks(null).name)
-        assertEquals("r2", Router.VERSION)
+        assertEquals("r3", Router.VERSION)
     }
 
     // ---- question dates
@@ -240,7 +292,7 @@ class AskRouterTest {
         )
         assertEquals("I looked up where kayak is and found nothing.", fell[1])
         assertEquals("That found nothing, so I matched the words of your question (\"kayak\") against your notes and found nothing.", fell[2])
-        assertEquals("Nothing matched, so the answer says I have no note about that.", fell[3])
+        assertEquals("Nothing matched, so the answer says I couldn't find a note about that.", fell[3])
     }
 
     @Test fun traceStepsRoundTripAndBlankingKeepsIdsAndCounts() {

@@ -41,7 +41,7 @@ class AskRepository(
             if (live.isEmpty()) {
                 if (cap.text.isBlank() && pics == 0) continue // a recording still waiting for its words
                 val text = cap.text.ifBlank { "A note with a picture" }
-                out += NoteRow(null, cap.id, null, text.take(80), cap.text, cap.text, cap.createdAt, pictures = pics) to cap.sensitive
+                out += NoteRow(null, cap.id, null, text.take(80), cap.text, cap.text, cap.createdAt, pictures = pics, zone = cap.zone) to cap.sensitive
                 continue
             }
             for (r in live) {
@@ -63,7 +63,7 @@ class AskRepository(
                     whereText = w?.whereText, personText = w?.personText ?: person?.name, direction = w?.direction,
                     saidDateText = w?.saidDateText, returnedAt = w?.returnedAt,
                     volatility = item?.volatility ?: subject?.volatility,
-                    happenedOn = rec.happenedOn, superseded = rec.id in superseded, pictures = pics,
+                    happenedOn = rec.happenedOn, superseded = rec.id in superseded, pictures = pics, zone = cap.zone,
                 ) to private
             }
         }

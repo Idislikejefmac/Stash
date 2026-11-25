@@ -88,9 +88,12 @@ class AskEngineTest {
         val t = traces().single()
         assertEquals(r.traceId, t.id)
         assertEquals(TraceRoute.ROUTER, t.route); assertEquals("where_is", t.routeName); assertEquals(TraceOutcome.ANSWERED, t.outcome)
-        assertEquals(listOf(TraceStep("where_is", mapOf("item" to "glasses"), listOf(g.recordId))), TraceJson.parseSteps(t.stepsJson))
+        assertEquals(
+            listOf(TraceStep("where_is", mapOf("item" to "glasses"), listOf(g.recordId)), TraceStep("newer_notes", emptyMap(), emptyList())),
+            TraceJson.parseSteps(t.stepsJson),
+        )
         assertTrue(AnswerTraceEntityIds(t).containsAll(listOf(g.recordId, g.captureId)))
-        assertEquals("r2", t.routerVersion); assertEquals("test", t.appVersion); assertNull(t.promptVersion); assertFalse(t.markedWrong)
+        assertEquals("r3", t.routerVersion); assertEquals("test", t.appVersion); assertNull(t.promptVersion); assertFalse(t.markedWrong)
         assertEquals("Where did I put my glasses?", t.question); assertEquals(r.text, t.answerText)
     }
 
@@ -113,15 +116,16 @@ class AskEngineTest {
     @Test fun noLoopFallsToPlainSearchWithTheCardsHeading() = runBlocking {
         val g = glasses()
         val r = engine(null).ask("anything about the nightstand")
-        assertEquals(AnswerWriter.LIST_NO_MODEL, r.text)
-        assertEquals(AskResult.Kind.LIST, r.kind)
+        // the one note that matches is quoted (card 29)
+        assertEquals("I'm putting my reading glasses in the nightstand drawer", r.text)
+        assertEquals(AskResult.Kind.QUOTE, r.kind)
         assertEquals(listOf(g.recordId), r.sources.map { it.id })
         assertEquals("3 weeks ago", r.sources.single().age)
         val t = traces().single()
         assertEquals(TraceRoute.SEARCH, t.route); assertNull(t.routeName); assertEquals(TraceOutcome.ANSWERED, t.outcome)
         // a routed question whose lookup is empty falls to search too, and its trace says both
         val r2 = engine(FakeLoop(false) { error("not usable, not asked") }).ask("Where is the nightstand key?")
-        assertEquals(AnswerWriter.LIST_NO_MODEL, r2.text)
+        assertEquals(AnswerWriter.LIST_CLOSEST, r2.text)
         val t2 = traces().first()
         assertEquals("where_is", t2.routeName); assertEquals(TraceRoute.SEARCH, t2.route)
         assertEquals(listOf("where_is" to 0, "search_notes" to 1), TraceJson.parseSteps(t2.stepsJson).map { it.lookup to it.count })
@@ -142,7 +146,7 @@ class AskEngineTest {
     @Test fun nothingAnywhereSaysSoAndGoesToTheMissLog() = runBlocking {
         glasses()
         val r = engine().ask("Where is my kayak?")
-        assertEquals("I don't have a note about that.", r.text)
+        assertEquals("I couldn't find a note about that.", r.text)
         assertEquals(AskResult.Kind.NOTHING, r.kind)
         val t = traces().single()
         assertEquals(TraceRoute.NONE, t.route); assertEquals(TraceOutcome.NO_MATCH, t.outcome); assertEquals("[]", t.sourceIds)
@@ -218,8 +222,8 @@ class AskEngineTest {
         assertTrue(repo.captures.purge(g.captureId))
         val (pool, glassesTrace) = traces()
         assertEquals("", glassesTrace.question); assertEquals("", glassesTrace.answerText)
-        assertEquals(mapOf("item" to ""), TraceJson.parseSteps(glassesTrace.stepsJson).single().args)
-        assertEquals(listOf(g.recordId), TraceJson.parseSteps(glassesTrace.stepsJson).single().ids)
+        assertEquals(mapOf("item" to ""), TraceJson.parseSteps(glassesTrace.stepsJson).first().args)
+        assertEquals(listOf(g.recordId), TraceJson.parseSteps(glassesTrace.stepsJson).first().ids)
         assertTrue(engine().why(glassesTrace.id)!!.any { it.contains("has since been deleted") })
         assertEquals("anything on the pool", pool.question)
         assertTrue(AnswerTraceEntityIds(pool).contains(other.recordId))

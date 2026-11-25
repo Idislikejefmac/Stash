@@ -57,6 +57,11 @@ object TraceWords {
         "last_event" -> "when did I last"
         "on_date" -> "what did I note then"
         "about" -> "tell me about"
+        "did_i" -> "did I"
+        "opinion" -> "what did I think"
+        "when_is" -> "when is"
+        "what_was_that" -> "what was that"
+        "recommended" -> "who recommended"
         else -> null
     }
 
@@ -95,6 +100,9 @@ object TraceWords {
         "captures_on" -> "I looked up what you noted ${arg(s, "said") ?: "then"} and ${found(s.count, "note", "notes")}."
         "about_subject" -> "I looked up notes about ${arg(s, "name") ?: "it"} and ${found(s.count, "note", "notes")}."
         "search_notes" -> searched(s)
+        "did_event" -> "I looked for something you did like \"${arg(s, "query") ?: "that"}\" and ${found(s.count, "event", "events")}."
+        "newer_notes" -> "I checked for newer notes that mention the same thing and ${found(s.count, "note", "notes")}."
+        "may_be_done" -> "I checked newer notes for to-dos they say are done and ${found(s.count, "note", "notes")}."
         "model" -> "I asked the model, which asked for the lookups above."
         else -> "I looked something up and ${found(s.count, "note", "notes")}."
     }
@@ -108,8 +116,11 @@ object TraceWords {
             val line = step(s)
             out += if (i > 0 && s.lookup == "search_notes" && steps[i - 1].count == 0) "That found nothing, so $line" else line
         }
+        val shown = steps.lastOrNull { it.lookup == "search_notes" }?.let { arg(it, "shown") }
         out += when {
-            t.outcome == TraceOutcome.NO_MATCH -> "Nothing matched, so the answer says I have no note about that."
+            shown == "closest" -> "No note clearly answered it, so the app showed the closest ones."
+            t.outcome == TraceOutcome.NO_MATCH -> "Nothing matched, so the answer says I couldn't find a note about that."
+            shown == "quote" -> "The answer quotes the one note that matched best, chosen by the app, not the model."
             t.route == TraceRoute.SEARCH -> "The answer is the list of matching notes, made by the app, not the model."
             t.writtenBy == WrittenBy.MODEL -> "The answer was written by the model from what the lookups returned."
             t.route == TraceRoute.NONE && t.errorCode != null -> "Something went wrong while answering (code ${t.errorCode})."

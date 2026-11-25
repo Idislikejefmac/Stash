@@ -40,6 +40,12 @@ sealed interface Route {
     data class OnDate(val range: DateRange, val said: String) : Route { override val name get() = "on_date" }
 
     data class About(val subject: String) : Route { override val name get() = "about" }
+
+    /** "Did I ever ...?" and "have I ...?" (card 29): a yes with the event, else plain search on [query]. */
+    data class DidI(val query: String) : Route { override val name get() = "did_i" }
+
+    /** A shape with no typed lookup yet (card 29): plain search, on the words of the question that name the thing. */
+    data class Search(override val name: String, val query: String) : Route
 }
 
 /**
@@ -49,7 +55,7 @@ sealed interface Route {
  */
 object Router {
     /** Stored in every answer trace; bump it when a pattern changes. */
-    const val VERSION = "r2"
+    const val VERSION = "r3"
 
     private const val LEAD = "(?:(?:hey|ok|okay|so|please|um|uh)\\s+)*"
     private const val ART = "(?:(?:my|the|our|a|an)\\s+)?"
@@ -59,7 +65,29 @@ object Router {
         Regex("^${LEAD}where did i (?:put|leave|store|keep|hide|park) $ART(.+?)$"),
         Regex("^${LEAD}where do i (?:keep|store) $ART(.+?)$"),
     )
-    private val WHERE_TAIL = Regex("\\s+(?:now|again|right now|these days|last|at the moment)$")
+    private val WHERE_TAIL = Regex("\\s+(?:now|again|right now|these days|last|at the moment|anywhere)$")
+
+    // Card 29's shapes.
+    private const val ASKING = "(?:do you know|do you remember|any idea|can you tell me)"
+    private val WHERE_ASKED = listOf(
+        Regex("^${LEAD}have you seen $ART(.+?)$"),
+        Regex("^$LEAD$ASKING where i (?:put|left|stored|kept|hid|parked) $ART(.+?)$"),
+        Regex("^$LEAD$ASKING where (?:is|are|was|were) $ART(.+?)$"),
+        Regex("^$LEAD$ASKING where $ART(.+?) (?:is|are|was|were|went)$"),
+    )
+    private val OPINION = listOf(
+        Regex("^${LEAD}what did i think (?:of|about) $ART(.+?)$"),
+        Regex("^${LEAD}did i (?:like|love|enjoy) $ART(.+?)$"),
+        Regex("^${LEAD}(?:is|was|are|were) $ART(.+?) any good$"),
+    )
+    private val WHEN_IS = Regex("^${LEAD}when is $ART(.+?)$")
+    private val WHAT_WAS_THAT = Regex("^${LEAD}what (?:was|is) that (.+? i(?: .+)?)$")
+    private val WHO_RECOMMENDED = Regex("^${LEAD}who recommended $ART(.+?)$")
+    private val WHAT_P_RECOMMENDED = Regex("^${LEAD}what did (.+?) recommend$")
+    private val DID_I = Regex("^${LEAD}(?:did i|have i)(?: ever)? (.+?)(?: yet)?$")
+
+    /** What follows "did I" or "have I" when the question is not about something done. */
+    private val NOT_A_DEED = Regex("^(?:been|got|want|need|have to|say|said|mention|note|tell|write|save|like|love|enjoy|think)\\b.*")
 
     private val LOAN_ITEM = listOf(
         Regex("^${LEAD}who has $ART(.+?)$"),
@@ -99,6 +127,7 @@ object Router {
         var s = question.lowercase().replace('’', '\'')
             .replace("what's", "what is").replace("where's", "where is").replace("who's", "who is")
             .replace("how's", "how is").replace("whats", "what is").replace("wheres", "where is")
+            .replace("when's", "when is").replace("whens", "when is")
         s = s.replace("'", "").replace(Regex("[^\\p{L}\\p{N} ]+"), " ").replace(Regex("\\s+"), " ").trim()
         return s.replace(Regex("\\s+please$"), "")
     }
@@ -126,6 +155,16 @@ object Router {
             QuestionDates.parse(said, today)?.let { return Route.OnDate(it, said) }
         }
         ABOUT.matchEntire(q)?.let { m -> clean(m.groupValues[1])?.let { return Route.About(it) } }
+
+        // Card 29's shapes, after every older one.
+        for (r in WHERE_ASKED) r.matchEntire(q)?.let { m -> clean(m.groupValues[1].replace(WHERE_TAIL, ""))?.let { return Route.WhereIs(it) } }
+        for (r in OPINION) r.matchEntire(q)?.let { m -> clean(m.groupValues[1])?.let { return Route.Search("opinion", it) } }
+        WHEN_IS.matchEntire(q)?.let { m -> clean(m.groupValues[1])?.let { return Route.Search("when_is", it) } }
+        WHAT_WAS_THAT.matchEntire(q)?.let { m -> return Route.Search("what_was_that", m.groupValues[1]) }
+        WHO_RECOMMENDED.matchEntire(q)?.let { m -> clean(m.groupValues[1])?.let { return Route.Search("recommended", "recommended $it") } }
+        WHAT_P_RECOMMENDED.matchEntire(q)?.takeIf { it.groupValues[1] != "i" }
+            ?.let { m -> clean(m.groupValues[1])?.let { return Route.Search("recommended", "$it recommended") } }
+        DID_I.matchEntire(q)?.let { m -> m.groupValues[1].takeUnless { NOT_A_DEED.matches(it) }?.let { return Route.DidI(it) } }
         return null
     }
 

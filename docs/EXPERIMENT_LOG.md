@@ -1104,3 +1104,34 @@ Marks that changed: q028, q043, q052 C to B; q097 M to B; **q091 B to C** (mishe
 Tuning (probe and not-held-out cases): at the card's 35% with unseen words at full weight and only a one-note word as the exception, the not-held-out cases improved ("no note" 3 to 6) but the probe fell under two floors (top three 48 against 50, missed 7 against 5). The first full run, with those values, also showed the held-out set under its floors (top three 6 against 7, missed 7 against 6); its questions were not read, and the second sweep of values used only the probe and not-held-out cases. Of the settings that kept every floor on those, the best was taken. Read the card's "recently, dates, rare words" gain as modest: most remaining misses share no word with their note (cards 36 to 38) or are misheard (card 30).
 
 Bars raised in `eval/bars.json`: probe A+B 39; total A+B 57, top three 69, M 28. Held-out unchanged. Full suite: 1077 tests, 0 failed, 2 skipped.
+
+### Card 29, quoted answers and no confident wrong answer (2026-11-24, JVM only, router r3, branch card-26h)
+
+Before is card 28's run. A quoted note as the headline is scored as a sentence. Chosen values: a quote needs a lead of 1.5 (the card's starting value, kept), every word of the question and no Private match; "closest" when the first note holds under 0.50 of the question's weight and not every word. Nothing was run on the phone.
+
+| Set | | A | B | C | N | P | M | W | I | A+B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Probe cases alone (60) | before | 10 | 29 | 11 | 0 | 2 | 5 | 3 | 0 | 39/58 (67%) |
+| | after | 34 | 9 | 10 | 0 | 2 | 5 | 0 | 0 | 43/58 (74%) |
+| Whole corpus (112) | before | 12 | 45 | 12 | 5 | 7 | 28 | 3 | 0 | 57/90 (63%) |
+| | after | 39 | 22 | 11 | 5 | 7 | 28 | 0 | 0 | 61/90 (68%) |
+| of which held out (17) | before | 0 | 7 | 0 | 2 | 2 | 6 | 0 | 0 | 7/10 |
+| | after | 3 | 4 | 0 | 2 | 2 | 6 | 0 | 0 | 7/10 |
+
+A is 34/58 (59%) on the probe, 39/90 (43%) on the whole corpus, 3/10 held out; the card expected about 30%. No question's mark got worse. Changes: q001 W to A, q017 W to C (the done task is under the sentence; the furnace filter note is not a to-do until card 33), q019 W to B, q021 and q036 C to A, 21 B to A (24 with the held-out ones in the whole corpus). q036 is A although its headline is the other film note: the fact it needs is on the "Also:" line. No quoted headline came from a note outside the expected ones. Private words shown 0; invented 0.
+
+Bars in `eval/bars.json`: W 0 in all three sets with no question named (never to be raised); A 34 / 39 / 3; A+B probe 43, total 61; top three probe 53, total 72. Full suite: 1104 tests, 0 failed, 2 skipped. `understandingGate` and `assembleDebug` pass.
+
+Held-out independence, to be honest about it: the builder saw the held-out misses listed in card 28's report before writing the rules, including two never-noted ones. Rules and values were chosen on the other cases, but the held-out W of 0 is weaker evidence than it looks. The owner's own questions are the real test.
+
+**Phone check, still to do (cards 28 and 29).** One step at a time, each verified over adb before the next.
+
+1. Make a safety copy of the notes.
+2. Install the debug build over the top (never uninstall). Open the app; the old notes are listed.
+3. Ask by voice "Where are my glasses?". Expect an answer or a quoted note, with "how long ago, day date" under it that is right.
+4. Ask about something never noted. Expect "I couldn't find a note about that.", or the "Closest:" heading; never an answer.
+5. Ask four questions of the owner's choosing. Each shows the quote, the age and the day.
+6. Newer-note check with fresh notes: say "I put my test marker in the desk", then "I moved my test marker to the shelf", then ask "Where is my test marker?". Expect the place, or the newer place; if the older place is the answer, the newer note is quoted under it. Tap **Why this answer?**: it names the check for newer notes. Delete the two test notes afterwards.
+7. Tap a source line: its note opens. At the largest text size the lines wrap and nothing is cut off.
+8. Record each result here.
+

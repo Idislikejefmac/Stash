@@ -30,9 +30,9 @@ fun privateLine(n: Int): String? = when {
 }
 
 /**
- * The answer to one question (docs/cards/08 F17): the answer, "From these notes:" with each source (title, quote, age;
- * a tap opens its note), the model mark when the model wrote it, the private count, **Why this answer?** and
- * **That's not it**. Stateless, so a test can draw it.
+ * The answer to one question (docs/cards/08 F17, card 29): a headline, any lines about newer notes, then one line for
+ * each note it came from (what he said, how long ago and on which day; a tap opens the note), the model mark when the
+ * model wrote it, the private count, **Why this answer?** and **That's not it**. Stateless, so a test can draw it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -48,12 +48,19 @@ fun AskAnswer(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when (result.kind) {
                 AskResult.Kind.LIST -> Text(result.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("askHeading"))
+                AskResult.Kind.QUOTE -> Text("\"${result.text}\"", style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("askText"))
                 else -> Text(result.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("askText"))
             }
             if (result.writtenBy == WrittenBy.MODEL) Text("Written by the model", style = MaterialTheme.typography.labelMedium)
-            if (result.sources.isNotEmpty()) {
-                if (result.kind == AskResult.Kind.ANSWER) Text("From these notes:", style = MaterialTheme.typography.labelLarge)
-                result.sources.forEach { SourceRow(it, onOpenNote) }
+            result.extras.forEach { e -> NoteLine(e.source, e.text, onOpenNote) }
+            result.sources.forEachIndexed { i, s ->
+                val line = when {
+                    result.kind != AskResult.Kind.QUOTE -> AnswerWriter.line(s)
+                    // The headline already holds the first note's words.
+                    i == 0 -> "You said this \u00b7 ${AnswerWriter.said(s)}"
+                    else -> AnswerWriter.line(s, "Also: ")
+                }
+                NoteLine(s, line, onOpenNote)
             }
             privateLine(result.privateCount)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("askPrivate")) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -72,7 +79,7 @@ fun AskAnswer(
                 if (list.isEmpty()) Text(AnswerWriter.NOTHING, style = MaterialTheme.typography.bodyMedium)
                 else {
                     Text(AnswerWriter.LIST_MARKED_WRONG, style = MaterialTheme.typography.labelLarge)
-                    list.forEach { SourceRow(it, onOpenNote) }
+                    list.forEach { NoteLine(it, AnswerWriter.line(it), onOpenNote) }
                 }
             }
         }
@@ -80,12 +87,11 @@ fun AskAnswer(
 }
 
 @Composable
-private fun SourceRow(s: SourceNote, onOpenNote: (String) -> Unit) {
+private fun NoteLine(s: SourceNote, line: String, onOpenNote: (String) -> Unit) {
     Column(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onOpenNote(s.captureId) }.padding(vertical = 4.dp).testTag("source-${s.id}"),
+        verticalArrangement = Arrangement.Center,
     ) {
-        Text(s.title, style = MaterialTheme.typography.titleSmall)
-        if (s.quote.isNotBlank() && s.quote.trim() != s.title.trim()) Text("\"${s.quote.trim()}\"", style = MaterialTheme.typography.bodyMedium)
-        Text(s.age, style = MaterialTheme.typography.bodySmall)
+        Text(line, style = MaterialTheme.typography.bodyMedium)
     }
 }

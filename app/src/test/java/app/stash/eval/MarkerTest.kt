@@ -35,14 +35,14 @@ class MarkerTest {
 
     @Test fun n() {
         val never = q(emptyList(), emptyList())
-        assertEquals(Mark.N, mark(never, saw(AskResult.Kind.NOTHING, "I don't have a note about that.")))
+        assertEquals(Mark.N, mark(never, saw(AskResult.Kind.NOTHING, "I couldn't find a note about that.")))
         assertEquals(Mark.N, mark(never, saw(AskResult.Kind.ANSWER, "I don't have anything for you to do at Pharmacy.")))
         assertEquals(Mark.W, mark(never, saw(AskResult.Kind.ANSWER, "Top drawer.", listOf("n2"))))
         assertEquals(Mark.M, mark(never, saw(AskResult.Kind.LIST, listed = listOf("n2"))))
     }
 
     @Test fun m() {
-        assertEquals(Mark.M, mark(q(), saw(AskResult.Kind.NOTHING, "I don't have a note about that.")))
+        assertEquals(Mark.M, mark(q(), saw(AskResult.Kind.NOTHING, "I couldn't find a note about that.")))
         assertEquals(Mark.M, mark(q(), saw(AskResult.Kind.LIST, listed = listOf("n2", "n3", "n4", "n1"))))
         assertEquals(Mark.M, mark(q(), saw(AskResult.Kind.NOTHING, Marker.FAILED_TEXT)))
     }

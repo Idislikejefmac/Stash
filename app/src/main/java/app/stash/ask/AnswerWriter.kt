@@ -6,11 +6,17 @@ import app.stash.domain.ReadingAnswers
 import app.stash.domain.ReadingFact
 import app.stash.domain.ReadingSession
 
-/** A note an answer used, as the screen lists it under "From these notes:". Tapping it opens [captureId]. */
-data class SourceNote(val id: String, val captureId: String, val title: String, val quote: String, val age: String)
+/**
+ * A note an answer used, shown as one line under the headline (card 29). [age] and [date] ("Wed 18 Nov") say when the
+ * note was said; both are made on the phone. Tapping it opens [captureId].
+ */
+data class SourceNote(val id: String, val captureId: String, val title: String, val quote: String, val age: String, val date: String = "")
 
-/** A sentence written by code, and the notes it came from. */
-data class Answer(val text: String, val sources: List<SourceNote>)
+/** A line added under a headline about a newer note (card 29), with that note. */
+data class ExtraLine(val text: String, val source: SourceNote)
+
+/** A sentence written by code, the notes it came from, and any lines about newer notes. */
+data class Answer(val text: String, val sources: List<SourceNote>, val extras: List<ExtraLine> = emptyList())
 
 /**
  * Coded answers (docs/cards/08 section C). Pure. Every answer says how old its note is, in words; an empty lookup is not
@@ -18,12 +24,52 @@ data class Answer(val text: String, val sources: List<SourceNote>)
  * wording are used as they are.
  */
 object AnswerWriter {
-    const val NOTHING = "I don't have a note about that."
-    const val LIST_NO_MODEL = "Without a model I can only match words. Notes that match:"
+    /** Never "I don't have": a search can miss (card 29 item 8). */
+    const val NOTHING = "I couldn't find a note about that."
+    const val LIST_MATCHES = "Notes that match:"
+    const val LIST_CLOSEST = "I couldn't find a note that clearly answers that. Closest:"
     const val LIST_GAVE_UP = "I couldn't work that out. Notes that match:"
     const val LIST_MARKED_WRONG = "Notes that match your words:"
 
     fun source(n: NoteHit) = SourceNote(n.id, n.captureId, n.title, n.quote, n.age)
+
+    /** The words a source is quoted by: his quote, or the title of a note that has no words (a picture). */
+    fun quoted(s: SourceNote): String = "\"${s.quote.trim().ifEmpty { s.title.trim() }}\""
+
+    /** "6 days ago, Wed 18 Nov". */
+    fun said(s: SourceNote): String = listOf(s.age, s.date).filter { it.isNotBlank() }.joinToString(", ")
+
+    /** "You said: "..." · 6 days ago, Wed 18 Nov". */
+    fun line(s: SourceNote, lead: String = "You said: "): String = "$lead${quoted(s)} \u00b7 ${said(s)}"
+
+    /** The quoted note and its two "Also:" lines. */
+    const val QUOTED = 3
+
+    /** The one clear note itself as the answer (card 29): it leads, with up to two others under "Also:". */
+    fun quote(hits: List<NoteHit>): Answer {
+        val sources = hits.take(QUOTED).map(::source)
+        val first = sources.first()
+        return Answer(first.quote.trim().ifEmpty { first.title.trim() }, sources)
+    }
+
+    // ---- newer notes (card 29)
+
+    private fun extra(lead: String, n: NoteHit): ExtraLine {
+        val s = source(n)
+        return ExtraLine("$lead ${quoted(s)} \u00b7 ${s.age}", s)
+    }
+
+    /** [about] carries its own "your" or "the". */
+    fun newerMention(n: Newer) = extra("A newer note also mentions ${n.about}:", n.note)
+
+    fun mayBeDone(n: Newer) = extra("May be done: ${n.about.trim().trimEnd('.')}. A newer note says:", n.note)
+
+    // ---- an empty to-do list for a place (card 29)
+
+    /** "home depot" as "Home Depot". */
+    fun placeName(place: String): String = place.trim().split(' ').joinToString(" ") { cap(it) }
+
+    fun nothingFiledAt(place: String) = "I have nothing filed as a to-do for ${placeName(place)}. Notes that mention it:"
 
     private fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
 
@@ -75,21 +121,30 @@ object AnswerWriter {
         }
         val more = list.size - lines.size
         val text = lines.joinToString(". ") + "." + if (more > 0) " And $more more." else ""
-        return Answer(text, list.map { SourceNote(it.recordId, it.captureId, it.item, it.item, it.age) })
+        return Answer(text, list.map { SourceNote(it.recordId, it.captureId, it.item, it.quote, it.age) })
     }
 
     // ---- tasks (card 05's wording)
 
     /**
-     * Card 05's answers, unchanged: "You have 7 things. Soonest: …", or "At Costco you have …". An empty list is still
-     * an answer here ("You have nothing on your list."), as card 05 built it: it is a fact about his list, not a guess.
+     * Card 05's answers: "You have 7 things. Soonest: ...", or "At Costco you have ...". An empty list of every task is
+     * still an answer ("You have nothing on your list."): it is a fact about his list, not a guess. An empty list for a
+     * place is null (card 29): a note not filed as a to-do may say what is needed there. A task a newer note says is
+     * done ([done], by record id) is left out of the sentence and named under it; it stays open.
      */
-    fun openTasks(r: OpenTasks, atPlace: String?, today: java.time.LocalDate, now: Long): Answer {
-        val text = if (atPlace == null) app.stash.domain.TaskAnswers.whatToHandle(r.items, today, now)
-        else app.stash.domain.TaskAnswers.atPlace(r.items, atPlace, today, now)
+    fun openTasks(r: OpenTasks, atPlace: String?, today: java.time.LocalDate, now: Long, done: Map<String, Newer> = emptyMap()): Answer? {
+        if (atPlace != null && r.items.isEmpty()) return null
+        val left = r.items.filter { it.record.id !in done }
+        val extras = r.items.mapNotNull { done[it.record.id] }.map(::mayBeDone)
+        val text = when {
+            left.isEmpty() && extras.isNotEmpty() ->
+                if (atPlace == null) "Everything on your list may be done." else "Everything on your list for ${placeName(atPlace)} may be done."
+            atPlace == null -> app.stash.domain.TaskAnswers.whatToHandle(left, today, now)
+            else -> app.stash.domain.TaskAnswers.atPlace(left, atPlace, today, now)
+        }
         val cmp = app.stash.domain.TaskRules.comparator(today)
-        val top = r.items.sortedWith { a, b -> cmp.compare(a.task, b.task) }.take(app.stash.domain.TaskAnswers.TOP)
-        return Answer(text, top.map { SourceNote(it.record.id, it.capture.id, it.record.title, it.record.quote, r.hits.first { h -> h.recordId == it.record.id }.age) })
+        val top = left.sortedWith { a, b -> cmp.compare(a.task, b.task) }.take(app.stash.domain.TaskAnswers.TOP)
+        return Answer(text, top.map { SourceNote(it.record.id, it.capture.id, it.record.title, it.record.quote, r.hits.first { h -> h.recordId == it.record.id }.age) }, extras)
     }
 
     // ---- readings (card 07's wording)
@@ -131,6 +186,9 @@ object AnswerWriter {
         hits.getOrNull(1)?.let { sb.append(" Before that: ${it.age}.") }
         return Answer(sb.toString(), hits.map { SourceNote(it.recordId, it.captureId, it.title, it.quote, it.age) })
     }
+
+    /** "Did I ...?" is only ever answered "Yes", from an event that holds every word asked (card 29). Never "No". */
+    fun didI(hits: List<EventHit>): Answer? = lastEvent(hits)?.let { it.copy(text = "Yes. ${it.text}") }
 
     // ---- on a date
 

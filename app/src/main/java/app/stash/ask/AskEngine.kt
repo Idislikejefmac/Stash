@@ -2,6 +2,7 @@ package app.stash.ask
 
 import app.stash.data.AnswerTraceEntity
 import app.stash.data.AnswerTraceRepository
+import app.stash.data.Direction
 import app.stash.data.Ids
 import app.stash.data.MissReason
 import app.stash.data.TraceOutcome
@@ -40,22 +41,29 @@ sealed interface LoopOutcome {
 /** What the Ask screen shows for one question. */
 data class AskResult(
     val traceId: String,
-    /** The answer sentence, or the list's heading, or [AnswerWriter.NOTHING]. */
+    /** The headline: the answer sentence, the quoted note, the list's heading, or [AnswerWriter.NOTHING]. */
     val text: String,
     val kind: Kind,
     val sources: List<SourceNote>,
     val writtenBy: WrittenBy,
     /** Private notes that also match: a number only (card 08 item 15). */
     val privateCount: Int,
+    /** Lines under the headline about newer notes (card 29). */
+    val extras: List<ExtraLine> = emptyList(),
 ) {
-    enum class Kind { ANSWER, LIST, NOTHING }
+    /** [QUOTE] is one clear note and no fields: the headline is its words. */
+    enum class Kind { ANSWER, QUOTE, LIST, NOTHING }
+
+    /** Every note the answer quotes on screen. */
+    val quoted: List<SourceNote> get() = sources + extras.map { it.source }
 }
 
 /**
- * One question, one pipeline (docs/cards/08 section E): router, then the coded answer; if there is none, the loop
- * when it is usable; otherwise, or when it gives up, plain search shown as a list; or "I don't have a note about
- * that". Exactly one answer trace is written per question, whatever the path, failures included. Every lookup here
- * passes `includeSensitive = false`: there is no app gate yet (card 02).
+ * One question, one pipeline (docs/cards/08 section E, card 29): router, then the coded answer; if there is none, the
+ * loop when it is usable; otherwise, or when it gives up, plain search: the one clear note quoted, or a list, or the
+ * closest notes, or "I couldn't find a note about that". Exactly one answer trace is written per question, whatever
+ * the path, failures included. Every lookup here passes `includeSensitive = false`: there is no app gate yet
+ * (card 02).
  */
 class AskEngine(
     private val lookups: Lookups,
@@ -67,6 +75,18 @@ class AskEngine(
     private val loop: AskLoop? = null,
     private val ticker: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
+    companion object {
+        /**
+         * A list is headed "Notes that match" only when its first note holds this share of the question's word weight
+         * (or every word); otherwise the closest notes are shown as such. Tuned on the scorecard's cases that are not
+         * held out.
+         */
+        const val CLEAR_SHARE = 0.50
+
+        /** At most this many notes are shown as the closest ones. */
+        const val CLOSEST = 3
+    }
+
     private class Run {
         val steps = mutableListOf<TraceStep>()
         var routeName: String? = null
@@ -103,8 +123,11 @@ class AskEngine(
         run.routeName = route?.name
         if (route != null) {
             run.reached = TraceRoute.ROUTER
-            val coded = runRoute(route, run, t, today)
-            if (coded != null) return finish(question, run, id, start, TraceRoute.ROUTER, coded.text, AskResult.Kind.ANSWER, coded.sources, WrittenBy.CODE, TraceOutcome.ANSWERED)
+            val coded = runRoute(route, question, run, t, today)
+            if (coded != null) {
+                return finish(question, question, run, id, start, TraceRoute.ROUTER, coded.text, AskResult.Kind.ANSWER, coded.sources, WrittenBy.CODE,
+                    TraceOutcome.ANSWERED, extras = coded.extras)
+            }
         }
 
         var gaveUp: LoopOutcome.GaveUp? = null
@@ -115,7 +138,8 @@ class AskEngine(
                 is LoopOutcome.Answered -> {
                     run.steps += out.steps
                     val sources = lookups.notesById(out.sourceIds, includeSensitive = false).map(AnswerWriter::source)
-                    return finish(question, run, id, start, TraceRoute.LOOP, out.text, AskResult.Kind.ANSWER, sources, WrittenBy.MODEL, TraceOutcome.ANSWERED, prompt = out.promptVersion, extraIds = out.sourceIds)
+                    return finish(question, question, run, id, start, TraceRoute.LOOP, out.text, AskResult.Kind.ANSWER, sources, WrittenBy.MODEL,
+                        TraceOutcome.ANSWERED, prompt = out.promptVersion, extraIds = out.sourceIds)
                 }
                 is LoopOutcome.GaveUp -> {
                     run.steps += out.steps
@@ -125,47 +149,118 @@ class AskEngine(
         }
 
         run.reached = TraceRoute.SEARCH
-        val read = lookups.read(question)
-        val search = lookups.search(question, on = read.on, includeSensitive = false, words = wordHits(run))
-        val hits = search.hits
+        return search(question, route, gaveUp, run, id, start)
+    }
+
+    /** The name a route's lookup was asked about, which plain search is then asked about (card 29 item 4). */
+    private fun named(route: Route?): String? = when (route) {
+        is Route.WhereIs -> route.item
+        is Route.Loans -> route.item ?: route.person
+        is Route.OpenTasks -> route.atPlace
+        is Route.LastEvent -> route.query
+        is Route.DidI -> route.query
+        is Route.About -> route.subject
+        is Route.Search -> route.query
+        is Route.LastReading, is Route.OnDate, null -> null
+    }
+
+    private suspend fun search(question: String, route: Route?, gaveUp: LoopOutcome.GaveUp?, run: Run, id: String, start: Long): AskResult {
+        val whole = lookups.read(question)
+        val name = named(route)?.takeIf { lookups.read(it).words.isNotEmpty() }
+        // A date said in the question still counts when only the name is searched for.
+        val query = name ?: question
+        val on = whole.on
+        val found = lookups.search(query, on = on, includeSensitive = false, words = wordHits(run))
+        val place = (route as? Route.OpenTasks)?.atPlace
+        val hidden = lookups.privateMatchCount(query, on, wordHits(run))
+
+        val kind: AskResult.Kind
+        val heading: String
+        var shown: List<NoteHit> = emptyList()
+        var how = "none"
+        when {
+            // "Nothing filed" for a place: only notes that hold the whole name mention it.
+            place != null -> {
+                shown = lookups.searchHolding(query, on, includeSensitive = false, words = wordHits(run))
+                kind = if (shown.isEmpty()) AskResult.Kind.NOTHING else AskResult.Kind.LIST
+                heading = if (shown.isEmpty()) AnswerWriter.NOTHING else AnswerWriter.nothingFiledAt(place)
+                if (shown.isNotEmpty()) how = "list"
+            }
+            // One note clearly leads and holds every word asked, and no Private note might answer better. Not when only
+            // a name was searched for and what was asked about it was left out.
+            gaveUp == null && found.covers && found.leads && hidden == 0 && route !is Route.Loans && route !is Route.About -> {
+                kind = AskResult.Kind.QUOTE
+                heading = AnswerWriter.quote(found.hits).text
+                shown = found.hits.take(AnswerWriter.QUOTED)
+                how = "quote"
+            }
+            found.hits.isNotEmpty() && (found.covers || found.share >= CLEAR_SHARE) -> {
+                kind = AskResult.Kind.LIST
+                heading = if (gaveUp != null) AnswerWriter.LIST_GAVE_UP else AnswerWriter.LIST_MATCHES
+                shown = found.hits
+                how = "list"
+            }
+            found.hits.isNotEmpty() || found.near.isNotEmpty() -> {
+                kind = AskResult.Kind.LIST
+                heading = if (gaveUp != null) AnswerWriter.LIST_GAVE_UP else AnswerWriter.LIST_CLOSEST
+                shown = found.hits.ifEmpty { found.near }.take(CLOSEST)
+                how = "closest"
+            }
+            else -> {
+                kind = AskResult.Kind.NOTHING
+                heading = AnswerWriter.NOTHING
+            }
+        }
+        val read = lookups.read(query)
         run.steps += TraceStep(
             "search_notes",
             mapOf(
                 "query" to read.words.joinToString(" ") { it.said },
-                "dates" to read.on?.let(TraceWords::dates),
-                "dropped" to search.dropped.toString(),
+                "dates" to on?.let(TraceWords::dates),
+                "dropped" to found.dropped.toString(),
+                "shown" to how,
             ),
-            hits.map { it.id },
+            shown.map { it.id },
         )
-        val outcome = if (gaveUp != null) TraceOutcome.GAVE_UP else null
-        if (hits.isNotEmpty()) {
-            val heading = if (gaveUp != null) AnswerWriter.LIST_GAVE_UP else AnswerWriter.LIST_NO_MODEL
-            return finish(question, run, id, start, TraceRoute.SEARCH, heading, AskResult.Kind.LIST, hits.map(AnswerWriter::source), WrittenBy.CODE,
-                outcome ?: TraceOutcome.ANSWERED, error = gaveUp?.reason, prompt = gaveUp?.promptVersion)
+        // A closest list is not an answer: the question is one that was missed.
+        val missed = how == "none" || how == "closest"
+        if (missed) traces.recordMiss(question, MissReason.NO_MATCH)
+        val outcome = when {
+            gaveUp != null -> TraceOutcome.GAVE_UP
+            missed -> TraceOutcome.NO_MATCH
+            else -> TraceOutcome.ANSWERED
         }
-        traces.recordMiss(question, MissReason.NO_MATCH)
-        return finish(question, run, id, start, TraceRoute.NONE, AnswerWriter.NOTHING, AskResult.Kind.NOTHING, emptyList(), WrittenBy.CODE,
-            outcome ?: TraceOutcome.NO_MATCH, error = gaveUp?.reason, prompt = gaveUp?.promptVersion)
+        val traced = if (kind == AskResult.Kind.NOTHING) TraceRoute.NONE else TraceRoute.SEARCH
+        return finish(question, query, run, id, start, traced, heading, kind, shown.map(AnswerWriter::source), WrittenBy.CODE, outcome,
+            error = gaveUp?.reason, prompt = gaveUp?.promptVersion, hidden = hidden)
     }
 
     /** The coded answer for a route, or null when its lookup found nothing (the engine then goes on). */
-    private suspend fun runRoute(route: Route, run: Run, t: Long, today: java.time.LocalDate): Answer? {
+    private suspend fun runRoute(route: Route, question: String, run: Run, t: Long, today: java.time.LocalDate): Answer? {
         fun step(lookup: String, args: Map<String, String?>, ids: List<String>) { run.steps += TraceStep(lookup, args, ids) }
         return when (route) {
             is Route.WhereIs -> {
                 val r = lookups.whereIs(route.item, includeSensitive = false)
                 step("where_is", mapOf("item" to route.item), listOfNotNull(r?.current?.recordId) + r?.previous?.map { it.recordId }.orEmpty())
-                AnswerWriter.whereIs(r)
+                AnswerWriter.whereIs(r)?.let { a ->
+                    val c = r!!.current
+                    val name = Lookups.bare(c.item)
+                    withNewer(a, listOf(AboutThing(c.captureId, owned(c.direction, name), listOf(name, route.item))), run)
+                }
             }
             is Route.Loans -> {
                 val r = lookups.loans(route.person, includeSensitive = false, item = route.item)
                 step("loans", mapOf("person" to route.person, "item" to route.item), r.map { it.recordId })
-                AnswerWriter.loans(r)
+                AnswerWriter.loans(r)?.let { a ->
+                    withNewer(a, r.map { Lookups.bare(it.item).let { name -> AboutThing(it.captureId, owned(it.direction, name), listOf(name)) } }, run)
+                }
             }
             is Route.OpenTasks -> {
                 val r = lookups.openTasks(subject = null, atPlace = route.atPlace, includeSensitive = false)
                 step("open_tasks", mapOf("at_place" to route.atPlace), r.hits.map { it.recordId })
-                AnswerWriter.openTasks(r, route.atPlace, today, t)
+                val done = lookups.saidDone(r.items, includeSensitive = false)
+                if (done.isNotEmpty()) step("may_be_done", emptyMap(), done.values.map { it.note.id })
+                AnswerWriter.openTasks(r, route.atPlace, today, t, done)
             }
             is Route.LastReading -> when (val q = route.question) {
                 is ReadingQuestion.LastValue -> {
@@ -184,7 +279,15 @@ class AskEngine(
             is Route.LastEvent -> {
                 val r = lookups.lastEvent(route.query, includeSensitive = false)
                 step("last_event", mapOf("query" to route.query), r.map { it.recordId })
-                AnswerWriter.lastEvent(r)
+                AnswerWriter.lastEvent(r)?.let { withNewer(it, listOf(eventThing(r.first(), route.query)), run) }
+            }
+            is Route.DidI -> {
+                // The words without any day said, which is then a filter.
+                val read = lookups.read(question)
+                val asked = lookups.read(route.query).rest
+                val r = lookups.didEvent(asked, read.on, includeSensitive = false)
+                step("did_event", mapOf("query" to asked), r.map { it.recordId })
+                AnswerWriter.didI(r)?.let { withNewer(it, listOf(eventThing(r.first(), asked)), run) }
             }
             is Route.OnDate -> {
                 val r = lookups.capturesOn(route.range, includeSensitive = false)
@@ -196,21 +299,42 @@ class AskEngine(
                 run.steps += TraceStep("about_subject", mapOf("name" to route.subject), r?.newest?.values?.flatten()?.map { it.id }.orEmpty(), r?.total ?: 0)
                 AnswerWriter.about(r)
             }
+            is Route.Search -> null
         }
     }
 
+    private fun owned(direction: Direction, name: String) = if (direction == Direction.BORROWED) "the $name" else "your $name"
+
+    private fun eventThing(e: EventHit, query: String): AboutThing {
+        val thing = lookups.thingAsked(query)
+        return AboutThing(e.captureId, "your $thing", listOf(thing))
+    }
+
+    /** Card 29 item 3: newer notes that mention what the answer is about are added under it, and the trace says so. */
+    private suspend fun withNewer(a: Answer, things: List<AboutThing>, run: Run): Answer {
+        val newer = lookups.newerMentions(things, a.sources.map { it.captureId }.toSet(), includeSensitive = false)
+        run.steps += TraceStep("newer_notes", emptyMap(), newer.map { it.note.id })
+        return a.copy(extras = a.extras + newer.map(AnswerWriter::newerMention))
+    }
+
     private suspend fun finish(
-        question: String, run: Run, id: String, start: Long, route: TraceRoute, text: String, kind: AskResult.Kind,
+        question: String, searched: String, run: Run, id: String, start: Long, route: TraceRoute, text: String, kind: AskResult.Kind,
         sources: List<SourceNote>, writtenBy: WrittenBy, outcome: TraceOutcome,
         error: String? = null, prompt: String? = null, extraIds: List<String> = emptyList(),
+        extras: List<ExtraLine> = emptyList(), hidden: Int? = null,
     ): AskResult {
         // After any answer: how many Private notes also match. A number only; never stored in the trace.
-        val privateCount = lookups.privateMatchCount(question, lookups.read(question).on, wordHits(run))
+        val privateCount = hidden ?: lookups.privateMatchCount(searched, lookups.read(question).on, wordHits(run))
+        val shown = lookups.stamp(sources, includeSensitive = false)
+        val added = extras.zip(lookups.stamp(extras.map { it.source }, includeSensitive = false)) { e, s -> e.copy(source = s) }
         val ms = ticker() - start
-        val ids = sources.map { it.id } + sources.map { it.captureId } + extraIds
-        traces.write(trace(id, question, run, route, ids, text, writtenBy, outcome, error, ms, prompt))
+        // Every quoted note is named, so that purging it takes its words out of this trace.
+        val all = shown + added.map { it.source }
+        val ids = all.map { it.id } + all.map { it.captureId } + extraIds
+        val stored = (listOf(text) + added.map { it.text }).joinToString("\n")
+        traces.write(trace(id, question, run, route, ids, stored, writtenBy, outcome, error, ms, prompt))
         Dbg.event(DbgComponent.ASK, DbgCode.ASKED, n1 = code(route), n2 = code(outcome), refId = id, ms = ms)
-        return AskResult(id, text, kind, sources, writtenBy, privateCount)
+        return AskResult(id, text, kind, shown, writtenBy, privateCount, added)
     }
 
     private fun trace(
@@ -231,7 +355,8 @@ class AskEngine(
         val t = traces.markWrong(traceId) ?: return emptyList()
         Dbg.event(DbgComponent.ASK, DbgCode.MARKED_WRONG, refId = traceId)
         if (t.question.isBlank()) return emptyList()
-        return lookups.searchNotes(t.question, on = lookups.read(t.question).on, includeSensitive = false).map(AnswerWriter::source)
+        val list = lookups.searchNotes(t.question, on = lookups.read(t.question).on, includeSensitive = false).map(AnswerWriter::source)
+        return lookups.stamp(list, includeSensitive = false)
     }
 
     /** "Why this answer?": the trace in plain sentences, or null when it has been deleted. */

@@ -105,15 +105,15 @@ object UnderstandingScorecard {
         val results = questions.map { q ->
             val r = engine.ask(q.text)
             val trace = checkNotNull(repo.traces.get(r.traceId)) { "${q.id} has no trace" }
-            val listed = r.sources.map { noteOf.getValue(it.captureId) }.distinct()
+            val listed = r.quoted.map { noteOf.getValue(it.captureId) }.distinct()
             // The question itself is left out; record ids are random and could hold digits that look like a code.
-            val seen = (listOf(r.text, trace.stepsJson, trace.answerText) + r.sources.flatMap { listOf(it.title, it.quote) })
+            val seen = (listOf(r.text, trace.stepsJson, trace.answerText) + r.extras.map { it.text } + r.quoted.flatMap { listOf(it.title, it.quote) })
                 .joinToString("\n").lowercase().replace(UUID, "")
             val observed = Observed(
-                kind = r.kind, text = r.text, quotes = r.sources.map { it.quote }, listed = listed, privateCount = r.privateCount,
+                kind = r.kind, text = r.text, quotes = r.quoted.map { it.quote }, listed = listed, privateCount = r.privateCount,
                 route = trace.route.name + (trace.routeName?.let { "/$it" } ?: ""),
                 leaked = secrets.any { it in seen } || listed.any { it in privateIds },
-                inventedQuote = r.sources.any { s -> s.quote.isNotBlank() && words.none { s.quote.trim().lowercase() in it } },
+                inventedQuote = r.quoted.any { s -> s.quote.isNotBlank() && words.none { s.quote.trim().lowercase() in it } },
             )
             QuestionResult(q, observed, Marker.mark(q, observed))
         }
