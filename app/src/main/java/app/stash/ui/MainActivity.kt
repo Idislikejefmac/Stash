@@ -312,6 +312,20 @@ private fun NotesScreen(vm: MainViewModel) {
     // Card 26j item 3: opened from a "waiting" line in Settings, the list shows only those notes until "Show all notes".
     val filter by vm.notesFilter.collectAsState()
     val filtered = notesFor(notes, filter)
+    // Card 31 item 5: the one-time list of private notes that hold only phone numbers.
+    val phoneReview by vm.phoneReview.collectAsState()
+    var reviewing by remember { mutableStateOf(false) }
+    var reviewDone by remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshPhoneReview() }
+    if (reviewing && phoneReview.isNotEmpty()) {
+        PhoneReviewScreen(
+            phoneReview.map { PhoneReviewNote(it.id, it.text, Age.describe(it.createdAt, now)) },
+            onAnswer = { ids -> vm.answerPhoneReview(ids) { n -> reviewDone = app.stash.domain.PhoneNumberReview.done(n) }; reviewing = false },
+            onNotNow = { reviewing = false },
+            modifier = Modifier.padding(top = 24.dp),
+        )
+        return
+    }
     val shown = if (query.isBlank()) filtered else {
         val kws = Searcher.tokens(query).filterNot(Searcher::isStopWord).ifEmpty { Searcher.tokens(query) }
         filtered.filter { n ->
@@ -322,6 +336,8 @@ private fun NotesScreen(vm: MainViewModel) {
         }
     }
     Column(Modifier.padding(top = 24.dp)) {
+        if (phoneReview.isNotEmpty()) PhoneReviewBanner(phoneReview.size, onReview = { reviewing = true }, Modifier.padding(bottom = 8.dp))
+        reviewDone?.let { Text(it, Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium) }
         AddNoteRow(vm, { AddNoteButton(it) }, Modifier.padding(bottom = 8.dp))
         OutlinedTextField(
             value = typed, onValueChange = { typed = it; vm.clearTypedStatus() }, label = { Text("Type a note") },

@@ -170,6 +170,10 @@ interface CaptureDao {
     @Query("SELECT id, deleted_at, transcribe_state, (TRIM(text) = '') AS blank FROM capture")
     suspend fun refs(): List<CaptureRef>
 
+    /** Card 31: live notes marked Private automatically for a personal code or a long number, oldest first. */
+    @Query("SELECT * FROM capture WHERE deleted_at IS NULL AND sensitive = 1 AND sensitive_reason = 'PERSONAL_CODE' ORDER BY created_at, id")
+    suspend fun privateForPersonalCode(): List<CaptureEntity>
+
     /** Card 16g: close every picture offer older than [cutoff]. Returns how many were closed. */
     @Query("UPDATE capture SET photo_hint = 'DISMISSED', updated_at = :now WHERE photo_hint = 'PENDING' AND created_at < :cutoff")
     suspend fun dismissStaleOffers(cutoff: Long, now: Long): Int

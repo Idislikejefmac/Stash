@@ -1,6 +1,10 @@
 package app.stash.model.hosted
 
+import app.stash.domain.Dbg
+import app.stash.domain.DbgCode
+import app.stash.domain.DbgComponent
 import app.stash.domain.NoteKind
+import app.stash.domain.NumberBlanking
 import app.stash.domain.Outbound
 import app.stash.domain.OutboundGate
 import app.stash.domain.Structured
@@ -28,8 +32,31 @@ fun interface HttpPoster {
  */
 class GatedPoster(private val gate: OutboundGate, private val inner: HttpPoster) : HttpPoster {
     override fun post(kind: Outbound, url: String, headers: Map<String, String>, body: String): String {
+        // Card 31: the last door. Everything sent was blanked by Sensitivity first; a body that still holds a number
+        // of six or more digits (a bug, or a request built from text that did not go through it) is refused here,
+        // before it is counted or can open anything.
+        if (LongNumberGuard.holdsLongNumber(body)) {
+            Dbg.event(DbgComponent.OUTBOUND, DbgCode.LONG_NUMBER_REFUSED, n1 = kind.ordinal)
+            throw LongNumberRefused(kind)
+        }
         gate.permit(kind)
         return inner.post(kind, url, headers, body)
+    }
+}
+
+/** A request whose body still held a long number. It never left the phone. */
+class LongNumberRefused(val kind: Outbound) : IllegalStateException("outbound refused, long number: ${kind.name}")
+
+/** Reads a request body as the model would see its text: JSON escapes for line breaks and characters undone. */
+object LongNumberGuard {
+    private val ESCAPE = Regex("\\\\(?:u([0-9a-fA-F]{4})|([nrtbf/\\\\\"]))")
+
+    fun holdsLongNumber(body: String): Boolean = NumberBlanking.holdsLongNumber(unescape(body))
+
+    fun unescape(body: String): String = ESCAPE.replace(body) { m ->
+        val hex = m.groupValues[1]
+        if (hex.isNotEmpty()) hex.toInt(16).toChar().toString()
+        else when (m.groupValues[2]) { "n", "r", "t", "b", "f" -> "\n"; else -> m.groupValues[2] }
     }
 }
 

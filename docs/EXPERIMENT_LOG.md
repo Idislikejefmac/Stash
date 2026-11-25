@@ -1156,3 +1156,22 @@ Bars in `eval/bars.json`: probe top three 54, missed 4; total A+B 62, top three 
 **Found while measuring: one held-out question's list differs between runs** of the same code (same mark each time; the notes listed vary). Its text was not read and the cause is not confirmed. From reading the code, a likely one, older than this card: `SearchDao.match` matches the whole `search_fts` row, which includes the random `doc_id`, so a short word made of digits or the letters a to f can "match" a random id. That would also make card 30 treat such a word as found and not listen for it. Not changed here.
 
 **Fix found during card 30 (2026-11-24, by the parent session):** `SearchDao.match` searched the whole `search_fts` row, so a typed word could match a row's random id or its type ("record" matched every record, and a short word such as "bed" could match part of an id). It now searches `body` only, with a test in `AskSearchRepairTest`. Full run after it: 1130 tests, 0 failed, 2 skipped; scorecard marks unchanged.
+
+### Card 31, phone numbers not Private by themselves; long numbers blanked (2026-11-24, JVM only, router r3 unchanged, branch card-26h)
+
+Before is the run after card 30's `SearchDao.match` fix. Nothing sends to a model in this build, so the scorecard measures only the narrower Private rule; the blanking is measured by unit tests. Nothing was run on the phone.
+
+| Set | | A | B | C | N | P | M | W | I | A+B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Probe cases alone (60) | before | 34 | 9 | 11 | 0 | 2 | 4 | 0 | 0 | 43/58 (74%) |
+| | after | 35 | 9 | 11 | 0 | 2 | 3 | 0 | 0 | 44/58 (76%) |
+| Whole corpus (112) | before | 39 | 23 | 13 | 5 | 7 | 25 | 0 | 0 | 62/90 (69%) |
+| | after | 39 | 24 | 13 | 5 | 7 | 24 | 0 | 0 | 63/90 (70%) |
+| of which held out (17) | before | 3 | 4 | 0 | 2 | 2 | 6 | 0 | 0 | 7/10 |
+| | after | 3 | 4 | 0 | 2 | 2 | 6 | 0 | 0 | 7/10 |
+
+The one change is q054 "What's the plumber's number?" (n005 is no longer Private). In the probe set it is now A, quoting "The plumber's name is Rick and his number is 555 0142". In the whole corpus it is B ("Notes that match:", the plumber note first, "1 private note also matches"): card 29 does not quote when a Private note also matches, and that Private note was not looked at. The gate-code, password and other Private questions are still P. Private words shown 0, invented quotes 0, private leaks 0. Extraction "private right": probe 59 to 60, total 119 to 120.
+
+Bars raised in `eval/bars.json`: probe A 35, A+B 44, top three 55, private right 60, missed 3; total A+B 63, top three 76, private right 120, missed 24. Held-out unchanged. Full suite: 1153 tests, 0 failed, 2 skipped (23 new).
+
+**Phone check, still to do** (card 31 "Real phone"): say "The plumber is Rick, his number is five five five, zero one four two" and "Private note the gate code is 4 4 7 1"; ask "What's the plumber's number?". Expected: the first is found and is not Private; the second is Private. Also: if the phone holds notes marked Private before this card only for a phone number, the Notes tab shows "N private notes look like phone numbers. Review"; nothing changes until a note is ticked and "Make the ticked notes ordinary" is tapped.

@@ -31,11 +31,13 @@ sealed interface ExtractResult {
 
 /**
  * Turns a capture's text into records. Takes [SendableText], which only `Sensitivity.sendable` can make, so a
- * private note cannot reach a hosted implementation. Card 04 adds the hosted one; this card builds only the seam.
+ * private note cannot reach a hosted implementation, and the note and its context ([SendableText.context]) arrive
+ * with every number of six or more digits already blanked (card 31). There is no other argument: whatever a request
+ * holds comes out of [text]. Card 04 adds the hosted one; this card builds only the seam.
  */
 interface Extractor {
     val name: String
-    suspend fun extract(text: SendableText, context: ExtractContext): ExtractResult
+    suspend fun extract(text: SendableText): ExtractResult
 }
 
 /** An extractor that runs on the phone and needs no permission to see private notes (the offline rules). */

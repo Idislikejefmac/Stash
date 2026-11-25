@@ -5,7 +5,9 @@ import app.stash.capture.InboundAttachment
 import app.stash.domain.Dbg
 import app.stash.domain.DbgCode
 import app.stash.domain.DbgComponent
+import app.stash.domain.PhoneNumberReview
 import app.stash.domain.PictureOffer
+import app.stash.domain.SensitiveReason
 import app.stash.domain.Titles
 import app.stash.security.AttachmentStore
 import kotlinx.coroutines.flow.Flow
@@ -146,13 +148,45 @@ class CaptureRepository(
 
     suspend fun setSensitive(captureId: String, sensitive: Boolean, reason: String? = null) = db.withTransaction {
         val c = db.captures().get(captureId) ?: return@withTransaction
-        if (c.sensitive == sensitive) return@withTransaction
+        if (c.sensitive == sensitive) {
+            // Card 31: he asked for Private on a note already Private for an automatic reason. His word is kept, so
+            // no later rule about automatic reasons can treat the note as only the app's choice.
+            if (sensitive && reason == SensitiveReason.SAID.code && c.sensitiveReason != reason) {
+                db.captures().update(c.copy(sensitiveReason = reason).stamped(clock))
+                revisions.write(RevisionKind.MADE_PRIVATE, captureId = captureId, old = c.sensitive.toString(), new = sensitive.toString())
+            }
+            return@withTransaction
+        }
         db.captures().update(c.copy(sensitive = sensitive, sensitiveReason = if (sensitive) reason else null).stamped(clock))
         revisions.write(
             if (sensitive) RevisionKind.MADE_PRIVATE else RevisionKind.MADE_PUBLIC,
             captureId = captureId, old = c.sensitive.toString(), new = sensitive.toString(),
         )
     }
+
+    /** Card 31 item 5: the notes the one-time list may offer ([PhoneNumberReview.offer]), oldest first. Reads only. */
+    suspend fun phoneNumberNotes(extraWords: List<String>): List<CaptureEntity> =
+        db.captures().privateForPersonalCode().filter { PhoneNumberReview.offer(it, privacyTouched(it.id), extraWords) }
+
+    /**
+     * Card 31 item 5: the owner ticked [ids] and tapped. Each one is checked again inside the transaction, so a note
+     * that changed since the list was drawn (made private by him, words corrected, deleted) is left alone. Each change
+     * writes a MADE_PUBLIC revision. Returns how many changed.
+     */
+    suspend fun makeOrdinary(ids: Collection<String>, extraWords: List<String>): Int = db.withTransaction {
+        var n = 0
+        for (id in ids.distinct()) {
+            val c = db.captures().get(id) ?: continue
+            if (!PhoneNumberReview.offer(c, privacyTouched(id), extraWords)) continue
+            db.captures().update(c.copy(sensitive = false, sensitiveReason = null).stamped(clock))
+            revisions.write(RevisionKind.MADE_PUBLIC, captureId = id, old = "true", new = "false")
+            n++
+        }
+        n
+    }
+
+    private suspend fun privacyTouched(captureId: String): Boolean =
+        db.revisions().forCapture(captureId).any { it.what == RevisionKind.MADE_PRIVATE || it.what == RevisionKind.MADE_PUBLIC }
 
     /**
      * Hide a capture and its records and take them out of search. It can be restored until [purgeDeletedOlderThan]

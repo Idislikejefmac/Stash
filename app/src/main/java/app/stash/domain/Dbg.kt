@@ -57,6 +57,12 @@ enum class DbgCode {
      * confirmed that were not removed: skipped or left by a stop; ms wall time). Each removal also logs AUDIO REMOVED.
      */
     BULK_REMOVED,
+    /**
+     * Card 31: component CHECKS, a hosted read needed blanked numbers (n1 records given the rules' reading instead);
+     * component OUTBOUND, a request refused because its body still held a long number (n1 = the Outbound ordinal);
+     * component CAPTURE, the one-time phone-number list (n1 notes offered, n2 notes made ordinary). Never the numbers.
+     */
+    NUMBER_BLANKED, LONG_NUMBER_REFUSED, PHONE_REVIEW,
 }
 
 /** Where events go. The phone's implementation writes `app_event`; tests use a list. */

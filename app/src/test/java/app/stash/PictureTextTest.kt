@@ -57,7 +57,7 @@ class PictureTextTest {
     /** A hosted model that must never be asked. */
     private val explodingModel = object : Extractor {
         override val name = "never"
-        override suspend fun extract(text: SendableText, context: ExtractContext): ExtractResult = throw AssertionError("a hosted model was called")
+        override suspend fun extract(text: SendableText): ExtractResult = throw AssertionError("a hosted model was called")
     }
 
     @Before fun setUp() {

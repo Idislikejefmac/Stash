@@ -51,12 +51,12 @@ class FakeExtractor(private val script: MutableList<ExtractResult> = mutableList
 
     fun then(r: ExtractResult) = apply { script += r }
 
-    override suspend fun extract(text: SendableText, context: ExtractContext): ExtractResult {
+    override suspend fun extract(text: SendableText): ExtractResult {
         calls++
         asked += text.value
         if (script.isNotEmpty()) return script.removeAt(0)
         // Default: the rules' reading, as if a model agreed with them.
-        val recs = RulesExtractor().parse(text.value, context)
+        val recs = RulesExtractor().parse(text.value, text.context)
         return ExtractResult.Ok(recs, ExtractionJson.serialise(recs), tokensIn = 12, tokensOut = 7)
     }
 }
@@ -235,7 +235,7 @@ class CapturePipelineTest {
     @Test fun aHostedExtractorThatThrowsCountsAsARetryableFailure() = runBlocking {
         val boom = object : Extractor {
             override val name = "boom"
-            override suspend fun extract(text: SendableText, context: ExtractContext): ExtractResult = throw IllegalStateException("with words in it")
+            override suspend fun extract(text: SendableText): ExtractResult = throw IllegalStateException("with words in it")
         }
         hosted = boom
         val c = say("I changed the furnace filter today")
@@ -285,7 +285,7 @@ class CapturePipelineTest {
         val transport = HttpPoster { _, _, _, _ -> transportCalled = true; throw java.io.IOException("offline") }
         val hostedOverTransport = object : Extractor {
             override val name = "hosted-over-transport"
-            override suspend fun extract(text: SendableText, context: ExtractContext): ExtractResult {
+            override suspend fun extract(text: SendableText): ExtractResult {
                 transport.post(Outbound.EXTRACT_NOTE, "https://example.invalid", emptyMap(), text.value)
                 return ExtractResult.Failed("unreachable", retryable = true)
             }

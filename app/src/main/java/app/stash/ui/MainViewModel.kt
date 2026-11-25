@@ -419,6 +419,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearTypedStatus() { typedStatus.value = null }
 
+    /**
+     * Card 31 item 5: private notes that hold only phone numbers, offered once. Empty once answered. Ids and words stay
+     * in memory for the screen; nothing is logged but counts.
+     */
+    val phoneReview = MutableStateFlow<List<app.stash.data.CaptureEntity>>(emptyList())
+
+    fun refreshPhoneReview() = viewModelScope.launch(Dispatchers.IO) {
+        phoneReview.value = if (settings.phoneReviewDone) emptyList()
+        else runCatching { repo.captures.phoneNumberNotes(settings.alwaysPrivateWords) }.getOrDefault(emptyList())
+    }
+
+    /** He answered the list: [ticked] become ordinary notes (none if he kept them all). The list is not offered again. */
+    fun answerPhoneReview(ticked: Set<String>, onDone: (Int) -> Unit) = viewModelScope.launch(Dispatchers.IO) {
+        val offered = phoneReview.value.size
+        val changed = if (ticked.isEmpty()) 0 else repo.captures.makeOrdinary(ticked, settings.alwaysPrivateWords)
+        settings.phoneReviewDone = true
+        phoneReview.value = emptyList()
+        app.stash.domain.Dbg.event(app.stash.domain.DbgComponent.CAPTURE, app.stash.domain.DbgCode.PHONE_REVIEW, n1 = offered, n2 = changed)
+        withContext(Dispatchers.Main) { onDone(changed) }
+    }
+
     /** Turning Private on is always allowed; the screen asks before turning it off. */
     fun setPrivate(n: CaptureWithRecords, on: Boolean) = viewModelScope.launch(Dispatchers.IO) {
         repo.captures.setSensitive(n.capture.id, on, if (on) SensitiveReason.SAID.code else null)

@@ -1,17 +1,47 @@
 package app.stash.domain
 
 import app.stash.data.CaptureEntity
+import app.stash.model.ExtractContext
+import app.stash.model.KnownSubject
+import app.stash.model.OpenTaskRef
 
 /**
- * Note text that may be sent to a hosted extractor. The constructor is private and the only way in is
- * [Sensitivity.sendable], which refuses a sensitive capture; a hosted [app.stash.model.Extractor] takes this type,
- * so sending a private note is a compile error. (A test keeps `SendableText.mint` out of every other file.)
+ * Note text that may be sent to a hosted extractor, with the context that may go with it. The constructor is private
+ * and the only way in is [Sensitivity.sendable], which refuses a sensitive capture and blanks every number of six or
+ * more digits in the note and in the context alike (card 31); a hosted [app.stash.model.Extractor] takes this type,
+ * so sending a private note, or an unblanked one, is a compile error. (A test keeps `SendableText.mint` out of every
+ * other file.) The numbers themselves stay in this object, on the phone; [restore] puts them back.
  */
-@JvmInline
-value class SendableText private constructor(val value: String) {
+class SendableText private constructor(
+    /** The note's words, blanked. */
+    val value: String,
+    /** The word list, names and to-do titles, blanked with the note (one numbering). */
+    val context: ExtractContext,
+    private val blanked: BlankedFields,
+) {
+    /** How many numbers were blanked. */
+    val numbersBlanked: Int get() = blanked.count
+
+    /** Put the blanked numbers back into a quote, title or field that came back from a model. */
+    fun restore(s: String): String = blanked.restore(s)
+
+    override fun toString() = "SendableText(${value.length} chars, $numbersBlanked numbers blanked)"
+
     companion object {
         /** Only [Sensitivity] calls this. */
-        internal fun mint(text: String) = SendableText(text)
+        internal fun mint(text: String, context: ExtractContext = ExtractContext()): SendableText {
+            val fields = mutableListOf(text)
+            fields += context.words
+            for (s in context.subjects) { fields += s.name; fields += s.metrics }
+            for (t in context.openTasks) fields += t.title
+            val b = NumberBlanking.blankFields(fields)
+            var i = 1
+            fun next() = b.fields[i++]
+            val words = context.words.map { next() }
+            val subjects = context.subjects.map { s -> KnownSubject(next(), s.metrics.map { next() }) }
+            val tasks = context.openTasks.map { t -> OpenTaskRef(t.label, next()) }
+            return SendableText(b.fields[0], ExtractContext(words, subjects, tasks), b)
+        }
     }
 }
 
@@ -68,20 +98,59 @@ object Sensitivity {
             return SensitiveReason.AUTO_SECRET
         }
         if (PERSONAL_WORDS.any { it.containsMatchIn(text) }) return SensitiveReason.PERSONAL_CODE
-        if (hasDigitRun(text)) return SensitiveReason.PERSONAL_CODE
+        if (longRuns(text).any { !isPhoneNumber(text, it) }) return SensitiveReason.PERSONAL_CODE
         return null
     }
 
-    private fun hasDigitRun(text: String): Boolean {
-        for (m in DIGIT_RUN.findAll(text)) {
-            val prev = text.getOrNull(m.range.first - 1)
-            val next = text.getOrNull(m.range.last + 1)
-            // "$1,250,000" or "24.99" style numbers are prices and measurements, not codes.
-            if (prev == '$' || prev == ',' || next == ',') continue
-            if (m.value.count { it.isDigit() } >= 6) return true
+    /** The runs of six or more digits that make a note Private unless they are phone numbers (card 03's rule). */
+    private fun longRuns(text: String): List<MatchResult> = DIGIT_RUN.findAll(text).filter { m ->
+        val prev = text.getOrNull(m.range.first - 1)
+        val next = text.getOrNull(m.range.last + 1)
+        // "$1,250,000" or "24.99" style numbers are prices and measurements, not codes.
+        !(prev == '$' || prev == ',' || next == ',') && m.value.count { it.isDigit() } >= 6
+    }.toList()
+
+    /**
+     * Card 31 (D90): a run is a phone number, not a code, when it is phone-shaped, a phone word is among the six words
+     * before it, and nothing in the note says code, card, account or the like. Deliberately narrow: anything else
+     * stays Private as before.
+     */
+    private fun isPhoneNumber(text: String, m: MatchResult): Boolean {
+        if (CODE_WORDS.containsMatchIn(text)) return false
+        val groups = m.value.split(' ', '-').filter { it.isNotEmpty() }.map { it.length }
+        val digits = m.value.filter { it.isDigit() }
+        val shaped = when (groups) {
+            listOf(7), listOf(10), listOf(3, 4), listOf(3, 3, 4) -> true
+            listOf(11), listOf(1, 3, 3, 4) -> digits.startsWith("1")
+            else -> false
         }
-        return false
+        if (!shaped) return false
+        val before = WORD.findAll(text.substring(0, m.range.first)).map { it.value.lowercase().removeSuffix("'s").removeSuffix("’s") }.toList()
+        return before.takeLast(PHONE_CUE_WORDS).any { PHONE_CUE.matches(it) }
     }
+
+    /** True when every long run in [text] is a phone number by [isPhoneNumber], and there is at least one. */
+    fun onlyPhoneNumbers(text: String): Boolean {
+        val runs = longRuns(text)
+        return runs.isNotEmpty() && runs.all { isPhoneNumber(text, it) }
+    }
+
+    private const val PHONE_CUE_WORDS = 6
+    private val WORD = Regex("[\\p{L}'’]+")
+    private val PHONE_CUE = Regex(
+        "numbers?|phones?|cell(?:phone)?s?|mobiles?|call(?:s|ed|ing)?|text(?:s|ed|ing)?|reach(?:es|ed|ing)?|contact(?:s|ed|ing)?",
+    )
+
+    /**
+     * Words that keep a phone-shaped number Private: it may be a code, an account or an identity number. Wider than
+     * [SECRET_WORDS] and [PERSONAL_WORDS] on purpose (any case, whole words).
+     */
+    private val CODE_WORDS = Regex(
+        "\\b(?:codes?|pins?|passwords?|passcodes?|combinations?|accounts?|cards?|ssn|social security|routing|licen[cs]es?|" +
+            "policy|policies|member(?:ship)?|serial|ids?|passports?|tax|bank|iban|swift|vin|credit|debit|insurance|" +
+            "alarm|gate|locker|lock|safe|door|garage|key ?pad|wifi|wi-fi|secret|private|confidential)\\b",
+        RegexOption.IGNORE_CASE,
+    )
 
     /**
      * "private" among the first [EARLY_WORDS] words: the speech engine often garbles the opening
@@ -150,7 +219,19 @@ object Sensitivity {
         else -> null
     }
 
-    /** The only door to [SendableText]: null for a capture marked sensitive. */
-    fun sendable(capture: CaptureEntity): SendableText? =
-        if (capture.sensitive) null else SendableText.mint(capture.text)
+    /**
+     * The only door to [SendableText]: null for a capture marked sensitive. Otherwise the note and [context] with every
+     * number of six or more digits blanked ([NumberBlanking]). Every request to a hosted model starts here.
+     */
+    fun sendable(capture: CaptureEntity, context: ExtractContext = ExtractContext()): SendableText? =
+        if (capture.sensitive) null else SendableText.mint(capture.text, context)
+
+    /**
+     * [text] with every number of six or more digits blanked, for text that goes out with a question (card 40:
+     * the question and the note excerpts). The same rule as [sendable].
+     */
+    fun blank(text: String): Blanked = NumberBlanking.blank(text)
+
+    /** Several pieces that go out in one request, blanked with one numbering (see [NumberBlanking.blankFields]). */
+    fun blank(fields: List<String>): BlankedFields = NumberBlanking.blankFields(fields)
 }

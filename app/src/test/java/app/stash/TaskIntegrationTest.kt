@@ -85,8 +85,8 @@ class TaskIntegrationTest {
     /** A hosted model that says the event finishes the first open task, with the given confidence. */
     private fun claimingModel(conf: Confidence) = object : Extractor {
         override val name = "fake-model"
-        override suspend fun extract(text: SendableText, context: ExtractContext): ExtractResult {
-            val label = context.openTasks.firstOrNull()?.label
+        override suspend fun extract(text: SendableText): ExtractResult {
+            val label = text.context.openTasks.firstOrNull()?.label
             val recs = listOf(ExtractedRecord(RecordKind.EVENT, "Cleaned out the car", text.value, closes = label, sure = conf))
             return ExtractResult.Ok(recs, ExtractionJson.serialise(recs), tokensIn = 1, tokensOut = 1)
         }

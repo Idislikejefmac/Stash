@@ -100,7 +100,11 @@ When the app suggests it:
 
 When the app turned it on by default:
 
-> **Marked private because it looks like a <password or code / boarding pass / ticket>.** · **Keep private** · **It isn't**
+> **Marked private because it looks like a <password or code / long number that is not a phone number / boarding pass / ticket>.** · **Keep private** · **It isn't**
+
+Once, for notes marked private before card 31 only because they hold a phone number (a tick per note, none ticked to start):
+
+> **These <N> notes were marked private because they hold a long number. They look like phone numbers. Make them ordinary notes?** An ordinary note shows in answers, and may be sent to a hosted model if you switch one on. Nothing changes unless you tick a note. If you made one private yourself, leave it unticked. · **Make the ticked notes ordinary** · **Keep them all private** · **Not now**
 
 ### Where you were
 

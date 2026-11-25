@@ -130,7 +130,8 @@ class ExtractionPipeline(
                 }
             }
             val local = rules.extract(capture.text, ctx)
-            val sendable = Sensitivity.sendable(capture)
+            // Card 31: the note and its context, with every long number blanked. Null for a Private note.
+            val sendable = Sensitivity.sendable(capture, ctx)
             val hosted = hostedExtractor()
             if (local !is ExtractResult.Ok || sendable == null || hosted == null || !hostedOn()) {
                 return@readWith ExtractionRunner.Produced(rules.name, local)
@@ -139,7 +140,7 @@ class ExtractionPipeline(
             if (!hasKey()) return@readWith ExtractionRunner.Produced(rules.name, local)
             if (!online) return@readWith ExtractionRunner.Produced(rules.name, local, waitingForNetwork = true)
             val remote = try {
-                hosted.extract(sendable, ctx)
+                hosted.extract(sendable)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -148,7 +149,8 @@ class ExtractionPipeline(
             when (remote) {
                 is ExtractResult.Ok -> {
                     tokens = remote.tokensIn to remote.tokensOut
-                    ExtractionRunner.Produced(hosted.name, remote)
+                    // The model saw blanked words: its quotes are checked against those, then the numbers go back in.
+                    ExtractionRunner.Produced(hosted.name, remote, sent = sendable, rules = local)
                 }
                 is ExtractResult.Failed ->
                     ExtractionRunner.Produced(rules.name, local, hostedFailure = remote, hostedName = hosted.name)

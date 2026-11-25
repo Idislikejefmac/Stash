@@ -28,6 +28,12 @@ object Attention {
 
     /** Card 07: a reading whose unit differs from the unit first heard for the metric. */
     const val UNIT_CHANGED = "UNIT_CHANGED"
+
+    /**
+     * Card 31: a hosted model's record needed a number that was blanked before the note was sent (a reading's value,
+     * a date). The phone's own reading of that part is kept instead.
+     */
+    const val NUMBER_BLANKED = "NUMBER_BLANKED"
 }
 
 /**

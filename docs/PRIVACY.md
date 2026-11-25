@@ -107,7 +107,9 @@ A note, picture or scanned code marked Private:
 - needs **your fingerprint or PIN again** to open, even if you unlocked the app a moment ago;
 - is **left out** of reminders (it is not even counted), suggestions, the preview that appears as you type a search, answers read aloud, and the list of things the app was unsure about, until you unlock your private items. A search says "1 private note also matches" and nothing more.
 
-How it gets marked: you say "private note" first, or "this is private"; you tap the Private switch on a note; or the app turns it on by itself for things that are secrets by their shape (a password, a PIN, a long number, a scanned boarding pass, ticket, Wi-Fi or sign-in code). You can turn that off. For softer things, such as a blood-pressure reading or a bank balance, the app only asks once whether you want it private.
+How it gets marked: you say "private note" first, or "this is private"; you tap the Private switch on a note; or the app turns it on by itself for things that are secrets by their shape (a password, a PIN, a long number that is not a phone number, a scanned boarding pass, ticket, Wi-Fi or sign-in code). You can turn that off. For softer things, such as a blood-pressure reading or a bank balance, the app only asks once whether you want it private.
+
+A phone number said with a word such as "number", "phone", "call" or "text" before it does not make a note private by itself (D90), unless the note also mentions a code, a PIN, an account, a card or the like. Such a note is an ordinary note: you can find it, and if a hosted model is ever switched on its words may be sent, with the phone number taken out first.
 
 Two honest costs. **A private to-do will not remind you.** And a private note is sorted only by the phone's simple rules, so it is filed less cleverly.
 

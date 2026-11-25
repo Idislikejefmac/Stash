@@ -139,6 +139,11 @@ class Settings(context: Context, private val secrets: SecretStore) : SwitchStore
         get() = prefs.getBoolean("recording_notice_shown", false)
         set(v) = prefs.edit().putBoolean("recording_notice_shown", v).apply()
 
+    /** Card 31 item 5: the one-time list of private notes that hold only phone numbers was answered. */
+    var phoneReviewDone: Boolean
+        get() = prefs.getBoolean("phone_review_done", false)
+        set(v) = prefs.edit().putBoolean("phone_review_done", v).apply()
+
     /** "When I say I did something" (docs/cards/05 B7). */
     var closeSetting: app.stash.domain.CloseSetting
         get() = app.stash.domain.CloseSetting.parse(prefs.getString("close_setting", null))

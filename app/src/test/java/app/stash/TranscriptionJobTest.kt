@@ -460,7 +460,7 @@ class TranscriptionJobTest {
         val gate = OutboundGate { permits += it }
         val spy = object : Extractor {
             override val name = "spy-model"
-            override suspend fun extract(text: SendableText, context: ExtractContext): ExtractResult {
+            override suspend fun extract(text: SendableText): ExtractResult {
                 GatedPoster(gate) { _, _, _, _ -> error("no network in tests") }.post(Outbound.EXTRACT_NOTE, "https://example.invalid", emptyMap(), text.value)
                 return ExtractResult.Failed("unreachable", retryable = true)
             }

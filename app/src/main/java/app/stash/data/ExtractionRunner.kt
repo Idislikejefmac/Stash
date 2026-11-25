@@ -7,6 +7,7 @@ import app.stash.domain.DbgComponent
 import app.stash.domain.EXTRACTION_SCHEMA_VERSION
 import app.stash.domain.ExtractionChecks
 import app.stash.domain.CheckedRecord
+import app.stash.domain.BlankedRecords
 import app.stash.domain.ItemRecordRef
 import app.stash.domain.ProjectionContext
 import app.stash.domain.Projector
@@ -90,6 +91,10 @@ class ExtractionRunner(
         val hostedFailure: ExtractResult.Failed? = null,
         val hostedName: String? = null,
         val waitingForNetwork: Boolean = false,
+        /** Card 31: what a hosted model was sent (blanked); its records are checked against it and restored. */
+        val sent: app.stash.domain.SendableText? = null,
+        /** Card 31: the rules' own result for the same note, kept for any record that needed a blanked number. */
+        val rules: ExtractResult.Ok? = null,
     )
 
     /** Like [run], but [produce] chooses the extractor name and may report a hosted failure. It may throw. */
@@ -129,11 +134,16 @@ class ExtractionRunner(
     ): Outcome {
         // Card 16f: a picture-only note's record quotes the picture's words, not his text, so the "quote is in his
         // text" check cannot apply to it (there is no text of his). Every other extractor is checked as before.
+        val sent = produced?.sent
         val checked = if (RecordsFromPictures.isPictureText(extractorName)) {
             ok.records.map { CheckedRecord(it, null) }
+        } else if (sent != null) {
+            BlankedRecords.settle(ok.records, sent, produced?.rules?.records.orEmpty(), capture.text, context.taskLabels)
         } else {
             ExtractionChecks.check(ok.records, capture.text, context.taskLabels)
         }
+        val blankedHits = checked.count { it.attention == app.stash.domain.Attention.NUMBER_BLANKED }
+        if (blankedHits > 0) Dbg.event(DbgComponent.CHECKS, DbgCode.NUMBER_BLANKED, n1 = blankedHits, refId = capture.id)
         val downgraded = checked.count { it.attention != null }
         if (downgraded > 0) Dbg.event(DbgComponent.CHECKS, DbgCode.DOWNGRADED, n1 = downgraded, n2 = checked.size, refId = capture.id)
         val now = clock.now()

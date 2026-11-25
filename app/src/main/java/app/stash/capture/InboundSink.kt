@@ -113,8 +113,9 @@ class DirectSink(
     override suspend fun accept(item: Inbound): InboundSink.Result = when (item) {
         is Inbound.Capture -> if (item.isRecording()) acceptRecording(item) else try {
             val words = alwaysPrivateWords()
-            val reason = Sensitivity.check(item.text, words) ?: Sensitivity.check(item.rawText, words)
-                ?: if (item.markPrivate) SensitiveReason.SAID else null
+            // His button comes first (card 31): a note he marked is SAID even when it also holds a code or a number.
+            val reason = if (item.markPrivate) SensitiveReason.SAID
+            else Sensitivity.check(item.text, words) ?: Sensitivity.check(item.rawText, words)
             val stripped = Sensitivity.stripMarker(item.text)
             val text = if (reason != null && stripped.isNotBlank()) stripped else item.text
             val saved = captures.insertCapture(
