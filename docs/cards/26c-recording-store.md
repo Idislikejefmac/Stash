@@ -1,5 +1,7 @@
 # 26c · Keeping a recording: the AUDIO attachment, the `transcription` table, and the save path
 
+*Status 2026-11-24:* Installed; in daily use. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first. Part of the card 26 split ([index](26-voice-notes-with-audio.md), D77, D82). Where 00-READ-FIRST says audio is never stored, this card wins.
 
 **Status: built 2026-11-12, JVM only** (715 unit tests pass, 29 new; schema version 4; no new dependency). Nothing was installed on the phone: the migration of his real notes and the self-test wait for the owner. See "What was built, and what differs" at the end.

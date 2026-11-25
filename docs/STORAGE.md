@@ -1,5 +1,7 @@
 # Storage decision record
 
+*Status note, 2026-11-24:* written on 2026-11-11 and only partly updated since. What is built and what is open is in `docs/HANDOFF.md`; later decisions are in `docs/DECISIONS.md`. The database is now at version 5; recordings and pictures are encrypted files, and the database is still plain.
+
 Written 2026-11-11 (revision 2); revision 3 added the section "Pictures, codes, private items and provider records". It answers one worry: *am I being casual about storage now in a way that forces an overhaul of the backend later?* Short answer: no, provided the short list under "Decide now" is built into card 01. Everything else on this page, including all the encryption, can be added later in days, not rewrites.
 
 Confidence marks as in DESIGN.md. Library facts were read on 2026-11-11 by a research helper from the vendors' pages; **none has been tried on the owner's phone**. Card 15 is a one-to-two-hour spike that tries the ones that matter.

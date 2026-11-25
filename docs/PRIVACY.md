@@ -13,23 +13,25 @@ Written 2026-11-11 for the owner, and for anyone he shows the app to; extended t
 - Anything you mark **Private** is never sent anywhere at all, needs your fingerprint again to open, and stays out of reminders and previews.
 - Two optional things send something other than note text, and only if you turn them on: a **watch** (a search you approved, on a schedule) and a **product lookup** (a barcode number). The app has a screen, "What leaves my phone", that lists every such thing and whether it is on.
 - One thing leaves without your choosing each time: Google's on-phone text and barcode readers send Google **usage figures** (not your pictures). See "Pictures".
-- Today's prototype is **not yet protected** in the ways described here. See "The prototype today".
+- Today's build is **not yet protected** in all the ways described here. See "The prototype today".
 
 ## The prototype today (be careful until the hardening cards are done)
 
-| What | State in the prototype | Fixed by |
-| --- | --- | --- |
-| The database | A plain, unencrypted file in the app's private storage. Android's own storage encryption still protects it while the phone is off, and other apps cannot read it. It stays this way, on purpose, while the app is a development build ([STORAGE.md](STORAGE.md) says why). | Card 14 |
-| Opening the app | No fingerprint or PIN of its own. Anyone holding the phone unlocked can read every note. | Card 02 |
-| Private notes | **Not implemented.** If an API key is set and the hosted model is on, the text of **every** note is sent, including one that contains a password. Saying "private note" does nothing yet. | Cards 03, 13 |
-| What is sent | The note's text and your personal word list (Syd, Costco, frunk, Frank, Tesla and anything you add). For a question: the question and the text of up to three matching notes. No audio, location or time. | As designed |
-| The build | A debug build. A computer you have authorised for USB debugging can read the app's files. That is how `tools/peek.py` works. | A release build, when wanted |
-| Backups | None. Android's own backup is switched off for the app, on purpose. | Card 10 |
-| Losing everything by accident | The app is signed with this PC's throwaway key. Installing a build made elsewhere means uninstalling first, and an uninstall deletes every note. | Card 01, first step |
-| Pictures, codes, outings, watches | None exist. | Cards 16–19, 21 |
-| Recordings of voice notes | None are kept. The phone's recogniser listens and the sound is gone when it has finished. | Cards 26a–26k. If they are built before cards 02 and 14, recordings share the notes' exposure in the first two rows of this table |
+Brought up to date 2026-11-24 from the code and the experiment log.
 
-**What to put in it for now:** where things are, what you mean to do, pool readings, who borrowed what. **What to keep out until cards 13, 02 and 14 are done:** passwords, PINs, alarm and gate codes, account or card numbers, anything about someone else's health or money, anything you would mind a person reading over your shoulder. If you want to be certain nothing is sent, switch "Use the hosted model" off in Settings, or do not enter a key.
+| What | State today | Fixed by |
+| --- | --- | --- |
+| The database | A plain, unencrypted file in the app's private storage. Android's own storage encryption protects it while the phone is off, and other apps cannot read it. It stays this way, on purpose, while the app is a development build ([STORAGE.md](STORAGE.md) says why). | Card 14 |
+| Opening the app | No fingerprint or PIN of its own. Anyone holding the phone unlocked can read every note, including a Private one after tapping Show. | Card 02 |
+| Private notes | Marked by saying so, by button, by your own words, or automatically for secrets and for long numbers that are not phone numbers. They are left out of anything that could be sent. The automatic marking can miss: say "private note" when it matters. | Built (cards 13, 31); the second unlock is card 02 |
+| What is sent | **No note, question or recording is sent by this build**, whatever the switches say: nothing calls a model, and no key is on the phone. Google's on-phone text reader sends Google usage figures (see "Pictures"). | Cards 39 and 40 would start sending, as D88 to D91 allow |
+| The build | A debug build. A computer you have authorised for USB or wireless debugging can read the app's files. A debug-only switch allows screenshots, and is on at present. | A release build, when wanted |
+| Backups | None. Android's own backup is switched off for the app, on purpose. Copies of the database made on the development PC before installs hold real notes. | Card 10 |
+| Losing everything by accident | The app is signed with this PC's own debug key. Installing a build made elsewhere means uninstalling first, and an uninstall deletes every note. | A kept signing key (Q38) |
+| Pictures, codes, outings, watches | Pictures are kept as encrypted files inside the app, and the words in them are read on the phone. Codes, outings and watches do not exist. | Cards 17 to 19, 21 |
+| Recordings of voice notes | Kept as encrypted files in the app until you delete them; one switch turns recording off. | Built (cards 26a to 26k) |
+
+**What to keep out until cards 02 and 14 are done:** passwords, PINs, alarm and gate codes, account or card numbers, anything about someone else's health or money, anything you would mind a person reading over your shoulder.
 
 ## What is stored, and where (as designed)
 
@@ -61,6 +63,8 @@ On the phone, in one encrypted database in the app's private storage:
 - **Anything at all, if the hosted model is off.** The app has no analytics, no crash reporting, no advertising code and no update check. The only code that opens a network connection is one small file (true of the prototype today: checked by searching the source on 2026-11-11). Card 13 adds a test that fails the build if code outside the named network packages tries, and a register through which every request must declare what kind it is.
 
 ## What does leave, and when
+
+*Status 2026-11-24: this section is the design. Nothing is sent by today's build. Accepted decisions D88 to D91 narrow it: a note is sent with the word list only; a question the phone cannot answer goes with up to eight notes and their ages; health and money notes are never sent; numbers of six or more digits are blanked. The wording below is rewritten when cards 39 and 40 are built.*
 
 Only if you have entered an API key **and** left the hosted model switched on:
 

@@ -1,5 +1,7 @@
 # Plan review
 
+*Status note, 2026-11-24:* written on 2026-11-11 and only partly updated since. What is built and what is open is in `docs/HANDOFF.md`; later decisions are in `docs/DECISIONS.md`. Its first week has passed.
+
 2026-11-11. An independent read of the whole plan after folding in revision 2 (trips, pictures, watches, diagnostics, permission switches, the storage decision) and revision 3 (providers and tiers, explanation cards, sensitive content, picture flows in both directions, barcodes). It says what was found, what was changed and why, what was left alone, and what to do in the first week.
 
 Nothing in this review was tested on a phone. Where it leans on a fact from the web, the fact was read by a research helper on the day and is marked in the document that uses it.

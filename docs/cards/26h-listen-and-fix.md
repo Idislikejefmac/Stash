@@ -1,5 +1,7 @@
 # 26h · On a note: listen, fix the words, write it out again, remove the recording
 
+*Status 2026-11-24:* Installed and checked on the phone in part (2026-11-24); see the log. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first. Part of the card 26 split ([index](26-voice-notes-with-audio.md), D77, D80, D82).
 
 ## Goal

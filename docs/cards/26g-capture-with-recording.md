@@ -1,5 +1,7 @@
 # 26g · The capture screen records: the switch-over, the quick-note path, and the one switch
 
+*Status 2026-11-24:* Installed 2026-11-13 and in daily use. The fixes of 2026-11-16 and the open phone steps are in the log and the handoff. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first. Part of the card 26 split ([index](26-voice-notes-with-audio.md), D77, D82). Where 00-READ-FIRST says audio is never stored, this card wins.
 
 **Status: built 2026-11-13, JVM only** (953 unit tests pass in both build configurations, with and without the engine AAR, one skipped in each; 51 new; no schema change, no new dependency). **Nothing was installed on the phone and no adb command was sent: every "Real phone" check below is still to do.** Route R1 (check C2 passed): `LOCKED_MIC_DEFAULT` is `OK`. See "What was built, and what differs" at the end, and `docs/EXPERIMENT_LOG.md`, "Card 26g", for the owner's steps.

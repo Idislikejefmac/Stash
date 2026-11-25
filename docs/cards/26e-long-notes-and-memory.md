@@ -1,5 +1,7 @@
 # 26e · Long notes: keeping the engine inside the memory guide
 
+*Status 2026-11-24:* Installed. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first. Part of the card 26 split ([index](26-voice-notes-with-audio.md), D81, D82).
 **Status: built 2026-11-12, JVM only** (770 unit tests pass in both build configurations, with and without the engine AAR, one skipped in each; 17 new; no schema change, no new dependency). Nothing was installed on the phone: the memory measurement, the ramble's score and the outcome M1, M2 or M3 wait for the owner, so `DEFAULT_PACK_ORDER` still holds D82's proposal (base first). See "What was built, and what differs" at the end.
 

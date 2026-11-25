@@ -1,5 +1,7 @@
 # 23 · Explanation cards and the "What leaves my phone" screen
 
+*Status 2026-11-24:* Installed and checked on the phone in part (2026-11-24). (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 ## Goal

@@ -1,5 +1,7 @@
 # 26f · Writing recordings out: the transcription pass, its states, retries, and the screen-off check
 
+*Status 2026-11-24:* Installed; check C1 passed on one screen-off run. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first. Part of the card 26 split ([index](26-voice-notes-with-audio.md), D77, D81, D82).
 
 **Status: built 2026-11-12, JVM only** (805 unit tests pass in both build configurations, with and without the engine AAR, one skipped in each; 35 new; no schema change, no new dependency). Nothing was installed on the phone: **check C1 has not been run**, so `TranscriptionWorkShape.OUTCOME` is J1, as the card says to start. See "What was built, and what differs" at the end, and `docs/EXPERIMENT_LOG.md`, "Card 26f", for the owner's steps.

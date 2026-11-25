@@ -1,5 +1,7 @@
 # 29 · Quoted answers, an honest "no note", and no confident wrong answer
 
+*Status 2026-11-24:* Committed and installed; partly checked on the phone 2026-11-24, which found three noise problems (see the experiment log). (An older status line below is as of its own date.)
+
 **Status: built 2026-11-24 (JVM only; the phone check is still to do). See "What was built, and what differs" at the end.** Design: [UNDERSTANDING_DESIGN.md](../UNDERSTANDING_DESIGN.md) sections 5 and 6; decision D87. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 | | |

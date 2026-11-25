@@ -1,5 +1,7 @@
 # 28 · Word search repairs: weighting, stemming, dates in questions
 
+*Status 2026-11-24:* Committed and installed; checked on the phone with typed questions 2026-11-24 (see the experiment log). (An older status line below is as of its own date.)
+
 **Status: built 2026-11-24 (JVM only; the install check comes with card 29). See "What was built, and what differs" at the end.** Design: [UNDERSTANDING_DESIGN.md](../UNDERSTANDING_DESIGN.md) section 5. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 | | |

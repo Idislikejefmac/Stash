@@ -1,5 +1,7 @@
 # 26k · Recordings: the explanation card and what the "What leaves my phone" screen says
 
+*Status 2026-11-24:* Installed and checked on the phone in part (2026-11-24). (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first. Part of the card 26 split ([index](26-voice-notes-with-audio.md), D67, D82).
 
 ## Goal

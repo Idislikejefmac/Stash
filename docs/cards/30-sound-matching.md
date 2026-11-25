@@ -1,5 +1,7 @@
 # 30 · Names that sound alike: finding "Dune" in "doon"
 
+*Status 2026-11-24:* Committed and installed; phone check open. (An older status line below is as of its own date.)
+
 **Status: built 2026-11-24 (JVM only; nothing run on the phone). See "What was built, and what differs" at the end.** Design: [UNDERSTANDING_DESIGN.md](../UNDERSTANDING_DESIGN.md) section 5. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 | | |

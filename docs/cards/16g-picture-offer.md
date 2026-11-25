@@ -1,5 +1,7 @@
 # 16g · Note first: the quiet "Add a picture?" offer
 
+*Status 2026-11-24:* Installed; the offer on the Saved screen was fixed 2026-11-16 and is still to be seen. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first. Part of the card 16 split ([index](16-share-and-pictures.md)).
 
 **Status: built 2026-11-12, JVM only** (632 unit tests pass, 22 new; no schema change, no new dependency). Nothing was installed on the phone: the phone checks wait for the owner. See "What was built, and what differs" at the end.

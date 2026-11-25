@@ -1,5 +1,7 @@
 # 06 · Reminders: the daily digest, the weekly review, the budget, and backing off
 
+*Status 2026-11-24:* First pass built (`reminders/`, `domain/DigestPlanner.kt`); no phone result is recorded for it. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 ## Goal

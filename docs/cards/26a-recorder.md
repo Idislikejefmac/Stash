@@ -1,5 +1,7 @@
 # 26a · The recorder: our own microphone capture, when to stop, and the locked-phone check
 
+*Status 2026-11-24:* Installed; check C2 passed 2026-11-13. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first. First card of the card 26 split ([index](26-voice-notes-with-audio.md), DECISIONS.md D77, D82). Where this card and 00-READ-FIRST disagree about audio being stored, this card wins: D77 reopened that rule.
 
 **Status: built 2026-11-12, JVM only** (657 unit tests pass, 25 new; no schema change, no new dependency). Nothing was installed on the phone: checks C2 and the other phone checks wait for the owner. See "What was built, and what differs" at the end.

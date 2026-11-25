@@ -1,5 +1,7 @@
 # 27 · The scorecard: the probe becomes a permanent test
 
+*Status 2026-11-24:* Committed. Needs no phone. (An older status line below is as of its own date.)
+
 **Status: built 2026-11-24 (JVM only; the card needs no phone). See "What was built, and what differs" at the end.** Design: [UNDERSTANDING_DESIGN.md](../UNDERSTANDING_DESIGN.md) section 12. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 | | |

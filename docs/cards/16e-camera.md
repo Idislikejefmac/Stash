@@ -1,5 +1,7 @@
 # 16e · A camera inside Stash
 
+*Status 2026-11-24:* Installed; passed the guided phone check of 2026-11-13 after a crop fix. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first. Part of the card 16 split ([index](16-share-and-pictures.md)).
 
 **Status: built 2026-11-12, JVM only** (581 unit tests pass, 52 new; no schema change; one new dependency family, CameraX 1.6.2). Nothing was installed on the phone: the phone checks, including the lock-screen spike, wait for the owner. See "What was built, and what differs" at the end.

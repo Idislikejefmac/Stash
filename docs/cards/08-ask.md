@@ -1,5 +1,7 @@
 # 08 · Asking: the router, read-only tools, and a bounded tool loop
 
+*Status 2026-11-24:* Pass 1 installed; checked on the phone in part 2026-11-13. Cards 28 to 30 have since changed asking. (An older status line below is as of its own date.)
+
 **Status: pass 1 built 2026-11-12, JVM only** (902 unit tests pass, 47 new, with and without the speech engine AAR; schema version 5, adding `answer_trace`; no new dependency; no network code). Pass 2 (section D, the tool loop, and read-aloud) is not built: it needs card 04's client. Nothing was installed on the phone: the migration and the phone checks wait for the owner. See "What was built, and what differs" at the end.
 
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first.

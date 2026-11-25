@@ -1,6 +1,6 @@
 # Understanding and finding: a focused redesign
 
-Written 2026-11-24. **Status: accepted by the owner 2026-11-24 (all nine choices as recommended); nothing here is built yet.** The decisions are D85 to D94 in [DECISIONS.md](DECISIONS.md). The cards that build it are [27](cards/27-understanding-scorecard.md) to [41](cards/41-spike-small-model-on-phone.md). Where the text below says "proposed", read it as accepted.
+Written 2026-11-24. **Status: accepted by the owner 2026-11-24 (all nine choices as recommended). Cards 27 to 31 are built (PC tests; installed 2026-11-24, phone check open); cards 32 to 41 are not built. The audit figures below describe the code before them.** The decisions are D85 to D94 in [DECISIONS.md](DECISIONS.md). The cards that build it are [27](cards/27-understanding-scorecard.md) to [41](cards/41-spike-small-model-on-phone.md). Where the text below says "proposed", read it as accepted.
 
 This page covers two things only: how Stash **understands** a note, and how it **finds and words an answer**. Capture, recordings, pictures, reminders, backup, the app lock and encryption are unchanged.
 

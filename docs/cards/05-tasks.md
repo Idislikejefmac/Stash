@@ -1,5 +1,7 @@
 # 05 · Tasks: lifecycle, closing by speaking, and "What should I handle?"
 
+*Status 2026-11-24:* Built, and part of the installed app. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 ## Goal

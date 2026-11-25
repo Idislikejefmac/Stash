@@ -1,5 +1,7 @@
 # Design: a capture-anything voice inbox (working name "Stash")
 
+*Status note, 2026-11-24:* written on 2026-11-11 and only partly updated since. What is built and what is open is in `docs/HANDOFF.md`; later decisions are in `docs/DECISIONS.md`. How notes are understood and found is now in `docs/UNDERSTANDING_DESIGN.md`; voice notes keep their recordings (D77).
+
 **Revisions 2 and 3, written 2026-11-11**, extend revision 1 of the same day (kept at [archive/DESIGN-rev1-2026-11-11.md](archive/DESIGN-rev1-2026-11-11.md)). They add trips and a leaving list, pictures and codes, watches, diagnostics, a storage decision, capability switches and tiers, a choice of model provider, and one "Private" mark for sensitive things. Sections 1–15 are revision 1 with the changes marked *(rev 2)* or *(rev 3)*; sections 16–23 are new. An independent review of the whole plan is in [PLAN_REVIEW.md](PLAN_REVIEW.md).
 
 Revision 1 replaced the first design of 2026-11-10, which is kept unchanged at [archive/DESIGN-v1-2026-11-10.md](archive/DESIGN-v1-2026-11-10.md). The first design is still the reference for the three-phone material (flip-phone cover screens, per-phone triggers, family installs), which is deferred, not thrown away.

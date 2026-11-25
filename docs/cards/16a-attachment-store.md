@@ -1,5 +1,7 @@
 # 16a · Attachments: the table, the encrypted file store, delete and the sweep
 
+*Status 2026-11-24:* Installed and checked on the phone. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first. This is the first card of the card 16 split ([index](16-share-and-pictures.md), DECISIONS.md D79).
 
 **Status: built 2026-11-12, JVM only** (423 unit tests pass, 29 new; schema version 3). Nothing was installed on the phone: the phone checks wait for the owner. See "What was built, and what differs" at the end.

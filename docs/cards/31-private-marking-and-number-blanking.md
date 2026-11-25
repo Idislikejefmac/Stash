@@ -1,5 +1,7 @@
 # 31 · Phone numbers are not secrets by themselves; long numbers are blanked before anything is sent
 
+*Status 2026-11-24:* Committed and installed; typed notes checked on the phone 2026-11-24 (spoken numbers not tried). (An older status line below is as of its own date.)
+
 **Status: built 2026-11-24 (JVM only; the phone check is still to do). See "What was built, and what differs" at the end. The owner accepted (2026-11-24) decision 3 in [UNDERSTANDING_DESIGN.md](../UNDERSTANDING_DESIGN.md) (D90).** Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 | | |

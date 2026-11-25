@@ -1,5 +1,7 @@
 # 16c · Share to Stash and the "Anything to add?" screen
 
+*Status 2026-11-24:* Installed; passed the guided phone check of 2026-11-13. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first. Part of the card 16 split ([index](16-share-and-pictures.md)).
 
 **Status: built 2026-11-12, JVM only** (new tests listed below; no schema change, no new dependency). Nothing was installed on the phone: the phone checks wait for the owner. See "What was built, and what differs" at the end.

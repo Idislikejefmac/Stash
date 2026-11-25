@@ -1,5 +1,7 @@
 # Features considered
 
+*Status note, 2026-11-24:* written on 2026-11-11 and only partly updated since. What is built and what is open is in `docs/HANDOFF.md`; later decisions are in `docs/DECISIONS.md`. The "Proto." column is out of date.
+
 Revisions 2 and 3, 2026-11-11. Revision 1's list is the base; the first version (three households) is at [archive/FEATURES-v1-2026-11-10.md](archive/FEATURES-v1-2026-11-10.md).
 
 **Rank.** **Must** = the owner cannot rely on it daily without this. **Should** = planned, has a card, can slip. **Later** = worth doing once use shows the need. **Won't** = decided against, with the reason.

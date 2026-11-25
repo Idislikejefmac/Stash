@@ -1,5 +1,7 @@
 # 07 · Readings and subject pages
 
+*Status 2026-11-24:* Pass 1 installed; grouping and history checked on the phone 2026-11-13. (An older status line below is as of its own date.)
+
 **Status: pass 1 built 2026-11-12, JVM only** (855 unit tests pass, 50 new; no schema change, no new dependency). Pass 2 (section C, rhythm, CSV) is not built. Nothing was installed on the phone: the phone checks wait for the owner. See "What was built, and what differs" at the end.
 
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first.

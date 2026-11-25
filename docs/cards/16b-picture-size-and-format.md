@@ -1,5 +1,7 @@
 # 16b · Picture size and format: the smallest legible copy
 
+*Status 2026-11-24:* Installed; passed the guided phone check of 2026-11-13. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first. Part of the card 16 split ([index](16-share-and-pictures.md)).
 
 **Status: built 2026-11-12, JVM only** (446 unit tests pass, 23 new; no schema change). Nothing was installed on the phone: the phone checks wait for the owner. See "What was built, and what differs" at the end.

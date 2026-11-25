@@ -1,5 +1,7 @@
 # Questions only the owner can answer
 
+*Status note, 2026-11-24:* written on 2026-11-11 and only partly updated since. What is built and what is open is in `docs/HANDOFF.md`; later decisions are in `docs/DECISIONS.md`. Some questions have since been answered; for Q17, the owner now has API credit and a key (not yet used).
+
 Revisions 2 and 3, 2026-11-11. **Start with the three under "This week".** Then revision 2 and 3's questions (Q30 onward), then revision 1's (Q17–Q29), each with a recommendation, what it blocks, and what happens if it is left unanswered. The first design's questions follow, each marked **ANSWERED**, **DEFERRED**, **OBSOLETE**, **REVISED** or **STILL OPEN**; their original text is unchanged. Write an answer under a question and date it.
 
 

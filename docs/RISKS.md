@@ -1,5 +1,7 @@
 # Risks: assumptions that could sink the design, and a cheap test for each
 
+*Status note, 2026-11-24:* written on 2026-11-11 and only partly updated since. What is built and what is open is in `docs/HANDOFF.md`; later decisions are in `docs/DECISIONS.md`. Some risks have since been measured; see the experiment log.
+
 Revisions 2 and 3, 2026-11-11, add R21–R35 and re-rank. Revision 1's risks R11–R20 keep their numbers and text, with card numbers updated. The first version (three phones) is kept at [archive/RISKS-v1-2026-11-10.md](archive/RISKS-v1-2026-11-10.md); its risks R1–R10 are listed at the end with what became of them. New risks are numbered from R11 so that old references still mean what they meant.
 
 Each risk has a **spike**: a small experiment with a pass or fail result, written into [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md). Risks are ordered by how much of the new design falls if the assumption is wrong.

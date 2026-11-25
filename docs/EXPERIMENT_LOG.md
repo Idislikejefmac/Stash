@@ -1124,7 +1124,7 @@ Bars in `eval/bars.json`: W 0 in all three sets with no question named (never to
 
 Held-out independence, to be honest about it: the builder saw the held-out misses listed in card 28's report before writing the rules, including two never-noted ones. Rules and values were chosen on the other cases, but the held-out W of 0 is weaker evidence than it looks. The owner's own questions are the real test.
 
-**Phone check, still to do (cards 28 and 29).** One step at a time, each verified over adb before the next.
+**Phone check steps (cards 28 and 29).** Partly done: see "Cards 28, 29 and 31: phone check" below. One step at a time, each verified over adb before the next.
 
 1. Make a safety copy of the notes.
 2. Install the debug build over the top (never uninstall). Open the app; the old notes are listed.
@@ -1174,4 +1174,34 @@ The one change is q054 "What's the plumber's number?" (n005 is no longer Private
 
 Bars raised in `eval/bars.json`: probe A 35, A+B 44, top three 55, private right 60, missed 3; total A+B 63, top three 76, private right 120, missed 24. Held-out unchanged. Full suite: 1153 tests, 0 failed, 2 skipped (23 new).
 
-**Phone check, still to do** (card 31 "Real phone"): say "The plumber is Rick, his number is five five five, zero one four two" and "Private note the gate code is 4 4 7 1"; ask "What's the plumber's number?". Expected: the first is found and is not Private; the second is Private. Also: if the phone holds notes marked Private before this card only for a phone number, the Notes tab shows "N private notes look like phone numbers. Review"; nothing changes until a note is ticked and "Make the ticked notes ordinary" is tapped.
+**Phone check steps** (typed version done: see the section below) (card 31 "Real phone"): say "The plumber is Rick, his number is five five five, zero one four two" and "Private note the gate code is 4 4 7 1"; ask "What's the plumber's number?". Expected: the first is found and is not Private; the second is Private. Also: if the phone holds notes marked Private before this card only for a phone number, the Notes tab shows "N private notes look like phone numbers. Review"; nothing changes until a note is ticked and "Make the ticked notes ordinary" is tapped.
+
+## Cards 27 to 31: installed on the phone (2026-11-24, S25 Edge, wireless adb, build 1b863f4)
+
+Full unit run before it: 1153 tests, 0 failed, 2 skipped. Safety copy first (`C:\jeffsource\stash-safety-31`): integrity check ok, database version 5, 107 captures, 102 records, 77 attachments, 39 revisions, 4 notes Private by the owner's own words. `installDebug` over the top at 20:06; no schema change.
+
+- ⏳ Not yet checked: the phone was locked after the install. To check: notes still all there, no crash, then the steps under "Card 29" and "Card 31" above.
+
+## Cards 28, 29 and 31: phone check (2026-11-24, S25 Edge, build 1b863f4, driven over adb by the assistant)
+
+The owner unlocked the phone. Questions were typed, not spoken. Four invented test notes were typed and deleted afterwards. No real note text is recorded here.
+
+| | Check | Result |
+| --- | --- | --- |
+| ✅ | Notes after the install over the top | Same counts as the safety copy (107 captures, 102 records, 77 attachments); database integrity ok; no crash in the log |
+| ✅ | A question about something never noted | No answer asserted: "I couldn't find a note that clearly answers that. Closest:" |
+| ✅ | "Where are my glasses?" | The right place, with the quote, age and day |
+| ✅ | Put it in A, then moved it to B (typed) | Headline gives A; the newer note about B is quoted under it. The "moved" note was filed `other` (the known limit; cards 33 and 34) |
+| ✅ | Typed plumber note with a phone number | Not Private; the question about the number quotes it |
+| ✅ | Typed "Private note the gate code is ..." | Private (SAID); the question shows it only as a count of private matches |
+| ✅ | "N private notes look like phone numbers" | Not shown (no existing note qualifies) |
+| ✅ | After deleting the test notes | 101 live captures as before; the 4 Private notes unchanged |
+| ✅ | Screen timeout | Was still 600000; restored to 300000 |
+
+**Problems found (not fixed):**
+
+1. **A match in a picture's text is shown as the note's spoken words.** A note with an attached picture was offered as "Closest" for two unrelated questions (the never-noted one and the gate code one). For the first, the index matched a word that is only in the picture's text; the answer quotes only what was said, so the match makes no sense to the reader.
+2. **Newer-mention noise:** for the glasses question, two newer notes that only say "glass" (another meaning) were quoted as mentioning "your glasses". The stemmer treats the two alike.
+3. **A weak "Also:" line:** under the correct plumber quote, a long unrelated note was added.
+
+Not checked: spoken questions, tapping a source line, "Why this answer?" for the newer-note step, the largest text size, the sound-alike offer.

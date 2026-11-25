@@ -1,5 +1,7 @@
 # Providers and capability tiers
 
+*Status note, 2026-11-24:* written on 2026-11-11 and only partly updated since. What is built and what is open is in `docs/HANDOFF.md`; later decisions are in `docs/DECISIONS.md`. No hosted model is called by the current build; D88 to D94 amend what would be sent.
+
 Revision 3, 2026-11-11. Who can do the "understanding" work for the app, what the app is like with each, and what every feature needs.
 
 **How far to trust this page.** Provider facts were read from the providers' own pages on 2026-11-11 by a research helper whose page reader summarises what it fetches; they are marked **high** (provider's page read), **medium** (search result or a secondary source) or **low** (could not be verified). Several providers' documentation was visibly mid-change that week (model names, request shapes), and two of OpenAI's own pages disagreed about prices. **Nothing here has been run.** Before building an adapter or quoting a price to anyone, read the live page. Card 22 says which.

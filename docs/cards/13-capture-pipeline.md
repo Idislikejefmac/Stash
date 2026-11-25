@@ -1,5 +1,7 @@
 # 13 · Capture pipeline: save first, background extraction, private notes wired in, capability switches
 
+*Status 2026-11-24:* Built and in daily use. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 Split from the old card 03 in revision 2 (the pure half is [card 03](03-extraction-core.md)).

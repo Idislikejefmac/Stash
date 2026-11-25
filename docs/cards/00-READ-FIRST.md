@@ -2,6 +2,8 @@
 
 Revision 3, 2026-11-11. Every card assumes you have read this page and nothing else. If a card and this page disagree, the card wins. If either disagrees with a result in `docs/EXPERIMENT_LOG.md`, the log wins: it records what the real phone did.
 
+*Added 2026-11-24:* where the project stands is in `docs/HANDOFF.md`. Cards 27 to 41 (D85 to D94, `docs/UNDERSTANDING_DESIGN.md`) change how notes are understood and found; card 32 adds the kinds `OPINION` and `WISH`. Rule 15: the owner has since allowed the lead session to commit a card once its tests pass; builders working for it still do not run git.
+
 **Card numbers are names, not the order.** Revisions 2 and 3 split two cards and added eleven; the existing numbers were kept so that references between cards stay true. The build order is in `README.md`. Retired cards are in `archive/` (see [ARCHIVE.md](ARCHIVE.md)); do not build from one unless a current card sends you there.
 
 ## What the app is
@@ -33,9 +35,9 @@ Trips built from notes are derived in the same way. Pictures and watch definitio
 2. **Do not add a dependency the card does not name** without writing the reason in your hand-back.
 3. **Save first.** A capture is written to the database before any model or rule looks at it. Nothing in understanding may delay or fail the save.
 4. **Privacy boundaries, enforced in code and tested:**
-   - Audio never leaves the phone and is never stored.
-   - Coordinates, timestamps and the phone's clock never leave the phone. The model is never told the date.
-   - Only note text may go to a hosted model (through the provider-neutral seam of card 04), and never for a capture marked sensitive. With it may go: the word list, names of known subjects and metrics, and titles of open tasks, all built from non-sensitive notes only.
+   - Audio never leaves the phone. A voice note's recording is kept only as the app's own encrypted file (D77, D82).
+   - Coordinates, timestamps and the phone's clock never leave the phone. The model is never told the date. (D89: with a question, each note's age in words may go, once card 40 is built.)
+   - Only note text may go to a hosted model (through the provider-neutral seam of card 04), and never for a capture marked sensitive. With it goes the word list only (D88, which narrows D45), every number of six or more digits blanked (D90, card 31), and nothing about the topics kept on the phone (D91).
    - Pictures never leave the phone. The text read from a picture leaves only if the owner turns on that one switch (card 16), and never for a sensitive capture. The app never inspects what a picture shows.
    - **Sensitive ("Private") means never sent anywhere**, a second unlock to see, and left out of reminders (even counts), suggestions, previews, spoken answers, reports and logs. Lookups take an explicit `includeSensitive` argument with no default; planners are never handed sensitive rows; only `PrivateContent { }` (card 02) decides whether private content is drawn.
    - A scanned code is text. The app never opens a link without a confirming tap and never acts on Wi-Fi, payment or sign-in codes (card 21).

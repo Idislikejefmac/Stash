@@ -1,5 +1,7 @@
 # 26d · The speech engine: the `Transcriber` seam, the Moonshine adapter, and where the model lives
 
+*Status 2026-11-24:* Installed; in daily use with Moonshine base. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first. Part of the card 26 split ([index](26-voice-notes-with-audio.md), D77, D78, D81, D82).
 
 **Status: built 2026-11-12, JVM and PC only** (753 unit tests pass with the engine AAR, and 753 without it with one skipped; 38 new; no schema change; the one new dependency is the sherpa-onnx 2.0.1 AAR the card names, kept outside the repository). Nothing was installed on the phone: the phone checks wait for the owner. See "What was built, and what differs" at the end.

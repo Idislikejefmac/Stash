@@ -1,5 +1,7 @@
 # 26b · The stored format: Opus while recording, the fallbacks, and reading it back
 
+*Status 2026-11-24:* Installed; check C3 passed 2026-11-13. (An older status line below is as of its own date.)
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first. Part of the card 26 split ([index](26-voice-notes-with-audio.md), D77, D82).
 
 **Status: built 2026-11-12, JVM only** (686 unit tests pass, 29 new; no schema change, no new dependency). Nothing was installed on the phone: E1/E2, the timings, and check C3 wait for the owner. **Opus is written by the app's own Ogg writer (E2) by default**, because the phone's Ogg muxer puts one packet on each page, which doubled the size measured in card 25. See "What was built, and what differs" at the end.
