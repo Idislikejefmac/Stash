@@ -9,8 +9,8 @@ A private voice-inbox Android app (`app.stash`) for the owner's Galaxy S25 Edge.
 
 | | State on 2026-11-24 |
 | --- | --- |
-| Branch | `card-26h`, HEAD `1b863f4`. Nothing has been pushed |
-| Unit tests | 1153 run, 0 failed, 2 skipped (run by the lead session, not only the agent). Skipped: `RealPackImportTest` (needs `STASH_REAL_PACK_ZIP`) and the probe-reproduces-audit test (router version has moved on) |
+| Branch | `card-26h` (see `git log`; the 2026-11-25 noise fixes are the newest code). Nothing has been pushed |
+| Unit tests | 1159 run, 0 failed, 2 skipped (run by the lead session, not only the agent). Skipped: `RealPackImportTest` (needs `STASH_REAL_PACK_ZIP`) and the probe-reproduces-audit test (router version has moved on) |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
 | On the phone | The `1b863f4` build, installed over the top 2026-11-24 20:06 after a safety copy (`C:\jeffsource\stash-safety-31`: integrity ok, database version 5, 107 captures, 102 records, 77 attachments, 4 notes Private because the owner said so; counted before the install) |
 | Checked on the phone | Cards 28, 29 and 31 with typed notes and questions, 2026-11-24: they behave as built; three noise problems found (`EXPERIMENT_LOG.md`, "Cards 28, 29 and 31: phone check"). Not checked: spoken questions, source-line tap, largest text, card 30's offer |
@@ -19,7 +19,7 @@ A private voice-inbox Android app (`app.stash`) for the owner's Galaxy S25 Edge.
 Built: cards 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a to 16g, 23, 26a to 26h, 26j, 26k, 27 to 31. Not built: 02, 04, 09 to 12, 14, 15, 16h to 16l, 17 to 22, 26i, 26l, 32 to 41. "Built" means tested on the PC; what has been seen on the phone is in the log.
 
 ## Next
-1. **Fix the three problems the phone check found** (picture-text matches shown as spoken words; "glass" counted as "glasses" in newer notes; weak "Also:" lines). Proposed to the owner, not yet approved.
+1. **Phone check of the three noise fixes** (built 2026-11-25, tests pass, **not yet installed**): picture matches are labelled and never the headline; "glass" no longer counts as "glasses" in newer notes; long notes holding half the question or less get no "Also:" line.
 2. **Card 32** (topics, opinions, wishes; database version 6, so a safety copy first), then 33 to 35. Builders are suggested on each card.
 3. Cards 36 to 38 (meaning search) start with a spike on the phone. D86 holds only if it passes.
 4. Cards 39 and 40 need the API key. Read "The API key" below first.

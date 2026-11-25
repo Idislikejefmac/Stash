@@ -135,6 +135,9 @@ data class AttachmentInfo(
     @ColumnInfo(name = "ocr_text") val ocrText: String?,
 )
 
+/** One picture's words, with its note. */
+data class PictureWords(@ColumnInfo(name = "capture_id") val captureId: String, val text: String)
+
 /** A number per note (card 08: its pictures). */
 data class CaptureCount(@ColumnInfo(name = "capture_id") val captureId: String, val count: Int)
 
@@ -587,6 +590,10 @@ interface AttachmentDao {
     /** Card 16f: the words read from a note's pictures, in order, for the search document. */
     @Query("SELECT ocr_text FROM attachment WHERE capture_id = :captureId AND ocr_text IS NOT NULL AND ocr_text != '' AND kind IN ('PHOTO','SCREENSHOT','SCAN') ORDER BY position, created_at, id")
     suspend fun ocrTexts(captureId: String): List<String>
+
+    /** [ocrTexts] for every note at once, for the lookups. */
+    @Query("SELECT capture_id, ocr_text AS text FROM attachment WHERE ocr_text IS NOT NULL AND ocr_text != '' AND kind IN ('PHOTO','SCREENSHOT','SCAN') ORDER BY capture_id, position, created_at, id")
+    suspend fun allOcrTexts(): List<PictureWords>
 
     /**
      * Card 16f: pictures of live notes that no reader has looked at yet (`ocr_engine` is null), the least recently

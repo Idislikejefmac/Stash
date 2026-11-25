@@ -10,7 +10,16 @@ import app.stash.domain.ReadingSession
  * A note an answer used, shown as one line under the headline (card 29). [age] and [date] ("Wed 18 Nov") say when the
  * note was said; both are made on the phone. Tapping it opens [captureId].
  */
-data class SourceNote(val id: String, val captureId: String, val title: String, val quote: String, val age: String, val date: String = "")
+data class SourceNote(
+    val id: String,
+    val captureId: String,
+    val title: String,
+    val quote: String,
+    val age: String,
+    val date: String = "",
+    /** Words of the question found only in this note's picture, so the quote does not show them. */
+    val inPicture: List<String> = emptyList(),
+)
 
 /** A line added under a headline about a newer note (card 29), with that note. */
 data class ExtraLine(val text: String, val source: SourceNote)
@@ -31,7 +40,7 @@ object AnswerWriter {
     const val LIST_GAVE_UP = "I couldn't work that out. Notes that match:"
     const val LIST_MARKED_WRONG = "Notes that match your words:"
 
-    fun source(n: NoteHit) = SourceNote(n.id, n.captureId, n.title, n.quote, n.age)
+    fun source(n: NoteHit) = SourceNote(n.id, n.captureId, n.title, n.quote, n.age, inPicture = n.inPicture)
 
     /** The words a source is quoted by: his quote, or the title of a note that has no words (a picture). */
     fun quoted(s: SourceNote): String = "\"${s.quote.trim().ifEmpty { s.title.trim() }}\""
@@ -39,8 +48,9 @@ object AnswerWriter {
     /** "6 days ago, Wed 18 Nov". */
     fun said(s: SourceNote): String = listOf(s.age, s.date).filter { it.isNotBlank() }.joinToString(", ")
 
-    /** "You said: "..." · 6 days ago, Wed 18 Nov". */
-    fun line(s: SourceNote, lead: String = "You said: "): String = "$lead${quoted(s)} \u00b7 ${said(s)}"
+    /** "You said: "..." · 6 days ago, Wed 18 Nov", then any words found only in its picture. */
+    fun line(s: SourceNote, lead: String = "You said: "): String = "$lead${quoted(s)} \u00b7 ${said(s)}" +
+        if (s.inPicture.isEmpty()) "" else " \u00b7 Found in its picture: ${s.inPicture.joinToString(", ")}"
 
     /** The quoted note and its two "Also:" lines. */
     const val QUOTED = 3

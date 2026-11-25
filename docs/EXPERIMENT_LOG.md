@@ -1205,3 +1205,9 @@ The owner unlocked the phone. Questions were typed, not spoken. Four invented te
 3. **A weak "Also:" line:** under the correct plumber quote, a long unrelated note was added.
 
 Not checked: spoken questions, tapping a source line, "Why this answer?" for the newer-note step, the largest text size, the sound-alike offer.
+
+## The three noise problems fixed (2026-11-25, JVM only, branch card-26h)
+
+Changes: see card 29, "Noise fixes after the phone check". Full suite: 1159 tests, 0 failed, 2 skipped (6 new, `AskNoiseTest`); `assembleDebug` passes. Scorecard marks unchanged: A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. A first version of the "Also:" rule (more than half of the question for every note) failed the bars with W 1 (q036). The corpus has no pictures, so the picture rule is tested only by unit tests. Not installed on the phone.
+
+Limits: a short unrelated note that shares one word can still appear under "Also:"; picture matches are still listed (now labelled), including under "Closest:".

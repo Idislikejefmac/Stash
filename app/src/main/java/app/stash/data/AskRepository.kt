@@ -30,6 +30,7 @@ class AskRepository(
         val captures = db.captures().live()
         val subjects = db.subjects().all().associateBy { it.id }
         val pictures = db.attachments().pictureCounts().associate { it.captureId to it.count }
+        val pictureWords = db.attachments().allOcrTexts().groupBy({ it.captureId }, { it.text })
         // A live record that another live record supersedes is history.
         val superseded = captures.flatMap { c -> c.records }.filter { it.record.deletedAt == null }
             .mapNotNull { it.record.supersedesRecordId }.toSet()
@@ -37,11 +38,12 @@ class AskRepository(
         for (c in captures) {
             val cap = c.capture
             val pics = pictures[cap.id] ?: 0
+            val read = pictureWords[cap.id]?.joinToString("\n").orEmpty()
             val live = c.records.filter { it.record.deletedAt == null }.sortedBy { it.record.seq }
             if (live.isEmpty()) {
                 if (cap.text.isBlank() && pics == 0) continue // a recording still waiting for its words
                 val text = cap.text.ifBlank { "A note with a picture" }
-                out += NoteRow(null, cap.id, null, text.take(80), cap.text, cap.text, cap.createdAt, pictures = pics, zone = cap.zone) to cap.sensitive
+                out += NoteRow(null, cap.id, null, text.take(80), cap.text, cap.text, cap.createdAt, pictures = pics, zone = cap.zone, pictureText = read) to cap.sensitive
                 continue
             }
             for (r in live) {
@@ -64,6 +66,7 @@ class AskRepository(
                     saidDateText = w?.saidDateText, returnedAt = w?.returnedAt,
                     volatility = item?.volatility ?: subject?.volatility,
                     happenedOn = rec.happenedOn, superseded = rec.id in superseded, pictures = pics, zone = cap.zone,
+                    pictureText = read,
                 ) to private
             }
         }

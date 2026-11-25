@@ -12,6 +12,7 @@ import app.stash.domain.Dbg
 import app.stash.domain.DbgCode
 import app.stash.domain.DbgComponent
 import app.stash.domain.ReadingQuestion
+import app.stash.domain.Searcher
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.coroutines.cancellation.CancellationException
@@ -84,6 +85,9 @@ class AskEngine(
          * held out.
          */
         const val CLEAR_SHARE = 0.50
+
+        /** A note of at most this many words may be an "Also:" line on half of the question or less. */
+        const val ALSO_SHORT_WORDS = 25
 
         /** At most this many notes are shown as the closest ones. */
         const val CLOSEST = 3
@@ -193,10 +197,18 @@ class AskEngine(
             }
             // One note clearly leads and holds every word asked, and no Private note might answer better. Not when only
             // a name was searched for and what was asked about it was left out.
-            gaveUp == null && found.covers && found.leads && hidden == 0 && route !is Route.Loans && route !is Route.About -> {
+            // Nor when the note holds a word only in its picture: his words alone would not show why.
+            gaveUp == null && found.covers && found.leads && found.hits.first().inPicture.isEmpty() && hidden == 0 &&
+                route !is Route.Loans && route !is Route.About -> {
                 kind = AskResult.Kind.QUOTE
-                heading = AnswerWriter.quote(found.hits).text
-                shown = found.hits.take(AnswerWriter.QUOTED)
+                // An "Also:" note holds some of what was asked in its own words: more than half of it, or else the note
+                // is short. A word or two met somewhere in a long note says little about it.
+                val also = found.hits.drop(1).filterIndexed { i, n ->
+                    val own = found.ownShares[i + 1]
+                    own > CLEAR_SHARE || (own > 0.0 && Searcher.tokens(n.quote).size <= ALSO_SHORT_WORDS)
+                }
+                shown = (found.hits.take(1) + also).take(AnswerWriter.QUOTED)
+                heading = AnswerWriter.quote(shown).text
                 how = "quote"
             }
             found.hits.isNotEmpty() && (found.covers || found.share >= CLEAR_SHARE) -> {

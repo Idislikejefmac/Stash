@@ -57,6 +57,8 @@ data class NoteRow(
     val pictures: Int = 0,
     /** The time zone the note was made in, when it was kept. */
     val zone: String? = null,
+    /** The words read from the note's pictures: searched, but never his own words. */
+    val pictureText: String = "",
 )
 
 /** What a lookup reads. Implemented over the repositories (`data/AskRepository`); tests may pass their own. */
@@ -92,6 +94,8 @@ data class NoteHit(
     val age: String,
     val place: String?,
     val hasPicture: Boolean,
+    /** Words of the question this note holds only in its picture's text, as asked. */
+    val inPicture: List<String> = emptyList(),
 ) {
     /** The id an answer's sources and the trace keep: the record's, or the capture's when there is no record. */
     val id: String get() = recordId ?: captureId
@@ -159,6 +163,8 @@ data class SearchFound(
     val leads: Boolean = false,
     /** Card 30: the words of the question that notes in [hits] or [near] were found to hold by sound. */
     val sounds: List<SoundMatch> = emptyList(),
+    /** Beside [hits]: the share of the question's word weight each note holds in its own words, not a picture's. */
+    val ownShares: List<Double> = emptyList(),
 )
 
 /** A newer note an answer must mention: [about] is the name it shares with the answer, or the task it says is done. */
@@ -201,6 +207,12 @@ class Lookups(
 
         /** Card 29: the first note is quoted as the answer only when it scores this many times the second. */
         const val LEAD_RATIO = 1.5
+
+        /**
+         * Words whose plural is another thing (spectacles are not a glass): a name holding one is mentioned only by a
+         * note that says it that way.
+         */
+        private val ONLY_PLURAL = setOf("glasses")
 
         /** Card 29: at most this many newer notes are added about one thing, and under one answer. */
         const val NEWER_PER_THING = 2
@@ -256,8 +268,8 @@ class Lookups(
         runCatching { LocalDate.parse(it).atTime(12, 0).atZone(zone()).toInstant().toEpochMilli() }.getOrNull()
     }?.coerceAtMost(n.capturedAt) ?: n.capturedAt
 
-    private fun hit(n: NoteRow) = NoteHit(
-        n.recordId, n.captureId, n.kind, n.title, n.quote, age(n.capturedAt), n.place ?: n.whereText, n.pictures > 0,
+    private fun hit(n: NoteRow, inPicture: List<String> = emptyList()) = NoteHit(
+        n.recordId, n.captureId, n.kind, n.title, n.quote, age(n.capturedAt), n.place ?: n.whereText, n.pictures > 0, inPicture,
     )
 
     private fun stems(s: String?): Set<String> = if (s.isNullOrBlank()) emptySet() else TaskText.stems(s)
@@ -304,10 +316,12 @@ class Lookups(
         val ranked = rank(rows, rows, read, words, kind, on, place, hasPicture, names)
         val first = ranked.rows.firstOrNull()
         val next = ranked.rows.indices.firstOrNull { ranked.rows[it].captureId != first?.captureId }
+        fun shown(n: NoteRow) = hit(n, ranked.inPicture[n].orEmpty())
         return SearchFound(
-            hits = ranked.rows.take(MAX_NOTES).map(::hit),
+            hits = ranked.rows.take(MAX_NOTES).map(::shown),
+            ownShares = ranked.ownShares.take(MAX_NOTES),
             dropped = ranked.dropped.size,
-            near = ranked.dropped.take(MAX_NOTES).map(::hit),
+            near = ranked.dropped.take(MAX_NOTES).map(::shown),
             share = ranked.shares.firstOrNull() ?: 0.0,
             covers = ranked.covers.firstOrNull() ?: false,
             sounds = (ranked.rows.take(MAX_NOTES) + ranked.dropped.take(MAX_NOTES)).flatMap { ranked.sounds[it].orEmpty() }.distinct(),
@@ -349,11 +363,17 @@ class Lookups(
             val from = rows.filter { it.captureId == thing.captureId }
             val since = from.firstOrNull()?.capturedAt ?: continue
             val subjects = from.flatMap { listOfNotNull(it.itemSubjectId, it.subjectId) }.toSet()
-            val wanted = thing.names.map { stems(bare(it)) }.filter { it.isNotEmpty() }
+            // Each name as its stems, with the words in it that must be said as they are.
+            val wanted = thing.names.map { name -> stems(bare(name)) to Searcher.tokens(name).filter { it in ONLY_PLURAL } }
+                .filter { it.first.isNotEmpty() }
             rows.filter { n -> n.captureId !in used && n.capturedAt > since }
                 .filter { n ->
                     listOfNotNull(n.itemSubjectId, n.subjectId).any { it in subjects } ||
-                        stems(listOfNotNull(n.captureText, n.title, n.quote, n.itemText).joinToString(" ")).let { have -> wanted.any(have::containsAll) }
+                        listOfNotNull(n.captureText, n.title, n.quote, n.itemText).joinToString(" ").let { text ->
+                            val have = stems(text)
+                            val said = Searcher.tokens(text).toSet()
+                            wanted.any { (all, asSaid) -> have.containsAll(all) && said.containsAll(asSaid) }
+                        }
                 }
                 .sortedByDescending { it.capturedAt }.distinctBy { it.captureId }
                 .take(minOf(NEWER_PER_THING, MAX_NEWER - out.size).coerceAtLeast(0))
@@ -389,7 +409,8 @@ class Lookups(
     suspend fun searchHolding(query: String, on: DateRange?, includeSensitive: Boolean, words: WordHits = wordHits()): List<NoteHit> {
         val rows = source.notes(includeSensitive)
         val ranked = rank(rows, rows, read(query), words, null, on, null, null)
-        return ranked.rows.filterIndexed { i, _ -> ranked.covers.getOrElse(i) { false } }.take(MAX_NOTES).map(::hit)
+        return ranked.rows.filterIndexed { i, _ -> ranked.covers.getOrElse(i) { false } }.take(MAX_NOTES)
+            .map { hit(it, ranked.inPicture[it].orEmpty()) }
     }
 
     /** A new cache of index lookups, for ranking one question more than once. */
@@ -418,6 +439,10 @@ class Lookups(
         val shares: List<Double> = emptyList(),
         val covers: List<Boolean> = emptyList(),
         val sounds: Map<NoteRow, List<SoundMatch>> = emptyMap(),
+        /** Beside [rows], like [shares], but counting only what the note's own words hold. */
+        val ownShares: List<Double> = emptyList(),
+        /** The question's words a note holds only in its picture's text, for the notes that do. */
+        val inPicture: Map<NoteRow, List<String>> = emptyMap(),
     )
 
     /**
@@ -465,6 +490,7 @@ class Lookups(
         val unfound = words.indices.filter { counts[it] == 0 }.toSet()
         val version = source.indexVersion()
         val sounds = mutableMapOf<NoteRow, List<SoundMatch>>()
+        val pictured = mutableMapOf<NoteRow, List<Int>>()
         val scored = candidates.mapNotNull { n ->
             val matched = words.indices.filter { holds(n, found[it]) }
             val heard = if (unfound.isEmpty()) emptyList() else names.mapNotNull { sound.find(it, unfound, n, version) }
@@ -476,6 +502,16 @@ class Lookups(
                 IN_TITLE to stemmed(listOf(n.title)),
                 IN_QUOTE to stemmed(listOf(n.quote)),
             )
+            if (n.pictureText.isNotBlank()) {
+                // A title made for a note with no words may come from the picture, so then it does not count as his.
+                val own = stemmed(
+                    listOf(n.captureText, n.quote, n.title.takeIf { n.captureText.isNotBlank() }, n.subjectName, n.itemText, n.place, n.whereText, n.personText) +
+                        n.itemNames + n.subjectAliases,
+                )
+                val picture = stemmed(listOf(n.pictureText))
+                val only = matched.filter { i -> own.none { it.startsWith(words[i].stem) } && picture.any { it.startsWith(words[i].stem) } }
+                if (only.isNotEmpty()) pictured[n] = only
+            }
             val score = matched.sumOf { i ->
                 val stem = words[i].stem
                 weights[i] * (fields.firstOrNull { (_, have) -> have.any { it.startsWith(stem) } }?.first ?: ELSEWHERE)
@@ -499,6 +535,11 @@ class Lookups(
             shares = ordered.map { o -> if (whole == 0.0) 0.0 else o.matched.sumOf { weights[it] } / whole },
             covers = ordered.map { it.matched.size == words.size },
             sounds = sounds,
+            ownShares = ordered.map { o ->
+                val own = o.matched - pictured[o.row].orEmpty().toSet()
+                if (whole == 0.0) 0.0 else own.sumOf { weights[it] } / whole
+            },
+            inPicture = pictured.mapValues { (_, l) -> l.map { words[it].said } },
         )
     }
 
@@ -634,7 +675,7 @@ class Lookups(
         if (about.isEmpty()) return null
         val byKind = about.groupBy { it.kind!! }
         val shown = about.firstNotNullOfOrNull { n -> n.subjectName?.takeIf { n.subjectId in ids } ?: n.itemNames.firstOrNull()?.takeIf { n.itemSubjectId in ids } } ?: bare(name)
-        return AboutSubject(shown, byKind.mapValues { it.value.size }, byKind.mapValues { e -> e.value.take(2).map(::hit) })
+        return AboutSubject(shown, byKind.mapValues { it.value.size }, byKind.mapValues { e -> e.value.take(2).map { hit(it) } })
     }
 
     // ---- capturesOn
@@ -656,6 +697,6 @@ class Lookups(
         val rows = source.notes(includeSensitive)
         val byRecord = rows.filter { it.recordId != null }.associateBy { it.recordId!! }
         val byCapture = rows.groupBy { it.captureId }
-        return ids.distinct().mapNotNull { id -> byRecord[id]?.let(::hit) ?: byCapture[id]?.firstOrNull()?.let(::hit) }
+        return ids.distinct().mapNotNull { id -> byRecord[id]?.let { hit(it) } ?: byCapture[id]?.firstOrNull()?.let { hit(it) } }
     }
 }

@@ -57,6 +57,12 @@ New kinds and their typed lookups (card 32). Meaning and sound search. The hoste
 - A date is shown on screen, never placed in a trace argument that could be sent later; the trace keeps ids.
 - The 1.5 ratio in item 2 is a starting value; tune on the non-held-out cases and write the value in the log.
 
+## Noise fixes after the phone check (2026-11-25, JVM only)
+
+- A word a note holds only in its picture's text is named on its line: `· Found in its picture: <word>` (new wording for the owner to review). Such a note is never the quoted headline.
+- A newer note mentions "glasses" only if it says "glasses" (`Lookups.ONLY_PLURAL`; other plurals still meet their singular).
+- An "Also:" line needs more than half of the question's weight in the note's own words, or some of it in a note of 25 words or fewer (`AskEngine.ALSO_SHORT_WORDS`). Requiring more than half for every note was tried and dropped: it made q036 (the movie question) confidently wrong by hiding the other movie note.
+
 ## What was built, and what differs
 
 Built 2026-11-24. Scores and the phone steps: `docs/EXPERIMENT_LOG.md`, "Understanding scorecard". No schema change, no new dependency, no model, nothing run on the phone.
