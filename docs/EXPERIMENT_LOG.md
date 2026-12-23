@@ -1217,3 +1217,15 @@ Installed over the top on the S25 Edge 2026-11-25 08:15: the app opens with no c
 ## 2026-12-23 · Card 42, the assistant that answers questions (PC only)
 
 1185 unit tests, 0 failed, 2 skipped; scorecard gate unchanged (A 39, W 0, I 0). Built against hand-written replies: no request has gone to the real service, and nothing has been on the phone. Not measured: real answers, cost, speed, how often the word check throws away a good answer.
+
+## 2026-12-23 · Card 42 against the real service (invented notes only)
+
+`:app:scoreAssistant`, Haiku 5.5, the 95 questions not held out. About $0.12 a full run, about $0.002 a question that reached the model. Speed not measured.
+
+| Run | A | B | C | M | N | P | W | Thrown away by the checks |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Instructions a1 | 44 | 17 | 11 | 14 | 3 | 5 | 1 | 31 (27 words), 3 turn limit |
+| Instructions a2 (no remarks about what notes lack) | 58 | 7 | 12 | 10 | 3 | 5 | 0 | 18 (17 words), 2 turn limit |
+| a2 replies, word check narrowed to names, numbers and "not" (measured by replay, **not adopted**) | 69 | 5 | 4 | 8 | 3 | 5 | 1 | 6, 2 turn limit |
+
+The rejected answers read were mostly right: ordinary rewording ("jackets" for "coats"). The one W in the narrowed run adds "You did not like Severance" to "What shows do I like?", true but listed by the corpus as unwanted. The narrowed check would let through a wrong ordinary word that is in no note; D89 asks for every content word, so the owner decides.

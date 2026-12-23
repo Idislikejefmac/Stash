@@ -259,7 +259,7 @@ class AssistantLoopTest {
         val s = r.sources.single()
         assertEquals("Alvarinho from the corner shop", s.quote); assertEquals(w.captureId, s.captureId); assertEquals("Sat 24 Oct", s.date)
         val t = trace()
-        assertEquals(TraceRoute.LOOP, t.route); assertEquals(TraceOutcome.ANSWERED, t.outcome); assertEquals("a1", t.promptVersion)
+        assertEquals(TraceRoute.LOOP, t.route); assertEquals(TraceOutcome.ANSWERED, t.outcome); assertEquals("a2", t.promptVersion)
         assertTrue("a note sent but not cited is named, so a purge finds it", t.sourceIds.contains(other.captureId))
         assertEquals(listOf("model_recent", "model_open_items", "model_turn", "model_search", "model_turn"), TraceJson.parseSteps(t.stepsJson).map { it.lookup })
         val why = e.why(r.traceId)!!
@@ -286,7 +286,7 @@ class AssistantLoopTest {
         wine()
         val r = engine(scripted({ none })).ask("anything about a kayak trip with fish")
         assertEquals(ModelNote.NO_NOTE, r.model); assertEquals(WrittenBy.CODE, r.writtenBy)
-        assertNull(trace().errorCode); assertEquals("a1", trace().promptVersion)
+        assertNull(trace().errorCode); assertEquals("a2", trace().promptVersion)
     }
 
     @Test fun everyFailureShowsThePhonesResultAndRecordsItsCode() = runBlocking {
