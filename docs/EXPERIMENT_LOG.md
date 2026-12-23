@@ -1233,3 +1233,17 @@ The rejected answers read were mostly right: ordinary rewording ("jackets" for "
 ## 2026-12-23 · Card 42 audited (Fable, reading only) and five faults fixed (PC only)
 
 No path found by which a Private note or subject, a long number, picture text or location reaches a request. Fixed: spoken questions no longer go to the model; Cancel now stops a request that is still connecting; a stopped or timed-out request is counted by estimate (characters / 3); "Why this answer?" lists notes as sent only once a request went out; a badly pasted key is reported as refused. Left: dates in digits inside a note are blanked as long numbers. 1196 tests, 0 failed, 2 skipped; scorecard gate passes. Not checked on the phone: cancel and timeout on Android's own network code.
+
+## 2026-12-23 · Card 10, backup and restore, first part (PC only)
+
+Encrypted backup to a chosen folder, restore by merging, and a readable JSON file. 1234 unit tests, 0 failed, 2 skipped (38 new); `assembleDebug` passes. No database change, no new library (Tink licence text read: Apache-2.0).
+
+Shown by tests, with invented notes and real encrypted files: every backed-up table comes back identical on a second database, with pictures and recordings byte for byte under new keys; restoring twice changes nothing; a flipped byte, a cut file (also exactly between segments), a wrong code, an unrelated file, bad JSON and odd zip names are refused with nothing changed; a restore stopped by a full disk or a refused database write leaves the rows and files as they were; a failed, cut or spoiled copy leaves the earlier backups.
+
+Not on the phone: the folder picker and any real storage provider, the Keystore keeping the backup key, the blocked screenshot of the code, speed and memory with real amounts, playing a restored recording. No real note has been backed up yet, so the safety copy is still the only copy.
+
+## 2026-12-23 · Card 42 installed; card 10 test run by the lead
+
+Card 42 (`152e89c`) installed over the top on the S25 Edge from a clean copy of the code: opens, no crash, integrity ok, version 5, counts the same as the safety copy (136 captures, 130 records, 107 attachments; `stash-safety-42`). No key saved at install; no question asked yet.
+
+Card 10 pass 1, lead's rerun: the first full run had 1 failure, `PicturesOnNoteTest.aDeletedNotesPicturesAreNotInTheListAndComeBackWithTheNote` (expected 3 thumbnails, saw 1; the test does not wait for thumbnails to load). The class then passed 3 times and the full suite 1234 run, 0 failed, 2 skipped. Not fixed.

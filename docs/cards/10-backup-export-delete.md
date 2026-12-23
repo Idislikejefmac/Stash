@@ -83,3 +83,122 @@ Live sync between devices. Uploading to a server or to Home Assistant directly. 
 - Some storage providers revoke persisted folder permission or refuse background writes; a week of scheduled backups is the only real test.
 - The recovery code screen must not be capturable (`FLAG_SECURE`) and must never be logged.
 - Until this card is done, an uninstall destroys the notes. Say so in the hand-backs of earlier cards whenever an uninstall is suggested.
+
+## What was built, and what differs (2026-12-23)
+
+Built and tested on the PC only: section A (items 1, 2), section B pass 1 (items 3, 4, "Back up now" of 5, 6, "Make a new code" of 7) and item 9. **Nothing has been on the phone.** Database version unchanged (5). No new library: Tink came with card 16a.
+
+**Where:** `data/BackupTables.kt` (the registry, and reading and writing the tables as plain rows), `data/SettingsBackup.kt`, `backup/` (`ExportModel`, `SnapshotReader`, `Merge`, `RecoveryCode`, `BackupContainer`, `BackupArchive`, `Restorer`, `BackupFolder`, `BackupService`), `ui/backup/`, words in `domain/BackupWords.kt`. Settings has a button "Back up and restore" near the top.
+
+**In the backup:** 15 tables: the card's list plus `attachment` and `transcription`. **Not:** `search_fts` (rebuilt), `nudge_log`, `miss_log`, `app_event`, `answer_trace`. Settings except keys. One file entry per picture and recording; restored files get new names and keys. Tests fail if a table, column, enum or setting is on no list.
+
+**How data is kept safe**
+- Backup: the file is made inside the app, encrypted; opened again and read to its end; copied to the folder as a new file; read back and compared; only then are old ones deleted. A copy that was cut off is removed by the next backup.
+- Restore: the whole file is authenticated before the owner is asked; pictures and recordings are written as new files; then one database transaction makes every change. A stop before its end changes nothing. An unused file is removed at once, or by the daily sweep if the app was killed.
+- The reader refuses what the app could not live with: unknown columns or enum names, wrong types, a row too big for Android's 2 MB window, odd zip names.
+
+**Differs from the card**
+- **Merging follows the note, not each row.** Row by row, an old backup would put back the records of a note that was read again since, beside its new ones. Records the owner acted on are kept from both sides; revisions and earlier readings are added up.
+- **A note on this phone that was deleted for good before the backup was made goes to the bin**, not away, and only if it was not changed after that. The card says the marker wins; this leaves 30 days to undo. A note taken out of the bin beats its own old marker.
+- A picture that is a note's only content is never removed by a restore.
+- Two names for the same thing (a few notes made before restoring) become one, by the app's own naming rule, unless only one is Private.
+- **Settings are restored only on a phone with no notes.** Always-private words are always added. A restore can switch the hosted model off, never on.
+- **Only backups made with this phone's own code are deleted** when there are more than 5. The file has 8 plain bytes that name the key (a one-way mark), which also tell a wrong code from a damaged file.
+- An empty Stash is not backed up, so it cannot push out good backups.
+- The code is 56 characters, 14 groups of 4 (32 key bytes and a 3-byte check), with no I, L, O or U; I, L and O are read as 1, 1 and 0.
+- `stash.json` is the last entry in the zip, so it can say which files could not be read.
+- The JSON export has no pictures or sound (26j item 14) and cannot be used to restore. It goes through Android's "save as" screen, so no readable copy is made inside the app.
+- The code is shown and typed only in a window of its own that is always `FLAG_SECURE`, because the developer's screenshot switch (on, on the owner's phone) clears the main window's flag.
+- The prototype's "Export notes as text" stays until items 10 and 11.
+
+**Not built:** items 5 (weekly), 7 ("Show my recovery code"), 8, 10 to 15, the QR code, a restore button on a first-run screen (there is no such screen; it is in Settings). The screen says the code will not be shown again.
+
+**Limits**
+- Words and corrections have no dates: one removed here comes back from an older backup. For a correction both sides have, this phone's is kept.
+- Leaving the screen does not stop a backup or restore, but Android may kill the app in the background; then it has to be done again.
+- Which cloud drives let an app pick a folder is not known; Android's own Download folder is refused.
+
+**Phone checks to do, one step at a time:** set up and pick a folder; back up; the file is there and not readable; a screenshot of the code screen fails with the developer's switch on; restore the file on the same phone (nothing doubles, counts the same); the readable file saves; the same with a cloud folder. A restore on another phone, or on an emulator with invented notes, before anyone relies on it. **Do not uninstall Stash to test this.**
+
+### New wording for the owner to approve
+
+- Back up and restore
+- Back to Settings
+- If the phone is lost, your notes are not. Stash makes one locked file with all your notes, pictures and recordings, and puts it in a folder you choose.
+- Stash itself sends nothing. If the folder belongs to a cloud drive or a sync app, that app moves the file. Whoever stores it sees its size and date and nothing else.
+- Only your recovery code opens the file. Without the code nobody can open it, including you.
+- A folder that is only on this phone is lost with the phone. Copy the backup file somewhere else too.
+- Set up backup
+- Choose a folder
+- Choose another folder
+- Next, choose a folder for the backups.
+- Back up now
+- Include recordings in backups
+- Off: the words of your voice notes are backed up, but not the sound.
+- Stash keeps the newest 5 backups in the folder and deletes older ones made with the same code.
+- Make a new recovery code
+- Use this if you lost the code or someone saw it. Older backups still need the older code.
+- No backup yet.
+- Your recovery code
+- Write this down, or type it into your password manager. Keep it away from the phone. Stash will not show it again.
+- I have written it down
+- Check your code
+- Type the last 4 characters of the code.
+- That is not the last group. Look at what you wrote down.
+- Show the code again
+- Continue
+- Cancel
+- Your recovery code is set.
+- Get notes back
+- Adds the notes from a backup file to this phone. Notes already here stay, and a newer note is never replaced by an older one.
+- Restore from a backup file
+- Recovery code
+- Type the code that belongs to this backup. Spaces and small letters are fine.
+- Open the backup
+- Restore this backup?
+- Restore
+- It was made without recordings. Voice notes come back as words only.
+- Notes already on this phone stay.
+- Take your notes out
+- Save everything as a readable file
+- Anyone can read this file
+- The file is not locked. It holds all your notes, Private ones and places included. Anyone who gets it can read them. Pictures and recordings are not in it. It cannot be used to restore.
+- Save it anyway
+- Saved. Remember that anyone who gets the file can read it.
+- Backing up. Keep Stash open.
+- Opening the backup.
+- Restoring. Keep Stash open.
+- Saving the file.
+- Stash can't use that folder. Choose another one.
+- Backups are different: Stash puts one locked file in the folder you choose. It holds all your notes, pictures and recordings, Private ones included. If that folder belongs to a cloud drive, the drive's app sends the file on.
+- "Save everything as a readable file" saves all your notes, Private ones and places included, where you choose, not locked.
+- Folder: (name) / Folder: chosen
+- Last backup: 23 Dec 2026, 10:15.
+- The backup on 23 Dec 2026, 10:15 did not work. (then one of the sentences below)
+- Made on 23 Dec 2026, 10:15. It holds 3 notes, 1 picture and 2 recordings.
+- Backed up and checked: 3 notes, 1 picture and 2 recordings.
+- 1 picture or recording could not be read and is not in it. / 2 pictures or recordings could not be read and are not in it.
+- Done. 3 notes added. (then, when it applies:) 1 note updated from the backup. 2 notes already here. 1 note you deleted here was not brought back. 1 note here was deleted because you had deleted it before the backup. Your settings here were not changed.
+
+When something goes wrong:
+
+- Stash is still busy with another backup or restore. Try again soon.
+- There is no recovery code on this phone. Set up backup again.
+- Choose a folder first.
+- Stash can't reach the folder. Choose it again.
+- There are no notes to back up yet.
+- The file could not be written. There may not be enough space. Earlier backups are still there.
+- Stash checked the new backup and it was not right, so it was not kept. Earlier backups are still there.
+- This is not a Stash backup file.
+- This backup was made by a newer Stash. Update Stash first.
+- This code does not open this backup. Each backup needs the code it was made with.
+- This backup file is damaged or not complete. Nothing was changed. Try an older backup.
+- Stash can't use what is in this file. Nothing was changed. Try an older backup.
+- The file could not be read. Nothing was changed. Try again.
+- The file changed while it was being read. Nothing was changed. Try again.
+- There is not enough space on this phone. Nothing was changed.
+- The notes could not be saved. Nothing was changed. Try again.
+- The code should have 56 characters: 14 groups of 4.
+- The code has only letters and digits, and never the letter U.
+- One of the characters is wrong. Check the code against what you wrote down.
+- This phone could not store the code. Nothing was changed. Try again.

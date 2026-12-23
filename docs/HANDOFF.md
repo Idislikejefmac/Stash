@@ -4,7 +4,7 @@ Current state only. The entry point, with the rules and the document list, is [C
 
 ## Restart block (LANE_RULES section 8)
 1. **Written:** 2026-12-23, by the session that set up the rules; code at this commit (card 42 audit fixes).
-2. **Running:** nothing.
+2. **Running:** a Fable audit of card 10 (read-only).
 3. **Held for the owner:** push the branch (no line given yet); a window colour for `/back`.
 4. **Committed since the last handoff:** `777f5d0` (session rules, `/back`) and the audit fixes (this commit).
 5. **Next action:** safety copy of the notes once the phone is connected, then install card 42.
@@ -15,7 +15,7 @@ Current state only. The entry point, with the rules and the document list, is [C
 | | State on 2026-12-23 |
 | --- | --- |
 | Branch | `card-26h`; newest code is card 42 (the assistant, reading only). Nothing has been pushed. |
-| Unit tests | 1196 run, 0 failed, 2 skipped (rerun by the lead session); scorecard gate passes, marks unchanged. |
+| Unit tests | 1234 run, 0 failed, 2 skipped (lead rerun; one picture-list UI test failed once, see the log); scorecard gate passes, marks unchanged. |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
 | On the phone | Card 42 (`152e89c`), installed over the top 2026-12-23: opens, no crash, integrity ok, version 5, same counts before and after (136 captures, 130 records, 107 attachments). No key saved yet. Safety copy with recordings and pictures: `C:\jeffsource\stash-safety-42` |
 | Checked on the phone | Cards 28, 29 and 31 with typed notes and questions, 2026-11-24: they behave as built; three noise problems found (`EXPERIMENT_LOG.md`, "Cards 28, 29 and 31: phone check"). Not checked: spoken questions, source-line tap, largest text, card 30's offer |
@@ -25,13 +25,15 @@ Built: cards 42, 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a 
 
 ## Next
 Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replaces the old order of cards 32 to 41.
-1. Safety copy taken and card 42 installed (2026-12-23); log it in `EXPERIMENT_LOG.md`.
+1. Card 10 pass 1 (backup, restore, JSON export) is built, **not installed**: audit, fix, then install. Its new wording needs the owner's approval (in the card).
 2. Owner types the key (told what goes first); then check questions on the phone. Answer word check stays strict (D101).
-3. **Backup and restore** (card 10, step 0) and a phone try-out of exact reminders.
+3. A phone try-out of exact reminders. Card 10 later pass: delete everything, scheduled backup, QR, test restore, Markdown/CSV, privacy page.
 4. Step 2, the filer (database version 6): card to be written. Then actions, then one-button capture.
 5. Still unchecked: the three noise fixes installed 2026-11-25.
 
 ## Open questions and reviews for the owner
+- Card 42 wording "your chat subscription does not cover this" is out of date: Max and Ultra plans include monthly API credit.
+- Card 10: approve its wording; whether to add a "Copy code" button.
 - Card 42: spoken questions are now answered by the phone alone (card 43 would send them). Dates written in digits inside a note are blanked as long numbers.
 - Card 42's new wording: listed in its "What was built" section.
 - New wording to approve, listed in each card's "What was built, and what differs": cards 29, 30 and 31; the OWNER REVIEW sentences of cards 23 and 26k.

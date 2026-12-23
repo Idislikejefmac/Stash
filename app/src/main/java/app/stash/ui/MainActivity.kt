@@ -579,6 +579,12 @@ private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.N
         app.stash.ui.explain.LeavesMyPhoneScreen(leaves, onTurnEverythingOff = vm::turnEverythingOff, onClose = { showLeaves = false })
         return
     }
+    // Card 10: backup, restore and the readable file.
+    var showBackup by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (showBackup) {
+        app.stash.ui.backup.BackupScreen(vm.backup, onClose = { showBackup = false; vm.refreshAfterRestore() })
+        return
+    }
     // Card 23 item 3: turning on a switch that needs a permission shows the card first, then Android's dialog. If the
     // permission is refused, the card's state line says so and the switch stays off.
     var asking by remember { mutableStateOf<Capability?>(null) }
@@ -611,6 +617,11 @@ private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.N
         item {
             OutlinedButton(onClick = { showLeaves = true }, modifier = Modifier.heightIn(min = 56.dp).testTag("open-leaves-my-phone")) {
                 Text(app.stash.domain.LeavesMyPhone.TITLE)
+            }
+        }
+        item {
+            OutlinedButton(onClick = { showBackup = true }, modifier = Modifier.heightIn(min = 56.dp).testTag("open-backup")) {
+                Text(app.stash.domain.BackupWords.TITLE)
             }
         }
         item { Text("What Stash may use", style = MaterialTheme.typography.titleMedium) }

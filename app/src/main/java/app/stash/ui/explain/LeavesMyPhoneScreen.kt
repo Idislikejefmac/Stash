@@ -120,6 +120,8 @@ fun LeavesMyPhoneContent(model: LeavesModel, onTurnEverythingOff: () -> Unit, on
         }
         item { Bolded(LeavesMyPhone.NEVER_SENT) }
         item { Text(LeavesMyPhone.EXPORT_NOTE, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("export-note")) }
+        item { Text(app.stash.domain.BackupWords.LEAVES_NOTE, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("backup-note")) }
+        item { Text(app.stash.domain.BackupWords.LEAVES_EXPORT, style = MaterialTheme.typography.bodySmall) }
         item { Bolded(LeavesMyPhone.NOT_IN_CONTROL) }
         if (model.readerOn) item { Bolded(LeavesMyPhone.READER, Modifier.testTag("reader-paragraph")) }
         item { Bolded(LeavesMyPhone.NO_SERVER) }

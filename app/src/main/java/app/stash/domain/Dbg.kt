@@ -6,7 +6,7 @@ package app.stash.domain
  * log: events are rows in `app_event`, read back with `tools/peek.py events`.
  */
 
-enum class DbgComponent { CAPTURE, EXTRACT, CHECKS, PROJECT, HOOK, WORKER, SPEECH, OUTBOUND, TASK, UPKEEP, REMINDER, PICTURE, SHARE, CAMERA, OFFER, AUDIO, TRANSCRIBE, READING, ASK }
+enum class DbgComponent { CAPTURE, EXTRACT, CHECKS, PROJECT, HOOK, WORKER, SPEECH, OUTBOUND, TASK, UPKEEP, REMINDER, PICTURE, SHARE, CAMERA, OFFER, AUDIO, TRANSCRIBE, READING, ASK, BACKUP }
 
 enum class DbgCode {
     SAVED, UNDONE, STARTED, OK, FAILED, GAVE_UP, SKIPPED, DOWNGRADED, WRITTEN, THREW, RESCHEDULED, STORE_UNAVAILABLE,
@@ -70,6 +70,13 @@ enum class DbgCode {
      * Component OUTBOUND: an HTTP request that failed is MODEL_HTTP (n1 the status, 0 for no reply; n2 which try).
      */
     MODEL_TURN, MODEL_GAVE_UP, MODEL_HTTP,
+
+    /**
+     * Card 10 (component BACKUP): a backup written and checked is WRITTEN (n1 bytes, n2 notes, ms); a restore finished is
+     * RESTORED (n1 notes added, n2 notes updated, ms); a stop is FAILED (n1 the BackupFailure code). REPAIR_LEFT: the
+     * consistency check after a restore still found n1 things. Never the recovery code, the folder or a file name.
+     */
+    RESTORED, REPAIR_LEFT,
 }
 
 /** Where events go. The phone's implementation writes `app_event`; tests use a list. */

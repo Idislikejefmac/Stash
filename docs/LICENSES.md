@@ -17,7 +17,7 @@ Obligations that apply to every allowed licence: ship the licence text and copyr
 | AndroidX: core-ktx, activity-compose, lifecycle, Compose BOM, Material 3, Room, WorkManager | Apache-2.0 | not yet verified |
 | kotlinx-coroutines-android | Apache-2.0 | not yet verified |
 | Kotlin standard library | Apache-2.0 | not yet verified |
-| Tink `com.google.crypto.tink:tink-android:1.24.0` (added by card 16a, 2026-11-12), with protobuf shaded inside it, and its dependencies `androidx.annotation:annotation-jvm` 1.8.2, `com.google.code.findbugs:jsr305` 3.0.2, `com.google.code.gson:gson` 2.13.2, `com.google.errorprone:error_prone_annotations` 2.41.0 | Apache-2.0 (each POM on Maven Central names Apache 2.0, read 2026-11-12) | lead, not verified: only the POM licence fields were read, not the licence texts or NOTICE files |
+| Tink `com.google.crypto.tink:tink-android:1.24.0` (added by card 16a, 2026-11-12), with protobuf shaded inside it, and its dependencies `androidx.annotation:annotation-jvm` 1.8.2, `com.google.code.findbugs:jsr305` 3.0.2, `com.google.code.gson:gson` 2.13.2, `com.google.errorprone:error_prone_annotations` 2.41.0 | Apache-2.0 (each POM on Maven Central names Apache 2.0, read 2026-11-12) | **Tink verified 2026-12-23** (card 10, which uses it for the backup file; no new library): https://raw.githubusercontent.com/tink-crypto/tink-java/v1.24.0/LICENSE is the Apache License, Version 2.0, with no copyright line of its own; no NOTICE file is listed at the root of that release. Its dependencies: only the POM licence fields were read. Tink's text is not yet in the app's Open source notices, like the other libraries in this table |
 
 Test-only, not shipped: JUnit (EPL-1.0), Robolectric (MIT), org.json (JSON licence, test only), coroutines-test.
 
@@ -27,7 +27,7 @@ Test-only, not shipped: JUnit (EPL-1.0), Robolectric (MIT), org.json (JSON licen
 | --- | --- | --- | --- |
 | ML Kit text recognition, barcode scanning | 16, 21 | Google ML Kit terms: free, proprietary; usage reporting to Google (Q46) | partly verified 2026-11-12, https://developers.google.com/ml-kit/terms : the terms "incorporate and are subject to the Google APIs Terms of Service"; "The ML Kit APIs also send metrics about the performance and utilization of the APIs in your app to Google" and the app must tell its users so; no reverse engineering of the models. The page does not state fees or commercial terms; the Google APIs Terms of Service were not read |
 | CameraX | 16 | Apache-2.0 | not verified |
-| Tink (streaming AEAD) | 16 | Apache-2.0 | not verified |
+| Tink (streaming AEAD) | 16, 10 | Apache-2.0 | in the app since card 16a; see above |
 | SQLCipher for Android | 15, 14 | BSD-style community edition (Zetetic) | not verified |
 
 ## Speech engine candidates (card 25)

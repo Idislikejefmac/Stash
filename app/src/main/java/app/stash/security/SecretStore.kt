@@ -53,6 +53,22 @@ class SecretStore(context: Context) {
         null
     }
 
+    /**
+     * Card 10: store [value] on disk now and read it back. False means it could not be kept, and whatever was stored under
+     * [name] before is still there.
+     */
+    fun putAndCheck(name: String, value: String): Boolean {
+        val before = prefs.getString(name, null)
+        try {
+            put(name, value)
+            if (prefs.edit().commit() && get(name) == value) return true
+        } catch (e: Exception) {
+            // The Keystore refused; put back what was there.
+        }
+        prefs.edit().putString(name, before).commit()
+        return false
+    }
+
     private companion object {
         const val ALIAS = "stash_secret_key"
     }

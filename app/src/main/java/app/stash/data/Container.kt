@@ -22,6 +22,13 @@ import app.stash.domain.RecordKind
 import app.stash.domain.Structured
 import app.stash.domain.itemKey
 import app.stash.domain.toRecordKind
+import app.stash.backup.BackupPrefs
+import app.stash.backup.BackupService
+import app.stash.backup.SafDocument
+import app.stash.backup.SafFolder
+import app.stash.backup.SecretKeyVault
+import app.stash.triggers.NoteNotification
+import app.stash.ui.backup.BackupController
 import app.stash.capture.CaptureEntry
 import app.stash.capture.DirectSink
 import app.stash.capture.InboundSink
@@ -212,6 +219,10 @@ class Settings(context: Context, private val secrets: SecretStore) : SwitchStore
         nudge = if (on) nudge.copy(dailyOn = true, dailyAutoPaused = false, dailyResumedAt = now) else nudge.copy(dailyOn = false)
         if (on) pausedNoticePending = false
     }
+
+    /** Card 10: the owner's choices for a backup, and back from one. Never a key. */
+    fun forBackup(): Map<String, Any> = SettingsBackup.read(prefs)
+    fun fromBackup(values: Map<String, Any>, all: Boolean) = SettingsBackup.write(prefs, values, all)
 
     /** The key to use right now, or null if the hosted model is off or there is no key. */
     fun activeKey(): String? = if (hostedEnabled) apiKey?.takeIf { it.isNotBlank() } else null
@@ -637,6 +648,43 @@ class Container(private val app: Application) {
                 AnthropicAskModel(poster, { settings.activeKey() }, spend::add),
                 off = ::modelOff, now = { System.currentTimeMillis() }, zone = { java.time.ZoneId.systemDefault() },
             ),
+        )
+    }
+
+    /** Card 10: backup, restore and the JSON export. */
+    val backup: BackupService by lazy {
+        BackupService(
+            db = ::database,
+            attachments = { repo.attachments },
+            files = attachmentStore,
+            settings = settings,
+            vault = SecretKeyVault(SecretStore(app)),
+            prefs = BackupPrefs(app),
+            folderAt = { SafFolder(app.contentResolver, android.net.Uri.parse(it)) },
+            workDir = java.io.File(app.noBackupFilesDir, "backup"),
+            appVersion = version,
+            afterRestore = {
+                scheduler.enqueueNow()
+                transcriptionScheduler.requestNow()
+                reminders.scheduleAlarms()
+                reminders.replanSoon()
+                NoteNotification.sync(app, capabilities.isOn(Capability.CAPTURE_NOTIFICATION))
+            },
+        )
+    }
+
+    /** Card 10: its own scope, so leaving the screen does not stop a backup or a restore half way. */
+    val backupController: BackupController by lazy {
+        BackupController(
+            service = backup,
+            openFile = { uri ->
+                {
+                    // Providers fail in their own ways (a revoked permission is a SecurityException): all are "can't read it".
+                    try { app.contentResolver.openInputStream(android.net.Uri.parse(uri)) } catch (e: Exception) { null } ?: throw java.io.IOException("no stream")
+                }
+            },
+            createFile = { uri -> SafDocument(app.contentResolver, android.net.Uri.parse(uri)) },
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         )
     }
 

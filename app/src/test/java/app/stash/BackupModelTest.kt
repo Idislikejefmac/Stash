@@ -1,0 +1,449 @@
+package app.stash
+
+import app.stash.backup.BackupArchive
+import app.stash.backup.BackupContainer
+import app.stash.backup.BackupFailure.Why
+import app.stash.backup.RecoveryCode
+import app.stash.backup.RestoreResult
+import app.stash.backup.Restorer
+import app.stash.backup.Snapshot
+import app.stash.backup.SnapshotJson
+import app.stash.backup.SnapshotReader
+import app.stash.data.*
+import app.stash.domain.RecordKind
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.StringWriter
+
+/** Card 10 A and the container: what a backup holds, reading it back strictly, and merging it without losing anything. */
+@RunWith(RobolectricTestRunner::class)
+class BackupModelTest {
+    private val phones = mutableListOf<Phone>()
+    private fun phone(clock: FakeClock = FakeClock(1_800_000_000_000)) = Phone(clock).also { phones += it }
+    private val key = RecoveryCode.newKey()
+
+    @After fun tearDown() = phones.forEach { it.close() }
+
+    private suspend fun Phone.snapshot(tables: Map<String, List<Row>>? = null) =
+        Snapshot(schema = snapshots.schemaVersion, appVersion = "test", createdAt = clock.now(), tables = tables ?: snapshots.read())
+
+    private suspend fun Phone.backup(s: Snapshot? = null): ByteArray {
+        val out = ByteArrayOutputStream()
+        BackupArchive.write(s ?: snapshot(), db, repo.attachments, BackupContainer.encrypting(out, key))
+        return out.toByteArray()
+    }
+
+    private suspend fun Phone.restore(bytes: ByteArray): RestoreResult {
+        val r = Restorer(db, store, clock)
+        return r.restore({ bytes.inputStream() }, r.check({ bytes.inputStream() }, key))
+    }
+
+    private fun json(s: Snapshot) = StringWriter().also { SnapshotJson.write(s, it) }.toString()
+    private fun Phone.reader() = SnapshotReader(snapshots.columns(), snapshots.schemaVersion)
+
+    // ------------------------------------------------------------------ the registry
+
+    @Test fun everyTableIsBackedUpOrLeftOutOnPurpose() {
+        val db = phone().db
+        val tables = db.openHelper.readableDatabase.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { c ->
+            buildSet { while (c.moveToNext()) add(c.getString(0)) }
+        }.filterNot { it.startsWith("sqlite_") || it.startsWith("search_fts_") || it == "android_metadata" || it == "room_master_table" }.toSet()
+        assertTrue(tables.size >= 20)
+        assertEquals("a new table must be put on one of the two lists in BackupTables", tables, BackupTables.BACKED_UP.keys + BackupTables.NOT_BACKED_UP.keys)
+        assertTrue((BackupTables.BACKED_UP.keys intersect BackupTables.NOT_BACKED_UP.keys).isEmpty())
+    }
+
+    @Test fun everyColumnTravelsExceptTheNamedOnesAndEveryEnumIsKnown() {
+        val classes = mapOf(
+            "capture" to CaptureEntity::class, "extraction" to ExtractionEntity::class, "record" to RecordEntity::class, "task" to TaskEntity::class,
+            "whereabouts" to WhereaboutsEntity::class, "reading" to ReadingEntity::class, "metric" to MetricEntity::class, "subject" to SubjectEntity::class,
+            "place_location" to PlaceLocationEntity::class, "revision" to RevisionEntity::class, "tombstone" to TombstoneEntity::class,
+            "vocab_word" to WordEntity::class, "correction" to CorrectionEntity::class, "attachment" to AttachmentEntity::class,
+            "transcription" to TranscriptionEntity::class,
+        )
+        assertEquals(BackupTables.BACKED_UP.keys, classes.keys)
+        val columns = phone().snapshots.columns()
+        for ((table, k) in classes) {
+            val fields = k.java.declaredFields.filterNot { java.lang.reflect.Modifier.isStatic(it.modifiers) || it.isSynthetic }
+            fun snake(n: String) = n.replace(Regex("[A-Z]")) { "_" + it.value.lowercase() }
+            assertEquals(table, fields.map { snake(it.name) }.toSet() - BackupTables.LEFT_OUT[table].orEmpty(), columns.getValue(table).map { it.name }.toSet())
+            val enums = fields.filter { it.type.isEnum }.associate { f -> snake(f.name) to f.type.enumConstants!!.map { (it as Enum<*>).name }.toSet() }
+            assertEquals("enums of $table", enums, BackupTables.ENUMS[table].orEmpty())
+        }
+    }
+
+    // ------------------------------------------------------------------ there and back
+
+    @Test fun everythingComesBackOnAnotherPhoneWithOtherKeys() = runBlocking {
+        val a = phone(); a.fill()
+        val b = phone(FakeClock(1_900_000_000_000))
+        val bytes = a.backup()
+        val r = b.restore(bytes)
+        assertEquals(a.snapshots.read(), b.snapshots.read())
+        assertEquals("the one in the bin is not counted", 3, r.counts.notesAdded)
+        assertEquals(0, r.missingFiles)
+        assertEquals(0, r.problems)
+        assertTrue(r.firstNotes)
+        assertEquals(emptyList<Violation>(), b.repo.consistency.run())
+        for (id in listOf("a1", "a3")) assertArrayEquals(a.repo.attachments.openRecording(id).readBytes(), b.repo.attachments.openRecording(id).readBytes())
+        assertArrayEquals(a.repo.attachments.openBytes("a2").readBytes(), b.repo.attachments.openBytes("a2").readBytes())
+        assertFalse(a.db.attachments().get("a1")!!.fileKey.contentEquals(b.db.attachments().get("a1")!!.fileKey))
+        // Search works, the binned note is not found, Room can read every row, and the order of values is kept.
+        assertEquals(setOf("c1", "r1"), b.repo.index.search("kettle").map { it.docId }.toSet() + setOf("r1"))
+        assertEquals(listOf("c1"), b.repo.index.search("printed").map { it.docId })
+        assertTrue(b.repo.index.search("plan").isEmpty())
+        assertEquals(3, b.repo.captures.live().size)
+        assertEquals(listOf("rd2", "rd1"), b.db.readings().forRecord("r2").map { it.id })
+        // Doing it again changes nothing.
+        val before = b.snapshots.read()
+        val names = b.store.list()
+        val again = b.restore(bytes)
+        assertEquals(before, b.snapshots.read())
+        assertEquals(names, b.store.list())
+        assertEquals(0, again.counts.notesAdded + again.counts.notesUpdated)
+    }
+
+    @Test fun noKeyOrFileNameIsInTheJson() = runBlocking {
+        val a = phone(); a.fill()
+        val text = json(a.snapshot())
+        assertFalse(text.contains("file_key") || text.contains("file_name"))
+        for (f in a.store.list()) assertFalse(text.contains(f))
+    }
+
+    @Test fun aNoteWhoseFileIsUnreadableStillComesBack() = runBlocking {
+        val a = phone(); a.fill()
+        a.store.delete(a.db.attachments().get("a2")!!.fileName)
+        val b = phone()
+        val r = b.restore(a.backup())
+        assertEquals(1, r.missingFiles)
+        assertEquals("PRINTED WORDS", b.db.attachments().get("a2")!!.ocrText)
+        assertEquals(listOf(ViolationKind.ATTACHMENT_WITHOUT_FILE), b.repo.consistency.run().map { it.kind })
+    }
+
+    @Test fun aFileThisPhoneLostIsPutBack() = runBlocking {
+        val a = phone(); a.fill()
+        val picture = a.repo.attachments.openBytes("a2").readBytes()
+        val bytes = a.backup()
+        a.store.delete(a.db.attachments().get("a2")!!.fileName)
+        a.restore(bytes)
+        assertArrayEquals(picture, a.repo.attachments.openBytes("a2").readBytes())
+        assertEquals(emptyList<Violation>(), a.repo.consistency.run())
+    }
+
+    @Test fun recordingsCanBeLeftOutExceptWhereTheyAreAllThereIs() = runBlocking {
+        val a = phone(); a.fill()
+        val b = phone()
+        b.restore(a.backup(a.snapshot(BackupArchive.withoutRecordings(a.snapshots.read()))))
+        assertNull(b.db.attachments().get("a1"))
+        assertNotNull(b.db.attachments().get("a2"))
+        assertNotNull(b.db.attachments().get("a3"))
+        assertEquals(1, b.db.transcriptions().forCapture("c1").size)
+        assertEquals(emptyList<Violation>(), b.repo.consistency.run())
+        // Restoring it where the recording still is does not remove the recording.
+        a.restore(a.backup(a.snapshot(BackupArchive.withoutRecordings(a.snapshots.read()))))
+        assertNotNull(a.db.attachments().get("a1"))
+    }
+
+    // ------------------------------------------------------------------ merging
+
+    @Test fun theNewerNoteWinsAndNothingIsDoubled() = runBlocking {
+        val a = phone(); a.note("k", "old words"); a.note("m", "same")
+        val old = a.backup()
+        a.clock.advance(); a.repo.captures.updateText("k", "new words")
+        a.clock.advance(); a.note("n", "made after the backup")
+        val newer = a.backup()
+        a.restore(old)
+        assertEquals("new words", a.db.captures().get("k")!!.text)
+        assertEquals(setOf("k", "m", "n"), a.repo.captures.live().map { it.capture.id }.toSet())
+        assertEquals(1, a.db.revisions().forCapture("k").size)
+        val b = phone(); b.restore(old)
+        val r = b.restore(newer)
+        assertEquals("new words", b.db.captures().get("k")!!.text)
+        assertEquals(1, r.counts.notesUpdated)
+        assertEquals(1, r.counts.notesAdded)
+        assertEquals(listOf("k"), b.repo.index.search("new words").map { it.docId })
+    }
+
+    @Test fun aNoteReadAgainSinceTheBackupKeepsOnlyItsNewRecords() = runBlocking {
+        val a = phone(); a.note("k", "words"); a.extraction("x-k", "k"); a.record("r-old", "k"); a.record("r-pin", "k", pinned = true)
+        val old = a.backup()
+        a.clock.advance()
+        a.repo.records.replaceRecordsFor("k", ExtractionEntity("x-new", "k", a.clock.now(), "rules", 1, "h", "{}", ExtractionStatus.CURRENT),
+            listOf(RecordBundle(RecordEntity("r-new", "k", "x-new", 0, RecordKind.TASK, "new", "new", createdAt = 1, updatedAt = 1), task = TaskEntity("r-new", lastActiveAt = 1, createdAt = 1, updatedAt = 1))))
+        val before = a.snapshots.read()
+        a.restore(old)
+        assertEquals(before, a.snapshots.read())
+        // The other way round: the newer reading replaces the older one, and only one extraction is current.
+        val b = phone(); b.restore(old); b.restore(a.backup())
+        assertEquals(setOf("r-pin", "r-new"), b.db.records().forCapture("k").map { it.id }.toSet())
+        assertEquals(listOf("x-new"), b.db.extractions().forCapture("k").filter { it.status == ExtractionStatus.CURRENT }.map { it.id })
+        assertEquals(emptyList<Violation>(), b.repo.consistency.run())
+    }
+
+    @Test fun aTaskDoneSinceTheBackupStaysDone() = runBlocking {
+        val a = phone(); a.note("k", "water the ferns"); a.extraction("x-k", "k"); a.record("t", "k", RecordKind.TASK)
+        a.db.tasks().insert(TaskEntity("t", lastActiveAt = 1, createdAt = 1, updatedAt = a.clock.now()))
+        val old = a.backup()
+        a.clock.advance(); a.repo.tasks.markDone("t")
+        a.restore(old)
+        assertEquals(TaskState.DONE, a.db.tasks().get("t")!!.state)
+        val b = phone(); b.restore(old); b.restore(a.backup())
+        assertEquals(TaskState.DONE, b.db.tasks().get("t")!!.state)
+    }
+
+    @Test fun aNoteDeletedHereDoesNotComeBackAndNeitherDoItsWordsOrNames() = runBlocking {
+        val a = phone(); a.fill()
+        a.clock.advance(); a.repo.captures.updateText("c1", "Moved the kettle again")
+        val old = a.backup()
+        a.clock.advance(); a.repo.captures.purge("c1")
+        val r = a.restore(old)
+        assertNull(a.db.captures().get("c1"))
+        assertEquals(1, r.counts.notesStayDeleted)
+        val text = json(a.snapshot())
+        assertFalse("words of the deleted note came back", text.contains("kettle", ignoreCase = true) || text.contains("PRINTED"))
+        assertNull(a.db.attachments().get("a1"))
+        assertEquals(emptyList<Violation>(), a.repo.consistency.run())
+        // A bin on this phone is newer than the backup's live note.
+        a.clock.advance(); a.repo.deleteCapture("c2")
+        a.restore(old)
+        assertNotNull(a.db.captures().get("c2")!!.deletedAt)
+        assertEquals(emptyList<Violation>(), a.repo.consistency.run())
+    }
+
+    @Test fun aNoteDeletedBeforeTheBackupGoesToTheBinUnlessItWasChangedSince() = runBlocking {
+        val a = phone(); a.note("k", "one"); a.file("p", "k", AttachmentKind.PHOTO, ByteArray(10)); a.note("e", "two")
+        val first = a.backup()
+        val b = phone(); b.restore(first)
+        a.clock.advance(); a.repo.captures.purge("k"); a.repo.captures.purge("e")
+        a.note("z", "still here")
+        val later = a.backup()
+        b.clock.advance(5000); b.repo.captures.updateText("e", "two, edited later")
+        val r = b.restore(later)
+        assertEquals(1, r.counts.notesBinned)
+        assertNotNull(b.db.captures().get("k")!!.deletedAt)
+        assertEquals(1, b.repo.attachments.openBytes("p").use { it.read(); 1 })
+        assertNull(b.db.captures().get("e")!!.deletedAt)
+        assertEquals(emptyList<Violation>(), b.repo.consistency.run())
+        // Taken out of the bin, it survives being backed up and restored elsewhere, whatever markers exist.
+        b.clock.advance(); b.repo.captures.restore("k")
+        val c = phone(); c.restore(b.backup())
+        assertNull(c.db.captures().get("k")!!.deletedAt)
+        assertNotNull(c.db.captures().get("e"))
+    }
+
+    @Test fun aPictureRemovedHereStaysRemovedAndTheOnlyContentOfANoteIsNeverRemoved() = runBlocking {
+        val a = phone(); a.note("k", "words"); a.file("p", "k", AttachmentKind.PHOTO, ByteArray(10)); a.note("w", ""); a.file("q", "w", AttachmentKind.PHOTO, ByteArray(11))
+        val old = a.backup()
+        a.clock.advance(); a.repo.attachments.remove("p")
+        a.restore(old)
+        assertNull(a.db.attachments().get("p"))
+        val b = phone(); b.restore(old)
+        a.repo.attachments.remove("q")
+        val name = b.db.attachments().get("p")!!.fileName
+        b.restore(a.backup())
+        assertNull(b.db.attachments().get("p"))
+        assertFalse(name in b.store.list())
+        assertNotNull("the note is only this picture", b.db.attachments().get("q"))
+        assertTrue(b.repo.consistency.run().isEmpty())
+    }
+
+    @Test fun aFewNotesMadeBeforeRestoringShareTheirNamesWithTheOldOnes() = runBlocking {
+        val a = phone(); a.fill()
+        val b = phone(); b.note("new", "pool again"); b.extraction("x-new", "new")
+        b.db.subjects().insert(SubjectEntity("other", SubjectType.ITEM, "pool", "pool", createdAt = 1, updatedAt = 1))
+        b.db.metrics().insert(MetricEntity("om", "other", "ph", "pH", createdAt = 1, updatedAt = 1))
+        b.record("rn", "new", RecordKind.READING, subject = "other")
+        b.db.readings().insert(ReadingEntity("rdn", "rn", "other", "om", "7.4", 7.4, null, 9, 1, 1))
+        val r = b.restore(a.backup())
+        assertFalse(r.firstNotes)
+        assertEquals("other", b.db.records().get("r2")!!.subjectId)
+        assertEquals(3, b.repo.readings.all("om", includeSensitive = false).size)
+        assertEquals(1, b.db.subjects().all().count { it.normName == "pool" })
+        assertNotNull(b.db.captures().get("new"))
+        assertTrue(b.repo.consistency.run().isEmpty())
+    }
+
+    @Test fun aLinkToARecordThatStaysDeletedSkipsIt() = runBlocking {
+        val a = phone()
+        for ((c, before) in listOf("k1" to null, "k2" to "r-k1", "k3" to "r-k2")) { a.note(c, c); a.extraction("x-$c", c); a.record("r-$c", c, supersedes = before) }
+        val all = a.backup()
+        val b = phone(); b.db.tombstones().insert(TombstoneEntity("tt", "capture", "k2", 1))
+        b.restore(all)
+        assertEquals("r-k1", b.db.records().get("r-k3")!!.supersedesRecordId)
+    }
+
+    // ------------------------------------------------------------------ strict reading
+
+    @Test fun aBackupFromBeforeATableOrColumnExistedIsRead() = runBlocking {
+        val p = phone()
+        val s = p.reader().read("""{"format":1,"schema":2,"app":null,"created_at":5,"tables":{"capture":[{"id":"k","created_at":1,"updated_at":1,"raw_text":"w","text":"w","source":"VOICE","sensitive":0,"extract_state":"DONE","extract_attempts":0,"photo_hint":"NONE"}]}}""".reader())
+        p.restore(p.backup(s))
+        assertEquals("w", p.db.captures().get("k")!!.text)
+        assertEquals(0, p.db.captures().get("k")!!.transcribeAttempts)
+    }
+
+    @Test fun badJsonIsRefusedWithoutAWordOfItInTheMessage() = runBlocking {
+        val a = phone(); a.note("k", "SECRETWORD")
+        val good = json(a.snapshot())
+        val reader = a.reader()
+        assertEquals(1, reader.read(good.reader()).rows("capture").size)
+        fun changed(from: String, to: String) = good.replaceFirst(from, to).also { assertNotEquals(from, good, it) }
+        val capture = "{\"id\":\"k\""
+        val bad = mapOf(
+            "cut off" to good.dropLast(20), "empty" to "", "a list" to "[]", "deeply nested" to "[".repeat(100_000), "more after the end" to "$good{}",
+            "unknown table" to changed("\"capture\":", "\"room_master_table\":"), "unknown column" to changed(capture, "$capture,\"x\\\"); DROP TABLE capture;--\":1"),
+            "unknown enum" to changed("\"VOICE\"", "\"SHOUTED\""), "text for a number" to changed("\"sensitive\":0", "\"sensitive\":\"0\""),
+            "fraction for a whole" to changed("\"sensitive\":0", "\"sensitive\":0.5"), "too big a number" to changed("\"sensitive\":0", "\"sensitive\":99999999999999999999"),
+            "infinite" to changed("\"lat\":null", "\"lat\":1e999"), "null where one must be" to changed("\"text\":\"SECRETWORD\"", "\"text\":null"),
+            "an object for a value" to changed("\"lat\":null", "\"lat\":{}"), "missing id" to changed("\"id\":\"k\",", ""),
+            "the same row twice" to changed("\n{", "\n{\"id\":\"k\",\"created_at\":1,\"updated_at\":1,\"raw_text\":\"\",\"text\":\"\",\"source\":\"VOICE\",\"sensitive\":0,\"extract_state\":\"DONE\",\"extract_attempts\":0,\"photo_hint\":\"NONE\"},{"),
+            "a row no phone could read back" to changed("SECRETWORD", "\u00e9".repeat(1_000_001)),
+            "a bad setting" to changed("\"settings\":{", "\"settings\":{\"x\":[]"), "no format" to changed("\"format\":1,", ""), "format 0" to changed("\"format\":1", "\"format\":0"),
+        )
+        for ((name, text) in bad) try {
+            reader.read(text.reader())
+            fail(name)
+        } catch (e: app.stash.backup.BackupFailure) {
+            assertEquals(name, Why.BAD_CONTENT, e.why)
+            assertEquals("BAD_CONTENT", e.message)
+        }
+        failsWith(Why.NEWER_VERSION) { reader.read(changed("\"format\":1", "\"format\":2").reader()) }
+        failsWith(Why.NEWER_VERSION) { reader.read(changed("\"schema\":", "\"schema\":9").reader()) }
+    }
+
+    // ------------------------------------------------------------------ the container
+
+    private fun check(p: Phone, bytes: ByteArray, k: ByteArray = key) { Restorer(p.db, p.store, p.clock).check({ bytes.inputStream() }, k) }
+
+    @Test fun oneFlippedByteAnywhereOrAMissingEndIsNoticed() = runBlocking {
+        val a = phone(); a.fill()
+        // Big enough for more than one 1 MB segment, so that a cut exactly between segments is tried too.
+        a.note("big", "big"); a.file("ab", "big", AttachmentKind.PHOTO, java.util.Random(1).let { r -> ByteArray(2_500_000).also(r::nextBytes) })
+        val good = a.backup()
+        check(a, good)
+        val places = listOf(20, 60, 1000, (1 shl 20) + 5, good.size / 2, good.size - 1)
+        for (at in places) failsWith(Why.DAMAGED) { check(a, good.clone().also { it[at] = (it[at] + 1).toByte() }) }
+        for (n in listOf(BackupContainer.HEADER_BYTES, 40, 1000, 1 shl 20, (1 shl 20) + BackupContainer.HEADER_BYTES, 2 shl 20, good.size - 1)) failsWith(Why.DAMAGED) { check(a, good.copyOf(n)) }
+        failsWith(Why.DAMAGED) { check(a, good + 0) }
+        failsWith(Why.WRONG_CODE) { check(a, good, RecoveryCode.newKey()) }
+        failsWith(Why.NEWER_VERSION) { check(a, good.clone().also { it[8] = 2 }) }
+        for (other in listOf(ByteArray(0), "PK\u0003\u0004 some zip".toByteArray(), ByteArray(5000) { 7 }, "STASH".toByteArray())) failsWith(Why.NOT_A_BACKUP) { check(a, other) }
+        assertFalse(String(good, Charsets.ISO_8859_1).contains("stash.json"))
+    }
+
+    private fun zipOf(vararg entries: Pair<String, ByteArray>): ByteArray {
+        val out = ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(BackupContainer.encrypting(out, key)).use { z -> for ((n, b) in entries) { z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(b); z.closeEntry() } }
+        return out.toByteArray()
+    }
+
+    @Test fun oddEntriesAreRefusedAndNothingIsWritten() = runBlocking {
+        val a = phone(); a.note("k", "w")
+        val good = json(a.snapshot()).toByteArray()
+        val before = a.dir.walk().toSet()
+        check(a, zipOf("stash.json" to good))
+        for (name in listOf("att/../../databases/stash.db", "../x", "/etc/hosts", "att/a/b", "att/", "att/..", "other.txt", "att\\x", "att/not-in-the-list")) {
+            try { check(a, zipOf(name to ByteArray(3), "stash.json" to good)); fail(name) } catch (e: app.stash.backup.BackupFailure) {
+                assertTrue(name, e.why == Why.BAD_CONTENT || e.why == Why.DAMAGED)
+            }
+        }
+        failsWith(Why.BAD_CONTENT) { check(a, zipOf("att/x" to ByteArray(3))) }
+        failsWith(Why.BAD_CONTENT) { check(a, zipOf("stash.json" to good, "att/x" to ByteArray(3))) }
+        failsWith(Why.BAD_CONTENT) { check(a, zipOf("stash.json" to "{}".toByteArray())) }
+        assertEquals(before, a.dir.walk().toSet())
+    }
+
+    @Test fun aLostConnectionIsNotCalledDamage() = runBlocking {
+        val a = phone(); a.fill()
+        val good = a.backup()
+        val cut = { object : java.io.FilterInputStream(ByteArrayInputStream(good)) {
+            var n = 0
+            override fun read(b: ByteArray, off: Int, len: Int): Int { if (n > 3_000) throw java.io.IOException("lost"); return super.read(b, off, len).also { n += it } }
+        } }
+        failsWith(Why.CANNOT_READ) { Restorer(a.db, a.store, a.clock).check(cut, key) }
+    }
+
+    // ------------------------------------------------------------------ a restore that stops half way
+
+    @Test fun aRestoreThatStopsChangesNothing() = runBlocking {
+        val a = phone(); a.fill()
+        val good = a.backup()
+        val b = phone(); b.note("mine", "already here"); b.repo.index.rebuild()
+        val rows = b.snapshots.read()
+        val r = Restorer(b.db, b.store, b.clock)
+        val ok = r.check({ good.inputStream() }, key)
+
+        failsWith(Why.DAMAGED) { r.restore({ good.copyOf(good.size - 5).inputStream() }, ok) }
+        val another = a.also { it.clock.advance() }.backup()
+        failsWith(Why.FILE_CHANGED) { r.restore({ another.inputStream() }, ok) }
+        failsWith(Why.NO_SPACE) { r.restore({ good.inputStream() }, ok, freeBytes = 1000) }
+        // The disk fills while files are written.
+        val full = object : app.stash.security.AttachmentStore(b.dir) {
+            var n = 0
+            override fun write(fileName: String, key: ByteArray, attachmentId: String, plain: java.io.InputStream): Written {
+                if (++n == 2) throw java.io.IOException("disk full")
+                return super.write(fileName, key, attachmentId, plain)
+            }
+        }
+        failsWith(Why.SAVE_FAILED) { Restorer(b.db, full, b.clock).restore({ good.inputStream() }, ok) }
+        // The database refuses a late write: everything before it in the transaction is undone.
+        b.db.openHelper.writableDatabase.execSQL("CREATE TRIGGER no BEFORE INSERT ON transcription BEGIN SELECT RAISE(ABORT, 'no'); END")
+        failsWith(Why.SAVE_FAILED) { r.restore({ good.inputStream() }, ok) }
+        b.db.openHelper.writableDatabase.execSQL("DROP TRIGGER no")
+
+        assertEquals(rows, b.snapshots.read())
+        assertEquals("no file is left behind", emptySet<String>(), b.store.list() + b.store.temps())
+        assertEquals(listOf("mine"), b.repo.index.search("already").map { it.docId })
+        r.restore({ good.inputStream() }, ok)
+        assertEquals(5, b.db.captures().refs().size)
+    }
+
+    @Test fun theOpenNotesListShowsTheRestoredNotes() = runBlocking {
+        val a = phone(); a.fill()
+        val file = a.backup()
+        val b = phone()
+        val seen = kotlinx.coroutines.channels.Channel<Int>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+        val job = launch(kotlinx.coroutines.Dispatchers.Default) { b.repo.observeCaptures().collect { seen.send(it.size) } }
+        kotlinx.coroutines.withTimeout(10_000) {
+            assertEquals(0, seen.receive())
+            b.restore(file)
+            while (seen.receive() != 3) Unit
+        }
+        job.cancel()
+    }
+
+    // ------------------------------------------------------------------ the recovery code
+
+    @Test fun theCodeIsForgivingAboutLooksAndStrictAboutMistakes() {
+        repeat(50) {
+            val k = RecoveryCode.newKey()
+            val code = RecoveryCode.encode(k)
+            assertEquals(14, RecoveryCode.groups(code).size)
+            assertTrue(RecoveryCode.groups(code).all { it.length == 4 })
+            assertArrayEquals(k, RecoveryCode.decode(code))
+            assertArrayEquals(k, RecoveryCode.decode("  " + code.lowercase().replace(' ', '-').replace('0', 'o').replace('1', 'l') + "\n"))
+            val i = code.indexOfFirst { it != ' ' && it != 'A' }
+            failsWith(Why.CODE_TYPO) { RecoveryCode.decode(code.replaceRange(i, i + 1, "A")) }
+        }
+        val code = RecoveryCode.encode(ByteArray(32))
+        failsWith(Why.CODE_LENGTH) { RecoveryCode.decode(code.dropLast(1)) }
+        failsWith(Why.CODE_LENGTH) { RecoveryCode.decode("") }
+        failsWith(Why.CODE_LENGTH) { RecoveryCode.decode(code + "A") }
+        failsWith(Why.CODE_CHARACTER) { RecoveryCode.decode("U" + code.drop(1)) }
+        failsWith(Why.CODE_CHARACTER) { RecoveryCode.decode(code.dropLast(1) + "\u00e9") }
+    }
+
+    @Test fun nothingInTheBackupCodeUsesTheSystemLog() {
+        val files = listOf("backup", "ui/backup").flatMap { File("src/main/java/app/stash/$it").walk().filter { f -> f.extension == "kt" } }
+        assertTrue(files.size >= 9)
+        for (f in files) assertFalse(f.name, Regex("println|Log\\.|printStackTrace").containsMatchIn(f.readText()))
+    }
+}

@@ -617,6 +617,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         hasKey.value = settings.apiKey != null
     }
 
+    /** Card 10: held by the container, so a backup or restore goes on when the screen is left. */
+    val backup get() = container.backupController
+
+    /** A restore on a phone with no notes brings the owner's settings too: show them as they are now. */
+    fun refreshAfterRestore() {
+        alwaysPrivate.value = settings.alwaysPrivateWords
+        pictureSize.value = settings.pictureSize
+        recordingQuality.value = settings.recordingQuality
+        closeSetting.value = settings.closeSetting
+        endPause.value = settings.endPause
+        lockedChoice.value = settings.lockedChoice
+        refreshCapabilities()
+        refreshRecordings()
+        refreshPictureStats()
+    }
+
     fun exportText(): String = repo.exportText(notes.value)
 
     // --- the speech model pack and the open source notices (card 26d) ---
