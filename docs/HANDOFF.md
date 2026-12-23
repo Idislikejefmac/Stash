@@ -3,19 +3,21 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-23 14:03, after cards 43 to 47 (owner away about an hour).
+1. **Written:** 2026-12-23 15:15, after card 51 (commit `74dafea`).
 2. **Running:** nothing. Daemons ended; phone disconnected.
-3. **Held for the owner:** install cards 44 to 47 (database version 6; safety copy `stash-safety-45` first); push; approve wording of cards 10, 43 and 47; a separate off-by-default switch for filing (card 49); speak the Costco question; first backup; a "Copy code" button.
-4. **Committed since the last handoff:** cards 43 (installed), 44, 45, 46, 47 and the filer cards.
-5. **Next action:** owner phone checks and the version 6 install; then cards 48 to 50.
+3. **Held for the owner:** `add the retry` or `leave it` (ask the model once more after a failed word check); push; wording of cards 10, 43, 47, the filing switch and precise location; install (database version 6, safety copy `stash-safety-45` first); first backup.
+4. **Committed since the last handoff:** D103 (kinds design accepted), card 51, cards 52 to 54.
+5. **Next action:** a Fable audit of card 51 (design section 13), then build card 52.
 6. **Only this session knows:** nothing.
+
+Settle before version 6 is installed (card 51 report): the filer's `now` has no column (54b needs one if it is to guess places for notes filed earlier), and "No, don't guess again" may need storage. Card 52 must add thing rows to the Private-subject rule before writing any. Possible old gap, unchecked: purging a loan note may leave the person's name.
 
 ## Where things stand
 
 | | State on 2026-12-23 |
 | --- | --- |
-| Branch | `card-26h`; newest code is card 47 (filer, not installed; the phone has card 43). Nothing has been pushed. |
-| Unit tests | 1323 run, 0 failed, 2 skipped (lead rerun); scorecard gate passes, marks unchanged. |
+| Branch | `card-26h`; newest code is card 51 (not installed; the phone has card 43). Nothing has been pushed. |
+| Unit tests | 1337 run, 0 failed, 2 skipped (lead rerun); scorecard not rerun for card 51 (no search or understanding code changed). |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
 | On the phone | `fc8a584` (card 42 and card 10 pass 1), installed over the top 2026-12-23: opens, no crash, integrity ok, version 5, same counts before and after (136, 130, 107). Key `Stash phone` saved by the owner, expires 2027-01-22. Latest safety copy: `C:\jeffsource\stash-safety-10` |
 | Checked on the phone | Cards 28, 29 and 31 with typed notes and questions, 2026-11-24: they behave as built; three noise problems found (`EXPERIMENT_LOG.md`, "Cards 28, 29 and 31: phone check"). Not checked: spoken questions, source-line tap, largest text, card 30's offer |
