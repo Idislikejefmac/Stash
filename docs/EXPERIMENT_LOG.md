@@ -1253,3 +1253,7 @@ Card 10 pass 1, lead's rerun: the first full run had 1 failure, `PicturesOnNoteT
 Fixed, each with a test that failed first: poorer backups could push out a full one; after a new code the old backup was still shown as good; there was no way to upgrade an older backup after a database change; leaving by "Back to Settings" kept the opened notes and key in memory. Also: running out of memory ends in a sentence, and a frozen version-5 backup is now a test file. 1245 unit tests, 0 failed, 2 skipped; `assembleDebug` passes. No database change.
 
 `PicturesOnNoteTest` (the flake above): `waitForIdle` does not wait for the database's own thread; the tests now wait until each note's pictures have been read. Test folders `stash-att*` are removed when the test process ends. Nothing here has been on the phone.
+
+## 2026-12-23 · First questions to the assistant on the phone
+
+Two questions by the owner (content not recorded). First: route LOOP, one model turn (6228 tokens in, 392 out, 2.9 s), the owner thinks the answer was right. Second, 21 s later: route SEARCH in 233 ms with no model turn and no error code; the phone's search listed notes that had nothing to do with the shop asked about. From the code the likely cause is that it was spoken (spoken questions stay on the phone); not yet confirmed by the owner.
