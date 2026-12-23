@@ -3,11 +3,11 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-23, by the session that set up the rules; code at this commit (card 42 audit fixes).
-2. **Running:** nothing.
-3. **Held for the owner:** push the branch (no line given yet); a window colour for `/back`.
-4. **Committed since the last handoff:** `777f5d0` (session rules, `/back`) and the audit fixes (this commit).
-5. **Next action:** safety copy of the notes once the phone is connected, then install card 42.
+1. **Written:** 2026-12-23 12:46, by the session that installed cards 42 and 10; code at `fc8a584`.
+2. **Running:** nothing. Daemons ended; phone disconnected (wireless debugging is paired, `adb mdns services` finds it).
+3. **Held for the owner:** push the branch (no line given); approve card 10's new wording; a "Copy code" button for the recovery code; a window colour for `/back`.
+4. **Committed since the last handoff:** `b23ccce`, `fc8a584` (card 10 and its audit fixes), D101, D102, logs.
+5. **Next action:** card 43: send spoken questions to the assistant (D102), with the on-screen wording, outbound register and `PRIVACY.md` updated to match, and a line on screen whenever the model was not asked.
 6. **Only this session knows:** nothing.
 
 ## Where things stand
@@ -26,7 +26,7 @@ Built: cards 42, 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a 
 ## Next
 Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replaces the old order of cards 32 to 41.
 1. Card 10 pass 1 (backup, restore, JSON export) is built, audited (Fable), fixed and installed 2026-12-23; not yet tried on the phone. Its new wording needs the owner's approval (in the card).
-2. Check a typed question on the phone, then the first backup, one step at a time. Answer word check stays strict (D101).
+2. Phone checks, one step at a time: the owner's second Costco question typed or (after card 43) spoken, then the first backup. The first typed question looked right to the owner. Answer word check stays strict (D101).
 3. A phone try-out of exact reminders. Card 10 later pass: delete everything, scheduled backup, QR, test restore, Markdown/CSV, privacy page.
 4. Step 2, the filer (database version 6): card to be written. Then actions, then one-button capture.
 5. Still unchecked: the three noise fixes installed 2026-11-25.
@@ -34,7 +34,7 @@ Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replac
 ## Open questions and reviews for the owner
 - Card 42 wording "your chat subscription does not cover this" is out of date: Max and Ultra plans include monthly API credit.
 - Card 10: approve its wording; whether to add a "Copy code" button.
-- Card 42: spoken questions are now answered by the phone alone (card 43 would send them). Dates written in digits inside a note are blanked as long numbers.
+- Card 42: spoken questions are answered by the phone alone until card 43 (D102). Dates written in digits inside a note are blanked as long numbers.
 - Card 42's new wording: listed in its "What was built" section.
 - New wording to approve, listed in each card's "What was built, and what differs": cards 29, 30 and 31; the OWNER REVIEW sentences of cards 23 and 26k.
 - Card 31 blanks **prices** of six or more digits too, following D90 where the card text kept an exception. Allowing prices is a small change.
