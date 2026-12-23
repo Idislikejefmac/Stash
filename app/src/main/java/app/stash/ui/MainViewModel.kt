@@ -71,6 +71,8 @@ data class AskState(
     /** After "That's not it": the plain search list (empty: nothing matched). */
     val wrongList: List<app.stash.ask.SourceNote>? = null,
     val message: String? = null,
+    /** A question is being answered; it can be cancelled (card 42). */
+    val working: Boolean = false,
 )
 
 /** Settings, "Voice notes" (card 26d): which speech model is on the phone, and an import in progress. */
@@ -461,17 +463,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * One pipeline for every question (docs/cards/08 section E): the router and coded answers (the task and readings
-     * questions of cards 05 and 07 are routes now), then plain search. Nothing is sent anywhere: card 08 pass 2 adds
-     * the tool loop. Each question leaves one answer trace.
+     * questions of cards 05 and 07 are routes now), then the model when it may be used (card 42), then plain search.
+     * Each question leaves one answer trace. One question at a time: a new one stops the one before.
      */
     fun submitQuestion() {
         val q = ask.value.question.trim()
         if (q.isEmpty()) return
-        viewModelScope.launch {
-            ask.value = ask.value.copy(result = null, why = null, wrongList = null, message = "Looking...")
-            val r = withContext(Dispatchers.IO) { container.askEngine.ask(q) }
-            ask.value = ask.value.copy(result = r, why = null, wrongList = null, message = null)
+        asking?.cancel()
+        ask.value = ask.value.copy(result = null, why = null, wrongList = null, message = "Looking...", working = true)
+        asking = viewModelScope.launch {
+            val me = coroutineContext[kotlinx.coroutines.Job]
+            try {
+                val r = withContext(Dispatchers.IO) {
+                    container.askEngine.ask(q, onModel = { viewModelScope.launch { if (asking === me && ask.value.working) ask.value = ask.value.copy(message = ASKING_MODEL) } })
+                }
+                ask.value = ask.value.copy(result = r, why = null, wrongList = null, message = null, working = false)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                ask.value = ask.value.copy(message = "I couldn't work that out.", working = false)
+            }
         }
+    }
+
+    private var asking: kotlinx.coroutines.Job? = null
+
+    /** "Cancel" while a question is being answered: whatever is being sent is broken off. */
+    fun cancelQuestion() {
+        asking?.cancel()
+        asking = null
+        ask.value = ask.value.copy(message = "Stopped.", working = false)
     }
 
     /** "Why this answer?" under the answer: opens (or closes) the trace in plain words. */
@@ -520,7 +540,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             engine.stop()
             return true
         }
-        ask.value = ask.value.copy(listening = true, message = "Listening...", result = null, why = null, wrongList = null)
+        asking?.cancel()
+        ask.value = ask.value.copy(listening = true, message = "Listening...", result = null, why = null, wrongList = null, working = false)
         viewModelScope.launch {
             val words = withContext(Dispatchers.IO) { repo.vocabWords() }
             engine.start(object : SpeechEngine.Listener {

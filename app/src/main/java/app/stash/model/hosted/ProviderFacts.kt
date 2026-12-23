@@ -50,7 +50,7 @@ object Providers {
      */
     val ANTHROPIC = ProviderFacts(
         name = "Anthropic",
-        model = AnthropicJson.MODEL,
+        model = app.stash.model.hosted.anthropic.AnthropicApi.MODEL,
         mayTrain = false,
         keepsFor = "up to 30 days",
         pricePer1000Notes = null,

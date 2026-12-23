@@ -52,6 +52,12 @@ object AnswerWriter {
     fun line(s: SourceNote, lead: String = "You said: "): String = "$lead${quoted(s)} \u00b7 ${said(s)}" +
         if (s.inPicture.isEmpty()) "" else " \u00b7 Found in its picture: ${s.inPicture.joinToString(", ")}"
 
+    /** A note in a list of many: the start of its words, and its day. */
+    fun brief(s: SourceNote, max: Int = 80): String {
+        val words = s.quote.trim().ifEmpty { s.title.trim() }.replace(Regex("\\s+"), " ")
+        return "\"${if (words.length <= max) words else words.take(max).trimEnd() + "\u2026"}\" \u00b7 ${s.date}"
+    }
+
     /** The quoted note and its two "Also:" lines. */
     const val QUOTED = 3
 

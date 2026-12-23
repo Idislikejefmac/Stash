@@ -17,7 +17,8 @@ enum class Outbound(
     ),
     ANSWER_QUESTION(
         Capability.HOSTED_MODEL, "The hosted model you chose (Anthropic)",
-        "Your question and the words of up to three matching notes. Never a Private note, never audio, places or times.",
+        "Your question, today's date, your notes of the last 30 days, your open to-dos and any older notes the model searches for, " +
+            "each with its date. Never a Private note, never audio, pictures or your location.",
     ),
 }
 

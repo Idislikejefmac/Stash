@@ -282,11 +282,11 @@ class CapturePipelineTest {
 
     @Test fun aPrivateCaptureNeverReachesTheHostedExtractor() = runBlocking {
         var transportCalled = false
-        val transport = HttpPoster { _, _, _, _ -> transportCalled = true; throw java.io.IOException("offline") }
+        val transport = HttpPoster { transportCalled = true; throw java.io.IOException("offline") }
         val hostedOverTransport = object : Extractor {
             override val name = "hosted-over-transport"
             override suspend fun extract(text: SendableText): ExtractResult {
-                transport.post(Outbound.EXTRACT_NOTE, "https://example.invalid", emptyMap(), text.value)
+                transport.post(app.stash.model.hosted.HttpRequest(Outbound.EXTRACT_NOTE, "https://example.invalid", emptyMap(), text.value, 1_000))
                 return ExtractResult.Failed("unreachable", retryable = true)
             }
         }

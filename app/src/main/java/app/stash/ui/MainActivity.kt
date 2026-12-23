@@ -236,7 +236,7 @@ private fun AskScreen(vm: MainViewModel) {
                 modifier = Modifier.heightIn(min = 56.dp),
             ) { Text(if (st.listening) "Stop listening" else "Speak") }
         }
-        st.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        app.stash.ui.AskProgress(st.message, st.working, vm::cancelQuestion)
         st.result?.let { r ->
             AskAnswer(r, st.why, st.wrongList, onOpenNote = { detail = it }, onWhy = vm::toggleWhy, onWrong = vm::markWrong)
         }
@@ -724,8 +724,7 @@ private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.N
         item { Text("Hosted model (optional)", style = MaterialTheme.typography.titleMedium) }
         item {
             Text(
-                "With an Anthropic API key, note text (and, for questions, the text of matching notes) can be sent to a hosted model " +
-                    "to tidy up the fields and phrase answers. Never audio, location or dates. Without a key everything works on the phone.",
+                app.stash.domain.ExplanationTexts.HOSTED_SETTINGS,
                 style = MaterialTheme.typography.bodySmall,
             )
         }

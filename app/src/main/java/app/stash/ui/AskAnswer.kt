@@ -29,6 +29,19 @@ fun privateLine(n: Int): String? = when {
     else -> "$n private notes also match. Private notes are not shown here yet."
 }
 
+/** Card 42 item 9: what the screen says while the model is being asked. */
+const val ASKING_MODEL = "Asking the model. This can take up to half a minute."
+
+/** The line under the question while it is being answered, with **Cancel**; or a message by itself. */
+@Composable
+fun AskProgress(message: String?, working: Boolean, onCancel: () -> Unit) {
+    if (message == null && !working) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("askMessage")) }
+        if (working) OutlinedButton(onClick = onCancel, modifier = Modifier.heightIn(min = 56.dp).testTag("askCancel")) { Text("Cancel") }
+    }
+}
+
 /**
  * The answer to one question (docs/cards/08 F17, card 29): a headline, any lines about newer notes, then one line for
  * each note it came from (what he said, how long ago and on which day; a tap opens the note), the model mark when the
@@ -62,6 +75,7 @@ fun AskAnswer(
                 }
                 NoteLine(s, line, onOpenNote)
             }
+            result.model?.let { Text(it.line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("askModelNote")) }
             privateLine(result.privateCount)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("askPrivate")) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = onWhy, modifier = Modifier.heightIn(min = 56.dp).testTag("askWhy")) { Text(if (why == null) "Why this answer?" else "Hide why") }

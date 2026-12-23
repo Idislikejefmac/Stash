@@ -19,6 +19,8 @@ import app.stash.domain.OutboundRefused
 import app.stash.domain.RecordKind
 import app.stash.model.hosted.GatedPoster
 import app.stash.model.hosted.HttpPoster
+import app.stash.model.hosted.HttpReply
+import app.stash.model.hosted.OutBody
 import app.stash.model.rules.RulesExtractor
 import app.stash.pipeline.ExtractionPipeline
 import kotlinx.coroutines.runBlocking
@@ -92,9 +94,9 @@ class CapabilityAndEnforcementTest {
         val switches = MemorySwitches().also { it.setSwitch(Capability.HOSTED_MODEL, false) }
         val counter = MemoryOutboundCounter()
         var connected = false
-        val poster = GatedPoster(CapabilityGate(Capabilities(switches, PermissionCheck { true }), counter, FakeClock()), HttpPoster { _, _, _, _ -> connected = true; "x" })
+        val poster = GatedPoster(CapabilityGate(Capabilities(switches, PermissionCheck { true }), counter, FakeClock()), HttpPoster { connected = true; HttpReply(200, "x") })
         try {
-            poster.post(Outbound.EXTRACT_NOTE, "https://example.invalid", emptyMap(), "{}")
+            poster.post(Outbound.EXTRACT_NOTE, "https://example.invalid", emptyMap(), OutBody("{}", emptyList()))
             fail("should have been refused")
         } catch (e: OutboundRefused) {
             assertEquals(Outbound.EXTRACT_NOTE, e.kind)
@@ -107,15 +109,15 @@ class CapabilityAndEnforcementTest {
         val clock = FakeClock(1_794_398_400_000L) // 2026-11-11
         val counter = MemoryOutboundCounter()
         val gate = CapabilityGate(Capabilities(MemorySwitches(), PermissionCheck { true }), counter, clock)
-        val poster = GatedPoster(gate, HttpPoster { _, _, _, _ -> "ok" })
-        repeat(2) { poster.post(Outbound.EXTRACT_NOTE, "u", emptyMap(), "{}") }
-        poster.post(Outbound.ANSWER_QUESTION, "u", emptyMap(), "{}")
+        val poster = GatedPoster(gate, HttpPoster { HttpReply(200, "ok") })
+        repeat(2) { poster.post(Outbound.EXTRACT_NOTE, "u", emptyMap(), OutBody("{}", emptyList())) }
+        poster.post(Outbound.ANSWER_QUESTION, "u", emptyMap(), OutBody("{}", emptyList()))
         assertEquals(2, counter.stats(Outbound.EXTRACT_NOTE)!!.countThisMonth)
         assertEquals(1, counter.stats(Outbound.ANSWER_QUESTION)!!.countThisMonth)
         assertEquals("2026-11", counter.stats(Outbound.EXTRACT_NOTE)!!.month)
         assertEquals(clock.now(), counter.stats(Outbound.EXTRACT_NOTE)!!.lastAt)
         clock.t += 31L * 24 * 3600_000
-        poster.post(Outbound.EXTRACT_NOTE, "u", emptyMap(), "{}")
+        poster.post(Outbound.EXTRACT_NOTE, "u", emptyMap(), OutBody("{}", emptyList()))
         assertEquals(1, counter.stats(Outbound.EXTRACT_NOTE)!!.countThisMonth)
         assertEquals("2026-12", counter.stats(Outbound.EXTRACT_NOTE)!!.month)
     }
@@ -147,7 +149,7 @@ class CapabilityAndEnforcementTest {
     @Test fun noHttpPosterIsUsedWithoutAKindOrOutsideTheGate() {
         // The only constructor of the raw poster in the app is the one wrapped by the gate.
         val users = mainSources().filter { (_, t) -> "UrlConnectionPoster(" in t }.map { it.first }
-        assertEquals(listOf("app/stash/data/Container.kt", "app/stash/model/hosted/Anthropic.kt").sorted(), users.sorted())
+        assertEquals(listOf("app/stash/data/Container.kt"), users)
     }
 
     // ------------------------------------------------------------------ everything optional off (docs/cards/13 E 18)

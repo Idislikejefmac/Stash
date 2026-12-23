@@ -461,7 +461,8 @@ class TranscriptionJobTest {
         val spy = object : Extractor {
             override val name = "spy-model"
             override suspend fun extract(text: SendableText): ExtractResult {
-                GatedPoster(gate) { _, _, _, _ -> error("no network in tests") }.post(Outbound.EXTRACT_NOTE, "https://example.invalid", emptyMap(), text.value)
+                GatedPoster(gate) { error("no network in tests") }
+                    .post(Outbound.EXTRACT_NOTE, "https://example.invalid", emptyMap(), app.stash.model.hosted.OutBody(text.value, emptyList()))
                 return ExtractResult.Failed("unreachable", retryable = true)
             }
         }

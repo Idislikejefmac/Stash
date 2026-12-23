@@ -1213,3 +1213,7 @@ Changes: see card 29, "Noise fixes after the phone check". Full suite: 1159 test
 Limits: a short unrelated note that shares one word can still appear under "Also:"; picture matches are still listed (now labelled), including under "Closest:".
 
 Installed over the top on the S25 Edge 2026-11-25 08:15: the app opens with no crash; database integrity ok, version 5, counts unchanged (111 captures, 106 records, 77 attachments). The three questions were not repeated.
+
+## 2026-12-23 · Card 42, the assistant that answers questions (PC only)
+
+1185 unit tests, 0 failed, 2 skipped; scorecard gate unchanged (A 39, W 0, I 0). Built against hand-written replies: no request has gone to the real service, and nothing has been on the phone. Not measured: real answers, cost, speed, how often the word check throws away a good answer.

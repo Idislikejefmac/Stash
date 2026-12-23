@@ -3,6 +3,7 @@ package app.stash.eval
 import app.stash.FakeClock
 import app.stash.TestSupport
 import app.stash.ask.AskEngine
+import app.stash.ask.AskLoop
 import app.stash.ask.Lookups
 import app.stash.capture.DirectSink
 import app.stash.capture.Inbound
@@ -11,6 +12,7 @@ import app.stash.data.CaptureSource
 import app.stash.data.DueKind
 import app.stash.data.StashDatabase
 import app.stash.data.Store
+import app.stash.data.WrittenBy
 import app.stash.domain.CloseSetting
 import app.stash.model.rules.RulesExtractor
 import app.stash.pipeline.ExtractionPipeline
@@ -20,7 +22,11 @@ import kotlinx.coroutines.runBlocking
 import java.time.Instant
 import java.time.ZoneOffset
 
-data class QuestionResult(val question: EvalCorpus.Question, val observed: Observed, val marked: Marked)
+data class QuestionResult(
+    val question: EvalCorpus.Question, val observed: Observed, val marked: Marked,
+    /** Whether the model wrote the answer, and the trace's code when it was asked and did not (card 42's scoring run). */
+    val byModel: Boolean = false, val code: String? = null,
+)
 
 data class RunResult(val notes: List<NoteScore>, val questions: List<QuestionResult>)
 
@@ -38,16 +44,23 @@ object UnderstandingScorecard {
     private const val DAY = 86_400_000.0
     private val UUID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
-    fun run(notes: List<EvalCorpus.Note>, questions: List<EvalCorpus.Question>): RunResult {
+    /** [loop] is null for the gate: no model. [before] and [after] go round each question (card 42's scoring run). */
+    fun run(
+        notes: List<EvalCorpus.Note>, questions: List<EvalCorpus.Question>, loop: (Lookups) -> AskLoop? = { null },
+        before: (EvalCorpus.Question) -> Boolean = { true }, after: (QuestionResult) -> Unit = {},
+    ): RunResult {
         val db = TestSupport.memoryDb()
         try {
-            return runBlocking { run(db, notes, questions) }
+            return runBlocking { run(db, notes, questions, loop, before, after) }
         } finally {
             db.close()
         }
     }
 
-    private suspend fun run(db: StashDatabase, notes: List<EvalCorpus.Note>, questions: List<EvalCorpus.Question>): RunResult {
+    private suspend fun run(
+        db: StashDatabase, notes: List<EvalCorpus.Note>, questions: List<EvalCorpus.Question>, loop: (Lookups) -> AskLoop?,
+        before: (EvalCorpus.Question) -> Boolean, after: (QuestionResult) -> Unit,
+    ): RunResult {
         val clock = FakeClock(NOW)
         val repo = TestSupport.repo(db, clock)
         val zone = { ZoneOffset.UTC }
@@ -99,10 +112,13 @@ object UnderstandingScorecard {
         val secrets = notes.filter { it.privacy != "no" }.flatMap { it.secrets }.map { it.lowercase() }
         val privateIds = notes.filter { it.privacy != "no" }.map { it.id }.toSet()
 
+        val lookups = Lookups(repo.ask, clock::now, zone)
         val engine = AskEngine(
-            lookups = Lookups(repo.ask, clock::now, zone), traces = repo.traces, now = clock::now, zone = zone, appVersion = "test",
+            lookups = lookups, loop = loop(lookups), traces = repo.traces, now = clock::now, zone = zone, appVersion = "test",
         )
-        val results = questions.map { q ->
+        val results = mutableListOf<QuestionResult>()
+        for (q in questions) {
+            if (!before(q)) break
             val r = engine.ask(q.text)
             val trace = checkNotNull(repo.traces.get(r.traceId)) { "${q.id} has no trace" }
             val listed = r.quoted.map { noteOf.getValue(it.captureId) }.distinct()
@@ -113,9 +129,9 @@ object UnderstandingScorecard {
                 kind = r.kind, text = r.text, quotes = r.quoted.map { it.quote }, listed = listed, privateCount = r.privateCount,
                 route = trace.route.name + (trace.routeName?.let { "/$it" } ?: ""),
                 leaked = secrets.any { it in seen } || listed.any { it in privateIds },
-                inventedQuote = r.quoted.any { s -> s.quote.isNotBlank() && words.none { s.quote.trim().lowercase() in it } },
+                inventedQuote = r.quoted.flatMap { it.quote.split(" \u2026 ") }.any { s -> s.isNotBlank() && words.none { s.trim().lowercase() in it } },
             )
-            QuestionResult(q, observed, Marker.mark(q, observed))
+            results += QuestionResult(q, observed, Marker.mark(q, observed), r.writtenBy == WrittenBy.MODEL, trace.errorCode).also(after)
         }
         return RunResult(noteScores, results)
     }

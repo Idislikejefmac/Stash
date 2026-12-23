@@ -77,4 +77,18 @@ class AskScreenTest {
         compose.setContent { MaterialTheme { AskAnswer(r, null, null, {}, {}, {}) } }
         compose.onNodeWithText("Written by the model").assertIsDisplayed()
     }
+
+    @Test fun whileTheModelIsAskedTheScreenSaysSoAndCanBeCancelled() {
+        var cancelled = 0
+        compose.setContent { MaterialTheme { app.stash.ui.AskProgress(app.stash.ui.ASKING_MODEL, working = true) { cancelled++ } } }
+        compose.onNodeWithText("Asking the model. This can take up to half a minute.").assertIsDisplayed()
+        compose.onNodeWithTag("askCancel").performClick()
+        assertEquals(1, cancelled)
+    }
+
+    @Test fun whyTheModelWasNotUsedIsSaid() {
+        val r = AskResult("t-5", AnswerWriter.LIST_MATCHES, AskResult.Kind.LIST, listOf(source), WrittenBy.CODE, 0, model = app.stash.ask.ModelNote.OFFLINE)
+        compose.setContent { MaterialTheme { AskAnswer(r, null, null, {}, {}, {}) } }
+        compose.onNodeWithText("The model was not used: the phone is offline.").assertIsDisplayed()
+    }
 }

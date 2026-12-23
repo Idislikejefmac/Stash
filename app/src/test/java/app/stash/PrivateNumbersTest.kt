@@ -29,10 +29,10 @@ import app.stash.domain.SendableText
 import app.stash.domain.SensitiveReason
 import app.stash.model.ExtractResult
 import app.stash.model.Extractor
-import app.stash.model.hosted.AnthropicJson
 import app.stash.model.hosted.GatedPoster
 import app.stash.model.hosted.HttpPoster
-import app.stash.model.hosted.LongNumberGuard
+import app.stash.model.hosted.HttpReply
+import app.stash.model.hosted.OutBody
 import app.stash.model.rules.RulesExtractor
 import app.stash.pipeline.ExtractionPipeline
 import app.stash.ui.PhoneReviewNote
@@ -73,16 +73,19 @@ class PrivateNumbersTest {
         return (r as InboundSink.Result.Saved).capture
     }
 
-    /** A hosted extractor that builds the real request body and posts it through the app's gate to a recorder. */
+    /** A hosted extractor that sends what it was given through the app's gate to a recorder. */
     private inner class RecordingModel(private val reply: (SendableText) -> List<ExtractedRecord>) : Extractor {
         override val name = "recorded-model"
         val bodies = mutableListOf<String>()
-        private val poster = GatedPoster(OutboundGate { }, HttpPoster { _, _, _, body -> bodies += body; "{}" })
+        private val poster = GatedPoster(OutboundGate { }, HttpPoster { r -> bodies += r.body; HttpReply(200, "{}") })
 
         override suspend fun extract(text: SendableText): ExtractResult {
             val ctx = text.context
             val words = ctx.words + ctx.subjects.flatMap { listOf(it.name) + it.metrics } + ctx.openTasks.map { "${it.label} ${it.title}" }
-            poster.post(Outbound.EXTRACT_NOTE, AnthropicJson.URL, emptyMap(), AnthropicJson.structureRequest(text.value, words))
+            val texts = app.stash.domain.OutTexts()
+            val sent = listOf(texts.words(text.value)) + words.map { texts.words(it) }
+            assertEquals("already blanked by Sensitivity", 0, texts.blanked)
+            poster.post(Outbound.EXTRACT_NOTE, "https://example.invalid", emptyMap(), OutBody(sent.joinToString(" | ") { it.value }, sent))
             val recs = reply(text)
             return ExtractResult.Ok(recs, ExtractionJson.serialise(recs))
         }
@@ -102,8 +105,8 @@ class PrivateNumbersTest {
         assertFalse(db.captures().get(c.id)!!.sensitive)
         pipeline(model).runPass()
         val body = model.bodies.single()
-        assertFalse(LongNumberGuard.holdsLongNumber(body))
-        assertFalse(Regex("\\d{6}").containsMatchIn(LongNumberGuard.unescape(body)))
+        assertFalse(NumberBlanking.holdsLongNumber(body))
+        assertFalse(Regex("\\d{6}").containsMatchIn(body))
         assertFalse(body.contains("0142"))
         assertFalse(body.contains("5550199"))
         assertTrue(body.contains("[number 1]"))
@@ -122,7 +125,7 @@ class PrivateNumbersTest {
         val c = say("The house sold for \$1,250,000")
         assertFalse(db.captures().get(c.id)!!.sensitive)
         pipeline(model).runPass()
-        assertFalse(LongNumberGuard.holdsLongNumber(model.bodies.single()))
+        assertFalse(NumberBlanking.holdsLongNumber(model.bodies.single()))
         val recs = db.records().forCapture(c.id)
         assertTrue(recs.isNotEmpty())
         assertEquals(Attention.NUMBER_BLANKED, recs.first().attention)

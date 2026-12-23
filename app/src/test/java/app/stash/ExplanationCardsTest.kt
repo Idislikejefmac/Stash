@@ -24,6 +24,8 @@ import app.stash.domain.Outbound
 import app.stash.domain.OutboundRefused
 import app.stash.model.hosted.GatedPoster
 import app.stash.model.hosted.HttpPoster
+import app.stash.model.hosted.HttpReply
+import app.stash.model.hosted.OutBody
 import app.stash.model.hosted.Providers
 import app.stash.ui.explain.LeavesMyPhoneContent
 import app.stash.ui.explain.leavesModel
@@ -114,11 +116,20 @@ class ExplanationCardsTest {
         assertTrue(ExplanationTexts.of(Capability.REMINDERS, live(firstTask = true)).sends.contains("and your first task"))
     }
 
-    @Test fun theHostedCardSaysNothingIsSentYetAndNeverPrivate() {
+    /** Card 42 (D95 to D98): what a question sends, on the card, in the register and beside the key in Settings. */
+    @Test fun theHostedCardSaysWhatAQuestionSendsAndNeverPrivate() {
         val t = ExplanationTexts.of(Capability.HOSTED_MODEL, live())
-        assertTrue(t.youGet.startsWith("Nothing yet."))
-        assertTrue(t.sends.contains("anything marked Private"))
-        assertTrue(t.sends.contains("Anthropic, under that company's terms (https://example.invalid/terms)"))
+        for (said in listOf("the question, today's date, your notes of the last 30 days, your open to-dos", "each with its date", "deletes them within 30 days",
+            "health and money", "or anything marked Private", "Anthropic, under that company's terms (https://example.invalid/terms)")) assertTrue(said, t.sends.contains(said))
+        assertTrue(t.youGet.contains("It does not sort your notes yet."))
+        assertTrue(t.costs.contains("$" + app.stash.domain.SpendGuard.LIMIT_CENTS / 100))
+        for (s in listOf(ExplanationTexts.row(Outbound.ANSWER_QUESTION).sent, ExplanationTexts.HOSTED_SETTINGS, Outbound.ANSWER_QUESTION.sends)) {
+            assertTrue(s, s.contains("last 30 days") && s.contains("open to-dos"))
+        }
+        assertTrue(ExplanationTexts.row(Outbound.EXTRACT_NOTE).sent.startsWith("nothing yet"))
+        // Dates of notes are sent now (D97), so nothing may promise that they are not.
+        assertFalse(app.stash.domain.LeavesMyPhone.NEVER_SENT.rest.contains("date"))
+        assertFalse(ExplanationTexts.HOSTED_SETTINGS.contains("or dates"))
     }
 
     @Test fun featureCodeHereNamesNeitherTheEngineNorTheNetwork() {
@@ -158,10 +169,10 @@ class ExplanationCardsTest {
         assertTrue(model.rows.all { it.state == "Off" })
         var connected = false
         val counter = MemoryOutboundCounter()
-        val poster = GatedPoster(CapabilityGate(caps, counter, FakeClock()), HttpPoster { _, _, _, _ -> connected = true; "x" })
+        val poster = GatedPoster(CapabilityGate(caps, counter, FakeClock()), HttpPoster { connected = true; HttpReply(200, "x") })
         for (k in Outbound.entries) {
             try {
-                poster.post(k, "https://example.invalid", emptyMap(), "{}")
+                poster.post(k, "https://example.invalid", emptyMap(), OutBody("{}", emptyList()))
                 fail("$k should be refused")
             } catch (e: OutboundRefused) {
                 assertEquals(k, e.kind)
@@ -254,7 +265,7 @@ class ExplanationCardsTest {
         // A row opens its card.
         compose.onNodeWithTag("leaves-my-phone").performScrollToNode(hasTestTag("row-EXTRACT_NOTE"))
         compose.onNodeWithTag("row-EXTRACT_NOTE").performClick()
-        compose.onNodeWithText("A model to understand your notes", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("A model to answer your questions", useUnmergedTree = true).assertExists()
     }
 
     @Test fun aFreshCheckShowsNoRecheckLineAndHostedOffShowsTheRowOff() {

@@ -63,12 +63,14 @@ When he removes recordings:
 - **If you don't:** Voice notes are written down by the phone as you speak and no recording is kept.
 - **What it costs:** About <size> of download, once, and <size> of storage.
 
-### A model to understand your notes
+### A model to answer your questions
 
-- **What you get:** Notes are sorted properly whatever way you say them: several things from one sentence, readings with their numbers, things to do with their dates. Questions get a sentence for an answer instead of a list.
-- **What it sends:** The words of each note, your word list, the names of things you have mentioned before and the titles of your open to-dos, to **<provider>**, under that company's terms (<link>). Never your voice, your location, the date or time, pictures, or anything marked Private.
-- **If it's off:** Notes are saved and searchable by their words. Simple sentences ("I put X in Y", "I need to…", "pool pH 7.2") are still sorted by built-in rules. Other notes are kept unsorted and marked "needs a model". Questions return matching notes as a list.
-- **What it costs:** About <cents> cents a month at your use, paid to <provider> with your own key. Your chat subscription does not cover this. You set a monthly limit; this month so far: <amount>.
+*Rewritten 2026-12-23 (card 42). Filing notes with a model is not built; its wording is added when it is.*
+
+- **What you get:** When the phone cannot answer a question by itself, a model reads your notes and answers in a few sentences, with your own words and their dates underneath. It only reads: it cannot change a note. It does not sort your notes yet.
+- **What it sends:** For each question the phone cannot answer: the question, today's date, your notes of the last 30 days, your open to-dos, and any older notes the model searches for, each with its date. They go to **<provider>**, under that company's terms (<link>). It deletes them within 30 days, or keeps them for up to 2 years if it flags them as breaking its rules. Notes about health and money are sent like any other unless you mark them Private. Numbers of six or more digits are taken out first. Never your voice, your location, pictures or the words in them, or anything marked Private.
+- **If it's off:** Nothing is sent. The phone still answers what it can by itself, such as where you put something or what is on your list. For other questions it shows the notes that match.
+- **What it costs:** You pay <provider> with your own API key; your chat subscription does not cover this. Stash stops asking the model for the rest of the month once its answers have cost $2.
 
 Under it, when a provider is being chosen:
 
@@ -252,8 +254,8 @@ Then every kind of outbound request the app is able to make, on or off, each as 
 
 | Row | Goes to | Sent | State (examples) |
 | --- | --- | --- | --- |
-| Sorting a note | <provider> | the note's words, your word list, names of things, open to-do titles | **On** · 212 this month · last today 9:14 |
-| Answering a question | <provider> | your question and short excerpts of the notes looked up | **On** · 6 this month |
+| Sorting a note | <provider> | nothing yet: this version does not sort notes with the model | **On** · 212 this month · last today 9:14 |
+| Answering a question | <provider> | your question, today's date, your notes of the last 30 days, your open to-dos, and older notes the model searches for, with their dates | **On** · 6 this month |
 | Filing earlier notes | <provider> | the words of older notes, once, when you ask | Not running |
 | Words read from a picture | <provider> | printed text from a picture, with its note | **Off** |
 | A picture | <provider> | one picture, each time you agree | **Never without asking** · 0 so far |
@@ -265,7 +267,7 @@ There is **no row for recordings or for writing them out**: neither sends anythi
 
 Under the table, always:
 
-> **Never sent, whatever is switched on:** your voice and any recording of it · your location · the date and time of a note · anything marked Private · pictures (unless you agree to one) · usage statistics or crash reports (there are none).
+> **Never sent, whatever is switched on:** your voice and any recording of it · your location · the time of day of a note · anything marked Private · pictures (unless you agree to one) · usage statistics or crash reports (there are none).
 >
 > **Sent with any request and not in Stash's control:** the receiving company sees your internet address and the moment the request arrives, and knows which key (so which account) it came from.
 >

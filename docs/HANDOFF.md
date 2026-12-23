@@ -1,28 +1,30 @@
-# Handoff (updated 2026-11-25)
+# Handoff (updated 2026-12-23)
 
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Where things stand
 
-| | State on 2026-11-25 |
+| | State on 2026-12-23 |
 | --- | --- |
-| Branch | `card-26h` (see `git log`; newest code is `8e1c8cd`, the 2026-11-25 noise fixes). Nothing has been pushed. |
-| Unit tests | 1159 run, 0 failed, 2 skipped (run by the lead session, not only the agent). Skipped: `RealPackImportTest` (needs `STASH_REAL_PACK_ZIP`) and the probe-reproduces-audit test (router version has moved on) |
+| Branch | `card-26h`; newest code is card 42 (the assistant, reading only). Nothing has been pushed. |
+| Unit tests | 1185 run, 0 failed, 2 skipped (rerun by the lead session); scorecard gate passes, marks unchanged. |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
 | On the phone | The `8e1c8cd` code (noise fixes), installed over the top 2026-11-25 08:15: opens, no crash, database integrity ok, version 5, and the same counts before and after (111 captures, 106 records, 77 attachments, 4 notes Private because the owner said so). Last safety copy: `C:\jeffsource\stash-safety-31` (2026-11-24; none for this install, no database change) |
 | Checked on the phone | Cards 28, 29 and 31 with typed notes and questions, 2026-11-24: they behave as built; three noise problems found (`EXPERIMENT_LOG.md`, "Cards 28, 29 and 31: phone check"). Not checked: spoken questions, source-line tap, largest text, card 30's offer |
-| Hosted model | Nothing in the build calls one (`NoHostedExtractor`, Ask `loop = null`, no caller for `model/hosted/Anthropic.kt`'s classes). No key is on the phone |
+| Hosted model | Card 42 calls it for questions the phone cannot answer. **Never yet run against the real service; not installed on the phone; no key on the phone.** The switch is on by default, so saving a key starts sending |
 
-Built: cards 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a to 16g, 23, 26a to 26h, 26j, 26k, 27 to 31. Not built: 02, 04, 09 to 12, 14, 15, 16h to 16l, 17 to 22, 26i, 26l, 32 to 41. "Built" means tested on the PC; what has been seen on the phone is in the log.
+Built: cards 42, 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a to 16g, 23, 26a to 26h, 26j, 26k, 27 to 31. Not built: 02, 04, 09 to 12, 14, 15, 16h to 16l, 17 to 22, 26i, 26l, 32 to 41. "Built" means tested on the PC; what has been seen on the phone is in the log.
 
 ## Next
-0. **First thing next session, remind the owner** (asked 2026-11-25) to add the clean-up rule (`CLAUDE.md`, "Clean up what you open") to their other projects too, such as `C:\jeffsource\EmbodiedAgent`. Do not edit another project without their go-ahead. Remove this line once reminded.
-1. **Behaviour check of the three noise fixes** (installed 2026-11-25, not yet tried on the phone: repeat the three questions): picture matches are labelled and never the headline; "glass" no longer counts as "glasses" in newer notes; long notes holding half the question or less get no "Also:" line.
-2. **Card 32** (topics, opinions, wishes; database version 6, so a safety copy first), then 33 to 35. Builders are suggested on each card.
-3. Cards 36 to 38 (meaning search) start with a spike on the phone. D86 holds only if it passes.
-4. Cards 39 and 40 need the API key. Read the key rules in `CLAUDE.md` first.
+Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replaces the old order of cards 32 to 41.
+1. **Safety copy of the notes** (phone not connected on 2026-12-23; owner asked to turn on wireless debugging).
+2. **Recorded run on invented notes** (`:app:scoreAssistant`, costs a few cents: tell the owner first). Then install card 42 and have the owner type the key, after telling them what goes.
+3. **Backup and restore** (card 10, step 0) and a phone try-out of exact reminders.
+4. Step 2, the filer (database version 6): card to be written. Then actions, then one-button capture.
+5. Still unchecked: the three noise fixes installed 2026-11-25.
 
 ## Open questions and reviews for the owner
+- Card 42's new wording: listed in its "What was built" section.
 - New wording to approve, listed in each card's "What was built, and what differs": cards 29, 30 and 31; the OWNER REVIEW sentences of cards 23 and 26k.
 - Card 31 blanks **prices** of six or more digits too, following D90 where the card text kept an exception. Allowing prices is a small change.
 - Before card 40 ships, the wording "a note's date is never sent" must change (D89).

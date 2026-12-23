@@ -12,7 +12,7 @@ import app.stash.domain.SearchDocs
  *
  * Privacy: with `includeSensitive = false` a row is left out when its capture is Private or when any subject it names
  * (its subject, item, person or place) is Private. No app gate exists yet (card 02), so the app passes false
- * everywhere; [privateNotesForCounting] is the one door to Private rows, and its caller only counts them.
+ * everywhere; [privateNotesForCounting] is the one door to Private rows, and its callers only count them or leave them out by id.
  */
 class AskRepository(
     private val db: StashDatabase,
@@ -24,6 +24,9 @@ class AskRepository(
         rows().filter { includeSensitive || !it.second }.map { it.first }
 
     override suspend fun privateNotesForCounting(): List<NoteRow> = rows().filter { it.second }.map { it.first }
+
+    override suspend fun privateNames(): List<String> =
+        db.subjects().all().filter { it.sensitive }.flatMap { listOf(it.name) + SearchDocs.jsonList(it.aliases) }
 
     /** Every live row, each with whether it is Private (its capture, or a subject it names). */
     private suspend fun rows(): List<Pair<NoteRow, Boolean>> {

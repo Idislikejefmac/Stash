@@ -7,6 +7,11 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.room.Room
 import androidx.room.withTransaction
+import app.stash.ask.AssistantLoop
+import app.stash.ask.ModelOff
+import app.stash.domain.SpendGuard
+import app.stash.model.hosted.anthropic.AnthropicApi
+import app.stash.model.hosted.anthropic.AnthropicAskModel
 import app.stash.ask.AskEngine
 import app.stash.ask.Lookups
 import app.stash.domain.Corrector
@@ -27,7 +32,6 @@ import app.stash.domain.DbgCode
 import app.stash.domain.DbgComponent
 import app.stash.domain.OutboundGate
 import app.stash.model.hosted.GatedPoster
-import app.stash.model.hosted.HttpPoster
 import app.stash.model.hosted.UrlConnectionPoster
 import app.stash.model.rules.RulesExtractor
 import app.stash.pipeline.AfterProjection
@@ -513,7 +517,21 @@ class Container(private val app: Application) {
     val firstUse: FirstUseStore = PrefsFirstUseStore(app)
 
     /** The only HTTP poster the app uses: it names a kind, and refuses it when its capability is off. */
-    val poster: HttpPoster = GatedPoster(outboundGate, UrlConnectionPoster())
+    val poster: GatedPoster = GatedPoster(outboundGate, UrlConnectionPoster())
+
+    /** Card 42 item 4: the monthly limit on what the model may cost. */
+    val spend = SpendGuard(
+        PrefsSpendStore(app), AnthropicApi.PRICES, { System.currentTimeMillis() }, { java.time.ZoneId.systemDefault() },
+    )
+
+    /** Card 42: why a question cannot go to the model now, or null when it can. */
+    fun modelOff(): ModelOff? = when {
+        !capabilities.isOn(Capability.HOSTED_MODEL) -> ModelOff.SWITCHED_OFF
+        settings.activeKey() == null -> ModelOff.NO_KEY
+        spend.atLimit() -> ModelOff.SPEND_LIMIT
+        !hasNetwork() -> ModelOff.OFFLINE
+        else -> null
+    }
 
     /** Card 04 replaces this with the real hosted extractor. */
     var hostedExtractors: HostedExtractorProvider = NoHostedExtractor
@@ -603,17 +621,22 @@ class Container(private val app: Application) {
     }
 
     /**
-     * Card 08: questions. Pass 1 has no tool loop (`loop = null`; pass 2 plugs card 04's client in here), so a question
-     * is answered by code or by plain search, with nothing sent anywhere.
+     * Card 08: questions. One the phone cannot answer from its fields goes to the model when it may be used
+     * ([modelOff], card 42); otherwise the phone's own search answers, and nothing is sent.
      */
     val askEngine: AskEngine by lazy {
+        val lookups = Lookups(repo.ask, { System.currentTimeMillis() }, { java.time.ZoneId.systemDefault() })
         AskEngine(
-            lookups = Lookups(repo.ask, { System.currentTimeMillis() }, { java.time.ZoneId.systemDefault() }),
+            lookups = lookups,
             traces = repo.traces,
             now = { System.currentTimeMillis() },
             zone = { java.time.ZoneId.systemDefault() },
             appVersion = version ?: "unknown",
-            loop = null,
+            loop = AssistantLoop(
+                lookups,
+                AnthropicAskModel(poster, { settings.activeKey() }, spend::add),
+                off = ::modelOff, now = { System.currentTimeMillis() }, zone = { java.time.ZoneId.systemDefault() },
+            ),
         )
     }
 

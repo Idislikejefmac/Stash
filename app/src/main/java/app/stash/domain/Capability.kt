@@ -27,8 +27,8 @@ enum class Capability(
         "Notes have no place. Trips will use the place names you say.",
     ),
     HOSTED_MODEL(
-        "Use a hosted model to sort notes", emptyList(),
-        "A simple set of rules on the phone sorts your notes, and search shows a list of matching notes.",
+        "Use a hosted model to answer questions", emptyList(),
+        "The phone answers what it can by itself, and otherwise shows a list of matching notes.",
     ),
     REMINDERS(
         "Reminders", listOf("android.permission.POST_NOTIFICATIONS"),

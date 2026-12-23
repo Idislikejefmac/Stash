@@ -90,7 +90,32 @@ object TraceWords {
         return arg(s, "sound")?.let { "$left Matched by sound: $it." } ?: left
     }
 
+    /** The steps that put notes into a message to the model (card 42). */
+    val SENDS_NOTES = setOf("model_recent", "model_open_items", "model_search", "model_open", "model_list", "model_history")
+
+    private val KINDS = mapOf(
+        "placed" to "where things are", "loan" to "things lent or borrowed", "to_do" to "to-dos", "reading" to "readings", "event" to "things done",
+        "reference" to "facts to keep", "idea" to "ideas", "other" to "other notes",
+    )
+
+    private fun leftOut(s: TraceStep) = arg(s, "left_out")?.let { " ($it more left out)" }.orEmpty()
+
+    private fun modelSearch(s: TraceStep): String {
+        val limits = listOfNotNull(
+            arg(s, "kind")?.let { KINDS[it] ?: it }?.let { "among $it" }, arg(s, "person")?.let { "naming $it" },
+            arg(s, "status")?.let { "$it to-dos only" }, arg(s, "from")?.let { "from $it" }, arg(s, "to")?.let { "to $it" },
+        ).joinToString(", ").let { if (it.isEmpty()) "" else " ($it)" }
+        val what = arg(s, "words")?.let { "for \"$it\"" } ?: "for the newest notes"
+        return "The model asked me to search $what$limits: ${found(s.count, "note", "notes")}${leftOut(s)}."
+    }
+
     fun step(s: TraceStep): String = when (s.lookup) {
+        "model_recent" -> "I sent the model your question and your notes of the last 30 days: ${s.count}${leftOut(s)}."
+        "model_open_items" -> "I sent it your open to-dos: ${s.count}${leftOut(s)}."
+        "model_search" -> modelSearch(s)
+        "model_open" -> "The model asked to read one note in full."
+        "model_list" -> "The model asked for ${arg(s, "status")?.let { "$it " }.orEmpty()}${KINDS[arg(s, "kind")] ?: "one type of note"}: ${found(s.count, "note", "notes")}${leftOut(s)}."
+        "model_history" -> "The model asked for every note about ${arg(s, "thing") ?: "one thing"}: ${found(s.count, "note", "notes")}${leftOut(s)}."
         "where_is" -> "I looked up where ${arg(s, "item") ?: "it"} is and ${found(s.count, "note", "notes")}."
         "loans" -> "I looked up things lent or borrowed" + (arg(s, "person")?.let { " with $it" } ?: "") +
             (arg(s, "item")?.let { " ($it)" } ?: "") + " and ${found(s.count, "loan", "loans")}."
@@ -113,18 +138,27 @@ object TraceWords {
         val out = mutableListOf<String>()
         val label = routeLabel(t.routeName)
         out += if (label != null) "I took this as a '$label' question." else "I didn't recognise the kind of question."
-        val steps = TraceJson.parseSteps(t.stepsJson)
+        val all = TraceJson.parseSteps(t.stepsJson)
+        val steps = all.filter { it.lookup != AssistantLoop.TURN }
         steps.forEachIndexed { i, s ->
             val line = step(s)
             out += if (i > 0 && s.lookup == "search_notes" && steps[i - 1].count == 0) "That found nothing, so $line" else line
         }
+        val turns = all.size - steps.size
+        if (turns > 0) out += if (turns == 1) "The model replied once." else "The model replied $turns times."
+        if (steps.any { it.lookup in SENDS_NOTES }) when {
+            t.errorCode == "CANCELLED" -> out += "You stopped it before there was an answer."
+            t.errorCode != null -> out += "The model's reply was not used (code ${t.errorCode})."
+            t.writtenBy != WrittenBy.MODEL -> out += "The model said no note answers this."
+        }
+        if (t.errorCode == "CANCELLED") return out
         val shown = steps.lastOrNull { it.lookup == "search_notes" }?.let { arg(it, "shown") }
         out += when {
             shown == "closest" -> "No note clearly answered it, so the app showed the closest ones."
             t.outcome == TraceOutcome.NO_MATCH -> "Nothing matched, so the answer says I couldn't find a note about that."
             shown == "quote" -> "The answer quotes the one note that matched best, chosen by the app, not the model."
             t.route == TraceRoute.SEARCH -> "The answer is the list of matching notes, made by the app, not the model."
-            t.writtenBy == WrittenBy.MODEL -> "The answer was written by the model from what the lookups returned."
+            t.writtenBy == WrittenBy.MODEL -> if (steps.any { it.lookup in SENDS_NOTES }) "The answer was written by the model. The app checked its words and quotes against those notes." else "The answer was written by the model from what the lookups returned."
             t.route == TraceRoute.NONE && t.errorCode != null -> "Something went wrong while answering (code ${t.errorCode})."
             else -> "The answer was written by the app, not the model."
         }

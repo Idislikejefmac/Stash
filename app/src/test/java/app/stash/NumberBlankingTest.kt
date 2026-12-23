@@ -15,8 +15,8 @@ import app.stash.model.KnownSubject
 import app.stash.model.OpenTaskRef
 import app.stash.model.hosted.GatedPoster
 import app.stash.model.hosted.HttpPoster
-import app.stash.model.hosted.LongNumberGuard
-import app.stash.model.hosted.LongNumberRefused
+import app.stash.model.hosted.HttpReply
+import app.stash.model.hosted.OutBody
 import app.stash.domain.Outbound
 import app.stash.domain.OutboundGate
 import org.junit.Assert.assertEquals
@@ -290,32 +290,52 @@ class NumberBlankingTest {
 
     // ------------------------------------------------------------------ the last door
 
-    @Test fun theGateRefusesABodyThatStillHoldsALongNumberBeforeCountingOrSending() {
-        var permitted = 0
-        var sent = 0
-        val poster = GatedPoster(OutboundGate { permitted++ }, HttpPoster { _, _, _, _ -> sent++; "ok" })
-        for (body in listOf(
-            """{"messages":[{"content":"Note: his number is 555 0142"}]}""",
-            """{"messages":[{"content":"Word list: Rick\n5550142"}]}""",
-            """{"messages":[{"content":"Note: call 555\n0142"}]}""",
-            """{"messages":[{"content":"Note: five five five zero one four two"}]}""",
-            """{"messages":[{"content":"Note: 5550142"}]}""",
-        )) {
+    /** Card 42: a piece of text with a long number in it cannot be made, so a request cannot be built from one. */
+    @Test fun textForTheModelIsBlankedOrNotMade() {
+        for (said in listOf("his number is 555 0142", "call 555\n0142", "five five five zero one four two", "5550142")) {
+            val texts = app.stash.domain.OutTexts()
+            val out = texts.words(said)
+            assertFalse(said, NumberBlanking.holdsLongNumber(out.value))
+            assertTrue(out.value, out.value.contains("[number 1]"))
+            assertEquals(said, texts.restore(out.value))
             try {
-                poster.post(Outbound.EXTRACT_NOTE, "https://example.invalid", emptyMap(), body)
-                fail("sent: $body")
-            } catch (e: LongNumberRefused) {
-                assertEquals(Outbound.EXTRACT_NOTE, e.kind)
+                app.stash.domain.OutText.mint(said)
+                fail("made: $said")
+            } catch (e: app.stash.domain.UncheckedText) {
+                assertFalse(e.message!!.contains("555"))
             }
         }
-        assertEquals(0, permitted)
-        assertEquals(0, sent)
-        // A blanked request goes through.
-        val ok = app.stash.model.hosted.AnthropicJson.structureRequest(Sensitivity.blank("his number is 555 0142").text, listOf("Rick"))
-        assertFalse(LongNumberGuard.holdsLongNumber(ok))
-        assertEquals("ok", poster.post(Outbound.EXTRACT_NOTE, "https://example.invalid", emptyMap(), ok))
-        assertEquals(1, permitted)
-        // The fixed request shapes hold no long number of their own.
-        assertFalse(LongNumberGuard.holdsLongNumber(app.stash.model.hosted.AnthropicJson.answerRequest("where are my keys", listOf("in the bowl"))))
+    }
+
+    @Test fun oneExchangeNumbersItsLongNumbersOnceAndTheSameOneKeepsItsName() {
+        val texts = app.stash.domain.OutTexts()
+        assertEquals("Rick is [number 1]", texts.words("Rick is 555 0142").value)
+        assertEquals("Ann is [number 2]", texts.words("Ann is 555 0143").value)
+        assertEquals("[number 1] again", texts.words("555 0142 again").value)
+        assertEquals(2, texts.blanked)
+        assertEquals("555 0143", texts.restore("[number 2]"))
+        // Cut after blanking, and never through a placeholder.
+        assertEquals("Rick is", texts.words("Rick is 555 0142", max = 12).value)
+    }
+
+    /** What made the old check of the whole body refuse an honest request: a date, a run of note numbers, a signature. */
+    @Test fun theGateChecksEachTextAndLetsDatesNumbersAndIdsPass() {
+        var permitted = 0
+        var sent = 0
+        val poster = GatedPoster(OutboundGate { permitted++ }, HttpPoster { sent++; HttpReply(200, "ok") })
+        val value = app.stash.domain.OutFields(
+            "date" to app.stash.domain.OutDay(java.time.LocalDate.of(2026, 12, 3)),
+            "notes" to app.stash.domain.OutList((1..9).map { app.stash.domain.OutNumber(it) }),
+            "text" to app.stash.domain.OutTexts().words("his number is 555 0142"),
+        )
+        val body = OutBody("""{"signature":"EqQB0123456789","text":"..."}""", listOf(value))
+        assertEquals("ok", poster.post(Outbound.ANSWER_QUESTION, "https://example.invalid", emptyMap(), body).body)
+        assertEquals(1, permitted); assertEquals(1, sent)
+    }
+
+    @Test fun onlyTheBlankingCodeMakesTextForTheModelAndOnlyTheAdapterMakesABody() {
+        val main = java.io.File("src/main/java").walkTopDown().filter { it.extension == "kt" }.toList()
+        assertEquals(listOf("OutText.kt"), main.filter { it.readText().contains("OutText.mint(") }.map { it.name })
+        assertEquals(listOf("Http.kt", "Messages.kt"), main.filter { Regex("\\bOutBody( internal constructor)?\\(").containsMatchIn(it.readText()) }.map { it.name }.sorted())
     }
 }

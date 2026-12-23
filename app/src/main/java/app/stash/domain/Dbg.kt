@@ -63,6 +63,13 @@ enum class DbgCode {
      * component CAPTURE, the one-time phone-number list (n1 notes offered, n2 notes made ordinary). Never the numbers.
      */
     NUMBER_BLANKED, LONG_NUMBER_REFUSED, PHONE_REVIEW,
+
+    /**
+     * Card 42 (component ASK): one reply of the model's is MODEL_TURN (n1 tokens in, n2 tokens out, ms); a question it
+     * was asked and gave no usable answer to is MODEL_GAVE_UP (n1 replies, n2 notes sent; the trace has the code).
+     * Component OUTBOUND: an HTTP request that failed is MODEL_HTTP (n1 the status, 0 for no reply; n2 which try).
+     */
+    MODEL_TURN, MODEL_GAVE_UP, MODEL_HTTP,
 }
 
 /** Where events go. The phone's implementation writes `app_event`; tests use a list. */

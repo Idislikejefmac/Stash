@@ -84,7 +84,7 @@ object LeavesMyPhone {
     // The three paragraphs under the rows, always shown (docs/EXPLANATION_CARDS.md), each as bold start and the rest.
     val NEVER_SENT = Header(
         "Never sent, whatever is switched on:",
-        "your voice and any recording of it · your location · the date and time of a note · anything marked Private · " +
+        "your voice and any recording of it · your location · the time of day of a note · anything marked Private · " +
             "pictures (unless you agree to one) · usage statistics or crash reports (there are none).",
     )
     val NOT_IN_CONTROL = Header(

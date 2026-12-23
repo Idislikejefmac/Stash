@@ -16,27 +16,86 @@ import app.stash.domain.Searcher
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
- * Where card 08 pass 2's bounded tool loop plugs in (section D). Pass 1 builds no loop and no model client: the app
- * passes null, so every question is answered by code or by plain search. A loop that is not [usable] (no key, switch
- * off, over the monthly limit, no network) is not asked.
+ * Where the bounded tool loop plugs in ([AssistantLoop], card 42). A loop that is not [usable] (no key, switch off, over
+ * the monthly limit, no network) is not asked.
  */
 interface AskLoop {
     fun usable(): Boolean
 
-    /** Lookups it makes must use `includeSensitive = false`. Its steps go into the trace as they are. */
+    /** Why it is not usable, for the screen to say. */
+    fun whyNot(): ModelOff? = null
+
+    /**
+     * Lookups it makes must use `includeSensitive = false`. Its steps go into the trace as they are. When it is cancelled
+     * it throws [LoopStopped].
+     */
     suspend fun answer(question: String): LoopOutcome
 }
 
+/** The owner's own words from one note, as an answer quotes them. */
+data class NoteQuote(val captureId: String, val text: String)
+
 sealed interface LoopOutcome {
+    /** Every note the loop used or sent: the trace names them, so that purging one takes its words out of the trace. */
     val sourceIds: List<String>
     val steps: List<TraceStep>
 
-    data class Answered(val text: String, override val sourceIds: List<String>, override val steps: List<TraceStep>, val promptVersion: String) : LoopOutcome
+    /** [quotes] are the notes the answer rests on, shown under it; with none given, [sourceIds] are shown. */
+    data class Answered(
+        val text: String, override val sourceIds: List<String>, override val steps: List<TraceStep>, val promptVersion: String,
+        val quotes: List<NoteQuote> = emptyList(),
+    ) : LoopOutcome
+
+    /** The model looked and says no note answers the question. */
+    data class NoNote(override val sourceIds: List<String>, override val steps: List<TraceStep>, val promptVersion: String) : LoopOutcome
 
     /** [reason] is a code (`LIMIT`, `TIMEOUT`, `REFUSED`, `HTTP_429`, ...), never words. */
     data class GaveUp(val reason: String, override val sourceIds: List<String>, override val steps: List<TraceStep>, val promptVersion: String) : LoopOutcome
+}
+
+/** What the screen says about the model when it did not write the answer (card 42 item 9). OWNER REVIEW: the sentences. */
+enum class ModelNote(val line: String) {
+    SWITCHED_OFF("The model was not used: it is switched off in Settings."),
+    NO_KEY("The model was not used: no API key is saved in Settings."),
+    SPEND_LIMIT("The model was not used: this month's $2 limit has been reached."),
+    OFFLINE("The model was not used: the phone is offline."),
+    PRIVATE_NAME("The model was not asked: your question names something marked Private."),
+    NO_NOTE("The model looked too, and found no note that answers this."),
+    KEY_REFUSED("The model could not be asked: the API key was not accepted."),
+    NO_CREDIT("The model could not be asked: the account behind the API key is out of credit or at its own limit."),
+    BUSY("The model is too busy just now, so this is the phone's own search."),
+    NOT_REACHED("The model could not be reached, so this is the phone's own search."),
+    TOO_SLOW("The model took too long, so this is the phone's own search."),
+    NOT_CHECKED("The model's answer did not match your notes, so it is not shown. This is the phone's own search."),
+    NO_ANSWER("The model did not give an answer, so this is the phone's own search.");
+
+    companion object {
+        fun of(off: ModelOff): ModelNote = when (off) {
+            ModelOff.SWITCHED_OFF -> SWITCHED_OFF
+            ModelOff.NO_KEY -> NO_KEY
+            ModelOff.SPEND_LIMIT -> SPEND_LIMIT
+            ModelOff.OFFLINE -> OFFLINE
+        }
+
+        /** For a loop's give-up code. */
+        fun of(code: String): ModelNote = when {
+            code == "SWITCHED_OFF" -> SWITCHED_OFF
+            code == "NO_KEY" -> NO_KEY
+            code == "SPEND_LIMIT" -> SPEND_LIMIT
+            code == "PRIVATE_NAME" -> PRIVATE_NAME
+            code == "HTTP_401" || code == "HTTP_403" -> KEY_REFUSED
+            code == "HTTP_402" || code == "ACCOUNT_LIMIT" -> NO_CREDIT
+            code == "HTTP_429" || code == "HTTP_529" -> BUSY
+            code == "NETWORK" || code == "OFFLINE" -> NOT_REACHED
+            code == "TIMEOUT" -> TOO_SLOW
+            code.startsWith("ANSWER_") -> NOT_CHECKED
+            else -> NO_ANSWER
+        }
+    }
 }
 
 /** What the Ask screen shows for one question. */
@@ -53,6 +112,8 @@ data class AskResult(
     val extras: List<ExtraLine> = emptyList(),
     /** Names the shown notes were found to hold by sound rather than spelling (card 30). */
     val sounds: List<SoundMatch> = emptyList(),
+    /** Why the model did not write this, when it was wanted (card 42). */
+    val model: ModelNote? = null,
 ) {
     /** [QUOTE] is one clear note and no fields: the headline is its words. */
     enum class Kind { ANSWER, QUOTE, LIST, NOTHING }
@@ -74,7 +135,7 @@ class AskEngine(
     private val now: () -> Long,
     private val zone: () -> ZoneId,
     private val appVersion: String,
-    /** Card 08 pass 2. Null in pass 1. */
+    /** Card 42's [AssistantLoop]; null leaves the model out altogether. */
     private val loop: AskLoop? = null,
     private val ticker: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
@@ -99,15 +160,29 @@ class AskEngine(
         /** The index lookups of this question, shared by the search and the Private count. */
         var words: WordHits? = null
         var reached = TraceRoute.NONE
+        /** What the screen says about the model. */
+        var model: ModelNote? = null
     }
 
-    suspend fun ask(question: String): AskResult {
+    /** [onModel] is called when the question goes to the model, which takes a while: the screen then says so. */
+    suspend fun ask(question: String, onModel: () -> Unit = {}): AskResult {
         val start = ticker()
         val run = Run()
         val id = Ids.new()
         return try {
-            answer(question, run, id, start)
+            answer(question, run, id, start, onModel)
         } catch (e: CancellationException) {
+            // Stopped by the owner, perhaps after something was sent: the trace says what (card 42).
+            val stopped = e as? LoopStopped
+            stopped?.let { run.steps += it.steps }
+            withContext(NonCancellable) {
+                runCatching {
+                    traces.write(
+                        trace(id, question, run, TraceRoute.NONE, stopped?.sourceIds.orEmpty(), "", WrittenBy.CODE, TraceOutcome.GAVE_UP, "CANCELLED",
+                            ticker() - start, stopped?.promptVersion),
+                    )
+                }
+            }
             throw e
         } catch (e: Exception) {
             val ms = ticker() - start
@@ -122,7 +197,7 @@ class AskEngine(
 
     private fun wordHits(run: Run): WordHits = run.words ?: lookups.wordHits().also { run.words = it }
 
-    private suspend fun answer(question: String, run: Run, id: String, start: Long): AskResult {
+    private suspend fun answer(question: String, run: Run, id: String, start: Long, onModel: () -> Unit): AskResult {
         val t = now()
         val today = Instant.ofEpochMilli(t).atZone(zone()).toLocalDate()
         val route = Router.route(question, lookups.catalog(includeSensitive = false), today)
@@ -137,25 +212,46 @@ class AskEngine(
         }
 
         var gaveUp: LoopOutcome.GaveUp? = null
+        var noNote: LoopOutcome.NoNote? = null
         val l = loop
         if (l != null && l.usable()) {
             run.reached = TraceRoute.LOOP
-            when (val out = l.answer(question)) {
+            onModel()
+            val out = l.answer(question)
+            run.steps += out.steps
+            when (out) {
                 is LoopOutcome.Answered -> {
-                    run.steps += out.steps
-                    val sources = lookups.notesById(out.sourceIds, includeSensitive = false).map(AnswerWriter::source)
-                    return finish(question, question, run, id, start, TraceRoute.LOOP, out.text, AskResult.Kind.ANSWER, sources, WrittenBy.MODEL,
-                        TraceOutcome.ANSWERED, prompt = out.promptVersion, extraIds = out.sourceIds)
+                    val sources = modelSources(out)
+                    if (sources != null) {
+                        return finish(question, question, run, id, start, TraceRoute.LOOP, out.text, AskResult.Kind.ANSWER, sources, WrittenBy.MODEL,
+                            TraceOutcome.ANSWERED, prompt = out.promptVersion, extraIds = out.sourceIds)
+                    }
+                    gaveUp = LoopOutcome.GaveUp("ANSWER_NOTE_GONE", out.sourceIds, emptyList(), out.promptVersion)
                 }
-                is LoopOutcome.GaveUp -> {
-                    run.steps += out.steps
-                    gaveUp = out
-                }
+                is LoopOutcome.GaveUp -> gaveUp = out
+                is LoopOutcome.NoNote -> noNote = out
             }
+            run.model = gaveUp?.let { ModelNote.of(it.reason) } ?: noNote?.let { ModelNote.NO_NOTE }
+        } else {
+            run.model = l?.whyNot()?.let(ModelNote::of)
         }
 
         run.reached = TraceRoute.SEARCH
-        return search(question, route, gaveUp, run, id, start)
+        return search(question, route, gaveUp, gaveUp ?: noNote, run, id, start)
+    }
+
+    /**
+     * The notes under a model's answer: his words as cited, with the date and age from the phone's own records. Null when
+     * one of them is no longer there to be shown.
+     */
+    private suspend fun modelSources(out: LoopOutcome.Answered): List<SourceNote>? {
+        if (out.quotes.isEmpty()) return lookups.notesById(out.sourceIds, includeSensitive = false).map(AnswerWriter::source)
+        val byNote = out.quotes.groupBy({ it.captureId }, { it.text })
+        val found = lookups.notesById(byNote.keys.toList(), includeSensitive = false).associateBy { it.captureId }
+        return byNote.map { (id, texts) ->
+            val n = found[id] ?: return null
+            SourceNote(id, id, n.title, texts.joinToString(" \u2026 "), n.age)
+        }
     }
 
     /** The name a route's lookup was asked about, which plain search is then asked about (card 29 item 4). */
@@ -170,7 +266,7 @@ class AskEngine(
         is Route.LastReading, is Route.OnDate, null -> null
     }
 
-    private suspend fun search(question: String, route: Route?, gaveUp: LoopOutcome.GaveUp?, run: Run, id: String, start: Long): AskResult {
+    private suspend fun search(question: String, route: Route?, gaveUp: LoopOutcome.GaveUp?, asked: LoopOutcome?, run: Run, id: String, start: Long): AskResult {
         val whole = lookups.read(question)
         val name = named(route)?.takeIf { lookups.read(it).words.isNotEmpty() }
         // A date said in the question still counts when only the name is searched for.
@@ -249,7 +345,8 @@ class AskEngine(
         }
         val traced = if (kind == AskResult.Kind.NOTHING) TraceRoute.NONE else TraceRoute.SEARCH
         return finish(question, query, run, id, start, traced, heading, kind, shown.map(AnswerWriter::source), WrittenBy.CODE, outcome,
-            error = gaveUp?.reason, prompt = gaveUp?.promptVersion, hidden = hidden, sounds = sounds)
+            error = gaveUp?.reason, prompt = gaveUp?.promptVersion ?: (asked as? LoopOutcome.NoNote)?.promptVersion, hidden = hidden, sounds = sounds,
+            extraIds = asked?.sourceIds.orEmpty())
     }
 
     /** The coded answer for a route, or null when its lookup found nothing (the engine then goes on). */
@@ -351,7 +448,7 @@ class AskEngine(
         val stored = (listOf(text) + added.map { it.text }).joinToString("\n")
         traces.write(trace(id, question, run, route, ids, stored, writtenBy, outcome, error, ms, prompt))
         Dbg.event(DbgComponent.ASK, DbgCode.ASKED, n1 = code(route), n2 = code(outcome), refId = id, ms = ms)
-        return AskResult(id, text, kind, shown, writtenBy, privateCount, added, sounds)
+        return AskResult(id, text, kind, shown, writtenBy, privateCount, added, sounds, run.model)
     }
 
     private fun trace(
@@ -377,7 +474,24 @@ class AskEngine(
     }
 
     /** "Why this answer?": the trace in plain sentences, or null when it has been deleted. */
-    suspend fun why(traceId: String): List<String>? = traces.get(traceId)?.let(TraceWords::explain)
+    suspend fun why(traceId: String): List<String>? {
+        val t = traces.get(traceId) ?: return null
+        return TraceWords.explain(t) + sentNotes(t)
+    }
+
+    /**
+     * Card 42 item 9: every note that was sent to the model for this answer, from the ids in the phone's own trace. One
+     * made Private or deleted since is only counted.
+     */
+    private suspend fun sentNotes(t: AnswerTraceEntity): List<String> {
+        val ids = TraceJson.parseSteps(t.stepsJson).filter { it.lookup in TraceWords.SENDS_NOTES }.flatMap { it.ids }.distinct()
+        if (ids.isEmpty()) return emptyList()
+        val notes = lookups.stamp(lookups.notesById(ids, includeSensitive = false).map(AnswerWriter::source), includeSensitive = false)
+        val gone = ids.size - notes.size
+        return listOf(if (ids.size == 1) "1 note was sent to the model:" else "${ids.size} notes were sent to the model:") +
+            notes.map { "\u2022 ${AnswerWriter.brief(it)}" } +
+            if (gone == 0) emptyList() else listOf(if (gone == 1) "1 of them is now deleted or Private." else "$gone of them are now deleted or Private.")
+    }
 
     private fun code(r: TraceRoute) = when (r) { TraceRoute.NONE -> 0; TraceRoute.ROUTER -> 1; TraceRoute.LOOP -> 2; TraceRoute.SEARCH -> 3 }
     private fun code(o: TraceOutcome) = when (o) { TraceOutcome.ANSWERED -> 1; TraceOutcome.GAVE_UP -> 2; TraceOutcome.NO_MATCH -> 3 }

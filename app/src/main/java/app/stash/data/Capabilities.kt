@@ -84,6 +84,16 @@ class PrefsOutboundCounter(context: Context, private val zone: () -> ZoneId = { 
     }
 }
 
+/** Card 42: this month's cost of the model, in the same file. A month and an amount; never a word. */
+class PrefsSpendStore(context: Context) : app.stash.domain.SpendStore {
+    private val prefs = context.getSharedPreferences("outbound_count", Context.MODE_PRIVATE)
+    override fun read(): app.stash.domain.MonthSpend? =
+        prefs.getString("spend.month", null)?.let { app.stash.domain.MonthSpend(it, prefs.getLong("spend.nanos", 0)) }
+    override fun write(s: app.stash.domain.MonthSpend) {
+        prefs.edit().putString("spend.month", s.month).putLong("spend.nanos", s.nanos).apply()
+    }
+}
+
 /** A counter that lives only in memory (tests). */
 class MemoryOutboundCounter(private val zone: ZoneId = ZoneId.of("UTC")) : OutboundCounter {
     private val map = mutableMapOf<Outbound, OutboundStats>()

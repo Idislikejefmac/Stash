@@ -130,20 +130,22 @@ object ExplanationTexts {
             },
         )
 
-        // OWNER REVIEW: the page's card describes card 04 (sorting by a model, answers in a sentence, a monthly limit).
-        // None of that is built: no hosted extractor is registered and the Ask screen never calls a model, so nothing is
-        // sent even with this switch on and a key saved. These lines say that plainly until card 04 replaces them with
-        // the page's text. The "If it's off" line is the page's, less its last sentence (see the card's hand-back).
+        // OWNER REVIEW (card 42, D95 to D98): what a question sends. Sorting notes with the model is not built, and these
+        // lines say so.
         Capability.HOSTED_MODEL -> CardText(
-            title = "A model to understand your notes",
-            youGet = "Nothing yet. This version of Stash does not send notes to a model, even with this switch on and a key saved.",
-            sends = "Nothing leaves your phone yet. Once it is connected: the words of a note and your word list, to " +
-                "${live.provider}, under that company's terms${if (live.termsLink.isBlank()) "" else " (${live.termsLink})"}. " +
-                "Never your voice, your location, the date or time, pictures, or anything marked Private.",
-            ifOff = "Notes are saved and searchable by their words. Simple sentences (\"I put X in Y\", \"I need to…\", " +
-                "\"pool pH 7.2\") are still sorted by built-in rules. Other notes are kept unsorted and marked \"needs a model\".",
-            costs = "Nothing yet: no request is made, so nothing is paid. Once it is connected you pay ${live.provider} with your " +
-                "own key; your chat subscription does not cover this.",
+            title = "A model to answer your questions",
+            youGet = "When the phone cannot answer a question by itself, a model reads your notes and answers in a few sentences, with your " +
+                "own words and their dates underneath. It only reads: it cannot change a note. It does not sort your notes yet.",
+            sends = "For each question the phone cannot answer: the question, today's date, your notes of the last 30 days, your open to-dos, and any " +
+                "older notes the model searches for, each with its date. They go to ${live.provider}, under that company's terms" +
+                "${if (live.termsLink.isBlank()) "" else " (${live.termsLink})"}. It deletes them within 30 days, or keeps them for up to 2 years if it " +
+                "flags them as breaking its rules. Notes about health and money are sent like any other unless you mark them " +
+                "Private. Numbers of six or more digits are taken out first. Never your voice, your location, pictures or the words " +
+                "in them, or anything marked Private.",
+            ifOff = "Nothing is sent. The phone still answers what it can by itself, such as where you put something or what is on your " +
+                "list. For other questions it shows the notes that match.",
+            costs = "You pay ${live.provider} with your own API key; your chat subscription does not cover this. Stash stops asking the model " +
+                "for the rest of the month once its answers have cost \$2.",
         )
 
         // OWNER REVIEW: the page's "What you get" and "If it's off" also promise outings and the shopping list at the shop
@@ -222,13 +224,18 @@ object ExplanationTexts {
     data class RowText(val title: String, val sent: String)
 
     fun row(kind: Outbound): RowText = when (kind) {
-        // OWNER REVIEW: the page's row also lists "names of things, open to-do titles"; the request as built
-        // (model/hosted AnthropicJson.structureRequest) sends only the note's words and the word list.
-        Outbound.EXTRACT_NOTE -> RowText("Sorting a note", "the note's words and your word list")
-        // OWNER REVIEW: the page says "short excerpts of the notes looked up"; the request as built sends the whole
-        // words of up to three matching notes (AnthropicJson.answerRequest).
-        Outbound.ANSWER_QUESTION -> RowText("Answering a question", "your question and the words of up to three matching notes")
+        // Nothing sorts notes with the model yet, so nothing is sent for it, whatever the switch says.
+        Outbound.EXTRACT_NOTE -> RowText("Sorting a note", "nothing yet: this version does not sort notes with the model")
+        Outbound.ANSWER_QUESTION -> RowText(
+            "Answering a question",
+            "your question, today's date, your notes of the last 30 days, your open to-dos, and older notes the model searches for, with their dates",
+        )
     }
+
+    /** Beside the key and the switch in Settings (card 42). OWNER REVIEW. */
+    const val HOSTED_SETTINGS =
+        "With an Anthropic API key, a question the phone cannot answer goes to a model, with your notes of the last 30 days, your open to-dos " +
+            "and any older notes it searches for. Never audio, location, pictures or Private notes. Without a key everything stays on the phone."
 
     /** Where a kind goes: the hosted model's company for a hosted kind, otherwise the register's own words. */
     fun destination(kind: Outbound, provider: String): String =

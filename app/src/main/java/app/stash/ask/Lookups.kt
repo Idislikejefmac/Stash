@@ -67,10 +67,14 @@ interface LookupSource {
     suspend fun notes(includeSensitive: Boolean): List<NoteRow>
 
     /**
-     * The same rows for Private notes only, for one purpose: counting how many also match a question (card 08 item 15).
-     * Their words are never shown, sent, spoken or stored by the caller.
+     * The same rows for Private notes only, for two purposes: counting how many also match a question (card 08 item 15),
+     * and keeping out of a request every note that has any part here (card 42; ids only). Their words are never shown,
+     * sent, spoken or stored by the caller.
      */
     suspend fun privateNotesForCounting(): List<NoteRow>
+
+    /** The names and other names of every Private subject: a note or question that says one is not sent (card 42). */
+    suspend fun privateNames(): List<String>
 
     /** Ids (capture and record) of the indexed documents that hold every word of [words] (each as a prefix). */
     suspend fun textHits(words: String): Set<String>
@@ -309,6 +313,11 @@ class Lookups(
         includeSensitive: Boolean,
         words: WordHits = wordHits(),
         asked: String? = query,
+    ): SearchFound = searchUpTo(MAX_NOTES, query, kind, on, place, hasPicture, includeSensitive, words, asked)
+
+    private suspend fun searchUpTo(
+        limit: Int, query: String?, kind: RecordKind?, on: DateRange?, place: String?, hasPicture: Boolean?, includeSensitive: Boolean,
+        words: WordHits, asked: String?,
     ): SearchFound {
         val rows = source.notes(includeSensitive)
         val read = read(query)
@@ -318,13 +327,13 @@ class Lookups(
         val next = ranked.rows.indices.firstOrNull { ranked.rows[it].captureId != first?.captureId }
         fun shown(n: NoteRow) = hit(n, ranked.inPicture[n].orEmpty())
         return SearchFound(
-            hits = ranked.rows.take(MAX_NOTES).map(::shown),
-            ownShares = ranked.ownShares.take(MAX_NOTES),
+            hits = ranked.rows.take(limit).map(::shown),
+            ownShares = ranked.ownShares.take(limit),
             dropped = ranked.dropped.size,
-            near = ranked.dropped.take(MAX_NOTES).map(::shown),
+            near = ranked.dropped.take(limit).map(::shown),
             share = ranked.shares.firstOrNull() ?: 0.0,
             covers = ranked.covers.firstOrNull() ?: false,
-            sounds = (ranked.rows.take(MAX_NOTES) + ranked.dropped.take(MAX_NOTES)).flatMap { ranked.sounds[it].orEmpty() }.distinct(),
+            sounds = (ranked.rows.take(limit) + ranked.dropped.take(limit)).flatMap { ranked.sounds[it].orEmpty() }.distinct(),
             leads = first != null && (next == null || (ranked.scores.isNotEmpty() && ranked.scores[0] >= LEAD_RATIO * ranked.scores[next])),
         )
     }
@@ -698,5 +707,55 @@ class Lookups(
         val byRecord = rows.filter { it.recordId != null }.associateBy { it.recordId!! }
         val byCapture = rows.groupBy { it.captureId }
         return ids.distinct().mapNotNull { id -> byRecord[id]?.let { hit(it) } ?: byCapture[id]?.firstOrNull()?.let { hit(it) } }
+    }
+
+    // ---- what may be sent to a model (card 42)
+
+    private suspend fun privateNames(): List<List<String>> =
+        source.privateNames().map { n -> Searcher.tokens(n).map(Searcher::pluralStem) }.filter { it.isNotEmpty() }
+
+    private fun saysAny(text: String, private: List<List<String>>): Boolean {
+        if (private.isEmpty()) return false
+        val have = Searcher.tokens(text).map(Searcher::pluralStem)
+        return private.any { name -> have.windowed(name.size).any { it == name } }
+    }
+
+    /** True when [text] says the name of a Private subject. */
+    suspend fun namesPrivate(text: String): Boolean = saysAny(text, privateNames())
+
+    /**
+     * Every note a model may be shown, newest first. A capture is left out whole when it is Private, when any record of
+     * it is about a Private subject, or when its words name one; and when it has no words of its own, since its title may
+     * then come from its picture.
+     */
+    suspend fun sendable(): List<SendNote> {
+        val private = privateNames()
+        val hidden = source.privateNotesForCounting().map { it.captureId }.toSet()
+        val tasks = source.tasks(includeSensitive = false).filter { !TaskSections.isFolded(it) }.groupBy { it.capture.id }
+        return source.notes(includeSensitive = false).groupBy { it.captureId }
+            .filter { (id, rows) -> id !in hidden && rows.first().captureText.isNotBlank() && !saysAny(rows.first().captureText, private) }
+            .map { (id, rows) ->
+                val n = rows.first()
+                val z = n.zone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: zone()
+                SendNote(id, n.capturedAt, Instant.ofEpochMilli(n.capturedAt).atZone(z).toLocalDate(), n.captureText.trim(), rows, tasks[id].orEmpty())
+            }
+            .sortedByDescending { it.at }
+    }
+
+    /**
+     * Captures that hold any of the words of [query], best first: [search]'s ranking, with the notes it would call too
+     * weak at the end, since each word may be another way of saying one thing. A note found only by its picture's text is
+     * left out.
+     */
+    suspend fun matching(query: String): List<String> {
+        val f = searchUpTo(Int.MAX_VALUE, query, null, null, null, null, includeSensitive = false, words = wordHits(), asked = query)
+        val stems = read(query).words.map { it.stem }
+        val byCapture = source.notes(includeSensitive = false).groupBy { it.captureId }
+        return (f.hits + f.near).filter { h ->
+            h.inPicture.isEmpty() || byCapture[h.captureId].orEmpty().any { n ->
+                Searcher.tokens((listOf(n.captureText, n.subjectName, n.itemText) + n.itemNames + n.subjectAliases).filterNotNull().joinToString(" "))
+                    .map(Searcher::stem).any { have -> stems.any { have.startsWith(it) } }
+            }
+        }.map { it.captureId }.distinct()
     }
 }

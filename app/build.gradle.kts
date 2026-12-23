@@ -115,7 +115,27 @@ afterEvaluate {
         filter { includeTestsMatching("app.stash.eval.UnderstandingScorecardTest") }
         outputs.upToDateWhen { false }
     }
+    // Card 42: asks the real model the invented questions. It SENDS the invented notes to Anthropic and COSTS money, with the
+    // key in STASH_ANTHROPIC_KEY; so it is a program by itself, and no test task includes or depends on it.
+    //   gradlew :app:scoreAssistant -Pcases=20 [-PmaxCents=20]          asks, and records the replies
+    //   gradlew :app:scoreAssistant -Pcases=20 -Preplay=<recorded file>  marks recorded replies again; sends nothing
+    tasks.register<JavaExec>("scoreAssistant") {
+        group = "verification"
+        description = "SENDS invented notes to the model and costs money: marks its answers (app/build/reports/assistant/)."
+        val base = unit.get()
+        dependsOn(base.classpath)
+        classpath = base.classpath
+        javaLauncher.set(base.javaLauncher)
+        jvmArgs = base.jvmArgs
+        systemProperties = base.systemProperties
+        workingDir = projectDir
+        mainClass.set("app.stash.eval.AssistantScoreKt")
+        args = listOf("cases", "maxCents", "replay").mapNotNull { k -> (project.findProperty(k) as String?)?.let { "$k=$it" } }
+        outputs.upToDateWhen { false }
+    }
 }
+
+tasks.withType<Test>().configureEach { exclude("**/AssistantScoreRun*") }
 
 // Card 25 spike: Spike25MlKit.kt needed the ML Kit GenAI library, which card 26d removed; a stand-in replaces it.
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
