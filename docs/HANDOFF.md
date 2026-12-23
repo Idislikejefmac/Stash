@@ -17,16 +17,16 @@ Current state only. The entry point, with the rules and the document list, is [C
 | Branch | `card-26h`; newest code is card 42 (the assistant, reading only). Nothing has been pushed. |
 | Unit tests | 1245 run, 0 failed, 2 skipped (lead rerun); scorecard gate passes, marks unchanged. |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
-| On the phone | Card 42 (`152e89c`), installed over the top 2026-12-23: opens, no crash, integrity ok, version 5, same counts before and after (136 captures, 130 records, 107 attachments). No key saved yet. Safety copy with recordings and pictures: `C:\jeffsource\stash-safety-42` |
+| On the phone | `fc8a584` (card 42 and card 10 pass 1), installed over the top 2026-12-23: opens, no crash, integrity ok, version 5, same counts before and after (136, 130, 107). Key `Stash phone` saved by the owner, expires 2027-01-22. Latest safety copy: `C:\jeffsource\stash-safety-10` |
 | Checked on the phone | Cards 28, 29 and 31 with typed notes and questions, 2026-11-24: they behave as built; three noise problems found (`EXPERIMENT_LOG.md`, "Cards 28, 29 and 31: phone check"). Not checked: spoken questions, source-line tap, largest text, card 30's offer |
-| Hosted model | Card 42 calls it for questions the phone cannot answer. Run on invented notes 2026-12-23 (A 58, W 0 of 95; about $0.25 spent in all); **installed 2026-12-23; no key on the phone yet.** The switch is on by default, so saving a key starts sending |
+| Hosted model | Card 42 calls it for questions the phone cannot answer. Run on invented notes 2026-12-23 (A 58, W 0 of 95; about $0.25 spent in all); **installed 2026-12-23; the key is on the phone.** The switch is on by default, so saving a key starts sending |
 
 Built: cards 42, 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a to 16g, 23, 26a to 26h, 26j, 26k, 27 to 31. Not built: 02, 04, 09 to 12, 14, 15, 16h to 16l, 17 to 22, 26i, 26l, 32 to 41. "Built" means tested on the PC; what has been seen on the phone is in the log.
 
 ## Next
 Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replaces the old order of cards 32 to 41.
-1. Card 10 pass 1 (backup, restore, JSON export) is built, audited (Fable) and fixed, **not installed**: install next (no database change; safety copy first). Its new wording needs the owner's approval (in the card).
-2. Owner types the key (told what goes first); then check questions on the phone. Answer word check stays strict (D101).
+1. Card 10 pass 1 (backup, restore, JSON export) is built, audited (Fable), fixed and installed 2026-12-23; not yet tried on the phone. Its new wording needs the owner's approval (in the card).
+2. Check a typed question on the phone, then the first backup, one step at a time. Answer word check stays strict (D101).
 3. A phone try-out of exact reminders. Card 10 later pass: delete everything, scheduled backup, QR, test restore, Markdown/CSV, privacy page.
 4. Step 2, the filer (database version 6): card to be written. Then actions, then one-button capture.
 5. Still unchecked: the three noise fixes installed 2026-11-25.
