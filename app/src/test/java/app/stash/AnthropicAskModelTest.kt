@@ -185,6 +185,71 @@ class AnthropicAskModelTest {
         assertTrue(sent.isEmpty())
     }
 
+    @Test fun aKeyThatCannotGoInAHeaderIsRefusedBeforeAnythingIsCountedAsSent() = runBlocking {
+        var permitted = 0
+        for (key in listOf("sk-ab cd", "sk-ab\ncd", "sk-ab\u00e9", "sk-abcd\r")) {
+            val talk = model(gate = { permitted++ }, key = key, replies = emptyList()).begin(AskScript.CURRENT, first())
+            assertEquals("BAD_KEY", (talk.next(emptyList(), 30_000) as ModelTurn.Failed).code)
+            assertFalse(talk.wentOut)
+        }
+        assertEquals(0, permitted); assertTrue(sent.isEmpty()); assertTrue(used.isEmpty())
+    }
+
+    /** One turn over a poster that writes the body ([writes]) and then fails: what was counted, and whether it went. */
+    private fun failing(writes: Boolean, e: IOException): Pair<List<ModelUsage>, Boolean> = runBlocking {
+        used.clear()
+        val poster = HttpPoster { r -> if (writes) r.onSending(); sent += r; throw e }
+        val talk = AnthropicAskModel(GatedPoster({ }, poster), { "k" }, { used += it }, io = { it.run() }).begin(AskScript.CURRENT, first())
+        talk.next(emptyList(), 30_000)
+        used.toList() to talk.wentOut
+    }
+
+    @Test fun aRequestThatTimedOutAfterItWasWrittenIsCountedByItsLength() {
+        val (counted, went) = failing(true, java.net.SocketTimeoutException())
+        assertTrue(went)
+        assertEquals(listOf(ModelUsage(sent.last().body.length / 3L, 0)), counted)
+        assertEquals("nothing was written", emptyList<ModelUsage>() to false, failing(false, java.net.SocketTimeoutException()))
+        assertEquals("not a timeout or a stop", emptyList<ModelUsage>() to true, failing(true, IOException("reset")))
+    }
+
+    /** A question stopped while the poster is at work, before or after it began to write the body. */
+    private fun stopped(afterWriting: Boolean): Pair<Boolean, Boolean> = runBlocking {
+        used.clear()
+        val open = CountDownLatch(1)
+        val broken = CountDownLatch(1)
+        val over = CountDownLatch(1)
+        var written = false
+        val poster = HttpPoster { r ->
+            try {
+                r.onOpen { broken.countDown() }
+                if (afterWriting) { r.onSending(); written = true }
+                open.countDown()
+                assertTrue(broken.await(10, TimeUnit.SECONDS))
+                if (!afterWriting) { r.onSending(); written = true }
+                throw IOException("broken off")
+            } finally {
+                over.countDown()
+            }
+        }
+        val io = java.util.concurrent.Executors.newFixedThreadPool(2)
+        val talk = AnthropicAskModel(GatedPoster({ }, poster), { "k" }, { used += it }, io = io).begin(AskScript.CURRENT, first())
+        val job = launch(Dispatchers.Default) { talk.next(emptyList(), 30_000) }
+        assertTrue(open.await(10, TimeUnit.SECONDS))
+        job.cancel()
+        job.join()
+        assertTrue(over.await(10, TimeUnit.SECONDS))
+        io.shutdown()
+        assertTrue(io.awaitTermination(10, TimeUnit.SECONDS))
+        written to talk.wentOut
+    }
+
+    @Test fun aQuestionStoppedIsCountedOnlyIfItsBodyWasBeingWritten() {
+        assertEquals(true to true, stopped(afterWriting = true))
+        assertEquals(1, used.size); assertTrue(used.single().input > 0)
+        assertEquals("the write is refused once stopped", false to false, stopped(afterWriting = false))
+        assertTrue(used.isEmpty())
+    }
+
     @Test fun stoppingBreaksTheConnectionOffAndALateReplyIsStillCounted() = runBlocking {
         val open = CountDownLatch(1)
         val broken = CountDownLatch(1)

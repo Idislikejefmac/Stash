@@ -1229,3 +1229,7 @@ Installed over the top on the S25 Edge 2026-11-25 08:15: the app opens with no c
 | a2 replies, word check narrowed to names, numbers and "not" (measured by replay, **not adopted**) | 69 | 5 | 4 | 8 | 3 | 5 | 1 | 6, 2 turn limit |
 
 The rejected answers read were mostly right: ordinary rewording ("jackets" for "coats"). The one W in the narrowed run adds "You did not like Severance" to "What shows do I like?", true but listed by the corpus as unwanted. The narrowed check would let through a wrong ordinary word that is in no note; D89 asks for every content word, so the owner decides.
+
+## 2026-12-23 · Card 42 audited (Fable, reading only) and five faults fixed (PC only)
+
+No path found by which a Private note or subject, a long number, picture text or location reaches a request. Fixed: spoken questions no longer go to the model; Cancel now stops a request that is still connecting; a stopped or timed-out request is counted by estimate (characters / 3); "Why this answer?" lists notes as sent only once a request went out; a badly pasted key is reported as refused. Left: dates in digits inside a note are blanked as long numbers. 1196 tests, 0 failed, 2 skipped; scorecard gate passes. Not checked on the phone: cancel and timeout on Android's own network code.

@@ -87,7 +87,7 @@ enum class ModelNote(val line: String) {
             code == "NO_KEY" -> NO_KEY
             code == "SPEND_LIMIT" -> SPEND_LIMIT
             code == "PRIVATE_NAME" -> PRIVATE_NAME
-            code == "HTTP_401" || code == "HTTP_403" -> KEY_REFUSED
+            code == "HTTP_401" || code == "HTTP_403" || code == "BAD_KEY" -> KEY_REFUSED
             code == "HTTP_402" || code == "ACCOUNT_LIMIT" -> NO_CREDIT
             code == "HTTP_429" || code == "HTTP_529" -> BUSY
             code == "NETWORK" || code == "OFFLINE" -> NOT_REACHED
@@ -164,13 +164,16 @@ class AskEngine(
         var model: ModelNote? = null
     }
 
-    /** [onModel] is called when the question goes to the model, which takes a while: the screen then says so. */
-    suspend fun ask(question: String, onModel: () -> Unit = {}): AskResult {
+    /**
+     * [onModel] is called when the question goes to the model, which takes a while: the screen then says so. With
+     * [useModel] false (a spoken question) the model is not asked and nothing is said about it.
+     */
+    suspend fun ask(question: String, useModel: Boolean = true, onModel: () -> Unit = {}): AskResult {
         val start = ticker()
         val run = Run()
         val id = Ids.new()
         return try {
-            answer(question, run, id, start, onModel)
+            answer(question, run, id, start, useModel, onModel)
         } catch (e: CancellationException) {
             // Stopped by the owner, perhaps after something was sent: the trace says what (card 42).
             val stopped = e as? LoopStopped
@@ -197,7 +200,7 @@ class AskEngine(
 
     private fun wordHits(run: Run): WordHits = run.words ?: lookups.wordHits().also { run.words = it }
 
-    private suspend fun answer(question: String, run: Run, id: String, start: Long, onModel: () -> Unit): AskResult {
+    private suspend fun answer(question: String, run: Run, id: String, start: Long, useModel: Boolean, onModel: () -> Unit): AskResult {
         val t = now()
         val today = Instant.ofEpochMilli(t).atZone(zone()).toLocalDate()
         val route = Router.route(question, lookups.catalog(includeSensitive = false), today)
@@ -213,7 +216,7 @@ class AskEngine(
 
         var gaveUp: LoopOutcome.GaveUp? = null
         var noNote: LoopOutcome.NoNote? = null
-        val l = loop
+        val l = loop.takeIf { useModel }
         if (l != null && l.usable()) {
             run.reached = TraceRoute.LOOP
             onModel()

@@ -13,6 +13,7 @@ import app.stash.domain.ModelUsage
 import app.stash.domain.OutValue
 import app.stash.domain.Outbound
 import app.stash.domain.OutboundRefused
+import app.stash.model.hosted.BadHeader
 import app.stash.model.hosted.GatedPoster
 import app.stash.model.hosted.HttpReply
 import app.stash.model.hosted.LongNumberRefused
@@ -50,21 +51,40 @@ class AnthropicAskModel(
         /** Less time than this is not worth another try. */
         private const val MIN_LEFT_MS = 1_000L
         private val RETRY = setOf(408, 409, 429, 500, 502, 503, 504, 529)
+
+        /** For a request that was sent and never answered: about this many of its characters make a token. */
+        private const val CHARS_PER_TOKEN = 3
     }
+
+    /** Where one request has got to. It is stopped or sent, never both: whichever is said first holds. */
+    private enum class Wire { NOT_SENT, SENT, STOPPED }
 
     override fun begin(script: AskScript, first: OutValue): AskExchange = Exchange(Messages(script, first))
 
     private inner class Exchange(private val messages: Messages) : AskExchange {
+        override var wentOut = false
+            private set
+
         override suspend fun next(results: List<ToolReply>, leftMs: Long): ModelTurn {
+            wentOut = false
             if (results.isNotEmpty()) messages.addResults(results)
             val key = apiKey() ?: return ModelTurn.Failed("NO_KEY")
+            // Looked at before the gate, so that a key that cannot go in a header is not counted as something sent.
+            if (key.any { it.code !in 0x21..0x7e }) return ModelTurn.Failed("BAD_KEY")
             val until = ticker() + leftMs
             var tries = 0
             while (true) {
                 val left = until - ticker()
                 if (left <= 0) return ModelTurn.Failed("TIMEOUT")
+                val wire = AtomicReference(Wire.NOT_SENT)
                 val reply = try {
-                    send(key, messages.body(), left)
+                    try {
+                        send(key, messages.body(), left, wire)
+                    } finally {
+                        if (wire.get() == Wire.SENT) wentOut = true
+                    }
+                } catch (e: BadHeader) {
+                    return ModelTurn.Failed("BAD_KEY")
                 } catch (e: OutboundRefused) {
                     return ModelTurn.Failed("SWITCHED_OFF")
                 } catch (e: LongNumberRefused) {
@@ -120,22 +140,35 @@ class AnthropicAskModel(
     private fun code(reply: HttpReply) = if (accountLimit(reply)) "ACCOUNT_LIMIT" else "HTTP_${reply.status}"
 
     /** The blocking request on another thread. Cancelling (the owner's Cancel, or the time running out) breaks it off. */
-    private suspend fun send(key: String, body: OutBody, leftMs: Long): HttpReply = suspendCancellableCoroutine { cont ->
+    private suspend fun send(key: String, body: OutBody, leftMs: Long, wire: AtomicReference<Wire>): HttpReply = suspendCancellableCoroutine { cont ->
         val abort = AtomicReference<(() -> Unit)?>()
-        cont.invokeOnCancellation { io.execute { runCatching { abort.get()?.invoke() } } }
+        cont.invokeOnCancellation {
+            // At once, on the cancelling thread: a body not yet being written never is.
+            wire.compareAndSet(Wire.NOT_SENT, Wire.STOPPED)
+            io.execute { runCatching { abort.get()?.invoke() } }
+        }
+        // Charged for, but no reply says how much: the prompt is estimated from the request's length.
+        fun countUnanswered() = onUsage(ModelUsage((body.json.length / CHARS_PER_TOKEN).toLong(), 0))
         io.execute {
             if (!cont.isActive) return@execute
             try {
                 val reply = poster.post(
                     Outbound.ANSWER_QUESTION, AnthropicApi.URL, AnthropicApi.headers(key), body, leftMs.coerceIn(1, Int.MAX_VALUE.toLong()).toInt(),
-                ) { stop ->
-                    abort.set(stop)
-                    if (!cont.isActive) throw IOException("stopped")
-                }
+                    onOpen = { stop ->
+                        abort.set(stop)
+                        if (!cont.isActive) throw IOException("stopped")
+                    },
+                    onSending = { if (!wire.compareAndSet(Wire.NOT_SENT, Wire.SENT)) throw IOException("stopped") },
+                )
+                wire.set(Wire.SENT) // a reply came, so it went
                 // Counted here, so that a reply which arrives after the question was stopped is counted too.
-                if (reply.status in 200..299) Received.parse(reply.body)?.let { onUsage(it.usage) }
+                if (reply.status in 200..299) {
+                    val told = Received.parse(reply.body)
+                    if (told != null) onUsage(told.usage) else if (!cont.isActive) countUnanswered()
+                }
                 cont.resume(reply)
             } catch (e: Exception) {
+                if (wire.get() == Wire.SENT && (!cont.isActive || e is java.net.SocketTimeoutException)) countUnanswered()
                 cont.resumeWithException(e)
             }
         }

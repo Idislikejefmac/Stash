@@ -464,9 +464,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * One pipeline for every question (docs/cards/08 section E): the router and coded answers (the task and readings
      * questions of cards 05 and 07 are routes now), then the model when it may be used (card 42), then plain search.
-     * Each question leaves one answer trace. One question at a time: a new one stops the one before.
+     * Each question leaves one answer trace. One question at a time: a new one stops the one before. A [spoken] question
+     * is answered by the phone alone: card 42 sends typed questions only.
      */
-    fun submitQuestion() {
+    fun submitQuestion(spoken: Boolean = false) {
         val q = ask.value.question.trim()
         if (q.isEmpty()) return
         asking?.cancel()
@@ -475,7 +476,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val me = coroutineContext[kotlinx.coroutines.Job]
             try {
                 val r = withContext(Dispatchers.IO) {
-                    container.askEngine.ask(q, onModel = { viewModelScope.launch { if (asking === me && ask.value.working) ask.value = ask.value.copy(message = ASKING_MODEL) } })
+                    container.askEngine.ask(q, useModel = !spoken, onModel = { viewModelScope.launch { if (asking === me && ask.value.working) ask.value = ask.value.copy(message = ASKING_MODEL) } })
                 }
                 ask.value = ask.value.copy(result = r, why = null, wrongList = null, message = null, working = false)
             } catch (e: Exception) {
@@ -550,7 +551,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     viewModelScope.launch {
                         val fixed = withContext(Dispatchers.IO) { repo.correct(text) }
                         ask.value = ask.value.copy(question = fixed, listening = false, message = null)
-                        submitQuestion()
+                        submitQuestion(spoken = true)
                     }
                 }
                 override fun onFailure(message: String, noSpeech: Boolean) {

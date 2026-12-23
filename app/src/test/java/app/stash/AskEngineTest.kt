@@ -113,6 +113,18 @@ class AskEngineTest {
         assertEquals(listOf("where_is", "model"), TraceJson.parseSteps(t.stepsJson).map { it.lookup })
     }
 
+    @Test fun aSpokenQuestionIsAnsweredByThePhoneAloneAndATypedOneGoesToTheModel() = runBlocking {
+        glasses()
+        val loop = FakeLoop(true) { LoopOutcome.NoNote(emptyList(), emptyList(), "a1") }
+        val e = engine(loop)
+        var told = false
+        val spoken = e.ask("Where is my kayak?", useModel = false) { told = true }
+        assertTrue(loop.asked.isEmpty()); assertFalse(told); assertNull(spoken.model)
+        assertEquals(WrittenBy.CODE, spoken.writtenBy)
+        e.ask("Where is my kayak?")
+        assertEquals(listOf("Where is my kayak?"), loop.asked)
+    }
+
     @Test fun noLoopFallsToPlainSearchWithTheCardsHeading() = runBlocking {
         val g = glasses()
         val r = engine(null).ask("anything about the nightstand")
@@ -292,6 +304,9 @@ class AskEngineTest {
     @Test fun theViewModelNoLongerAnswersQuestionsItself() {
         val vm = File("src/main/java/app/stash/ui/MainViewModel.kt").readText()
         for (gone in listOf("HostedAnswerer", "TaskQuestions.parse", "readings.answer(", "AnswerComposer", "Searcher.search(")) assertFalse(gone, vm.contains(gone))
-        assertTrue(vm.contains("askEngine.ask("))
+        assertTrue(vm.contains("askEngine.ask(q, useModel = !spoken,"))
+        // Speech alone asks as spoken; the button and the keyboard's key, which come after any editing, do not.
+        assertEquals(1, Regex("submitQuestion\\(spoken = true\\)").findAll(vm.substringAfter("fun onFinal(")).count())
+        assertFalse(File("src/main/java/app/stash/ui/MainActivity.kt").readText().contains("spoken = true"))
     }
 }

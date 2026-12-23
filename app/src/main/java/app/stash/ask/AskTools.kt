@@ -78,11 +78,20 @@ class AskTools(private val lookups: Lookups, private val today: LocalDate, val t
 
     private val numbers = LinkedHashMap<String, SendNote>()
 
-    /** Every lookup made, and what it sent, for the trace. */
+    /** Every lookup whose notes have left the phone, and the model's turns, for the trace. */
     val steps = mutableListOf<TraceStep>()
 
-    /** Every note that was put in a message, in order. */
-    val sent: List<String> get() = numbers.keys.toList()
+    /** Lookups whose notes are in a message that has not gone out yet. */
+    private val waiting = mutableListOf<TraceStep>()
+
+    /** Every note that was sent, in order. */
+    val sent: List<String> get() = steps.flatMap { it.ids }.distinct()
+
+    /** The message holding what was looked up has gone out. */
+    fun wentOut() {
+        steps += waiting
+        waiting.clear()
+    }
 
     /** The note with this number, as it was when it was sent. */
     fun note(number: Int): SendNote? = numbers.values.elementAtOrNull(number - 1)
@@ -118,7 +127,7 @@ class AskTools(private val lookups: Lookups, private val today: LocalDate, val t
     )
 
     private fun step(lookup: String, args: Map<String, String?>, notes: List<SendNote>, leftOut: Int = 0) {
-        steps += TraceStep(lookup, args + ("left_out" to leftOut.takeIf { it > 0 }?.toString()), notes.map { it.captureId })
+        waiting += TraceStep(lookup, args + ("left_out" to leftOut.takeIf { it > 0 }?.toString()), notes.map { it.captureId })
     }
 
     /** Null when the question names something marked Private: then nothing is sent. */

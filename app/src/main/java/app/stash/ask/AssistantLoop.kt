@@ -67,10 +67,15 @@ class AssistantLoop(
             off()?.let { return gaveUp(it.name, tools) }
             if (!tools.stillSendable()) return gaveUp("NOTE_WITHDRAWN", tools)
             val asked = ticker()
-            val reply = talk.next(results, limits.ms - (asked - start))
+            val reply = try {
+                talk.next(results, limits.ms - (asked - start))
+            } finally {
+                // Also when the question was stopped or ran out of time: what had gone out is still recorded.
+                if (talk.wentOut) tools.wentOut()
+            }
             val ms = ticker() - asked
             val code = (reply as? ModelTurn.Failed)?.code
-            tools.steps += TraceStep(
+            if (talk.wentOut) tools.steps += TraceStep(
                 TURN,
                 mapOf("stop" to (code ?: reply.stop), "tokens_in" to reply.usage.prompt.toString(), "tokens_out" to reply.usage.output.toString(), "ms" to ms.toString()),
                 emptyList(),

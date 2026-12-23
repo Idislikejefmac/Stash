@@ -115,6 +115,9 @@ sealed interface ModelTurn {
 
 /** One question's conversation with the model, kept in memory only. */
 interface AskExchange {
+    /** Whether anything of the last [next] left the phone. Read after it, however it ended. */
+    val wentOut: Boolean get() = true
+
     /** Sends [results] (none on the first turn) and returns the reply. [leftMs]: the time that is left for all of it. */
     suspend fun next(results: List<ToolReply>, leftMs: Long): ModelTurn
 }

@@ -3,11 +3,11 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-23, by the session that set up the rules; code at `c726e35`.
-2. **Running:** a Fable audit of card 42's code (agent, read-only; its report returns to this session only).
+1. **Written:** 2026-12-23, by the session that set up the rules; code at this commit (card 42 audit fixes).
+2. **Running:** nothing.
 3. **Held for the owner:** push the branch (no line given yet); the answer word check, as built or narrowed; a window colour for `/back`.
-4. **Committed since the last handoff:** the session rules (`docs/LANE_RULES.md`, `/back`).
-5. **Next action:** act on the audit's findings, before card 42 is installed.
+4. **Committed since the last handoff:** `777f5d0` (session rules, `/back`) and the audit fixes (this commit).
+5. **Next action:** safety copy of the notes once the phone is connected, then install card 42.
 6. **Only this session knows:** nothing.
 
 ## Where things stand
@@ -15,7 +15,7 @@ Current state only. The entry point, with the rules and the document list, is [C
 | | State on 2026-12-23 |
 | --- | --- |
 | Branch | `card-26h`; newest code is card 42 (the assistant, reading only). Nothing has been pushed. |
-| Unit tests | 1185 run, 0 failed, 2 skipped (rerun by the lead session); scorecard gate passes, marks unchanged. |
+| Unit tests | 1196 run, 0 failed, 2 skipped (rerun by the lead session); scorecard gate passes, marks unchanged. |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
 | On the phone | The `8e1c8cd` code (noise fixes), installed over the top 2026-11-25 08:15: opens, no crash, database integrity ok, version 5, and the same counts before and after (111 captures, 106 records, 77 attachments, 4 notes Private because the owner said so). Last safety copy: `C:\jeffsource\stash-safety-31` (2026-11-24; none for this install, no database change) |
 | Checked on the phone | Cards 28, 29 and 31 with typed notes and questions, 2026-11-24: they behave as built; three noise problems found (`EXPERIMENT_LOG.md`, "Cards 28, 29 and 31: phone check"). Not checked: spoken questions, source-line tap, largest text, card 30's offer |
@@ -32,6 +32,7 @@ Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replac
 5. Still unchecked: the three noise fixes installed 2026-11-25.
 
 ## Open questions and reviews for the owner
+- Card 42: spoken questions are now answered by the phone alone (card 43 would send them). Dates written in digits inside a note are blanked as long numbers.
 - Card 42's new wording: listed in its "What was built" section.
 - New wording to approve, listed in each card's "What was built, and what differs": cards 29, 30 and 31; the OWNER REVIEW sentences of cards 23 and 26k.
 - Card 31 blanks **prices** of six or more digits too, following D90 where the card text kept an exception. Allowing prices is a small change.

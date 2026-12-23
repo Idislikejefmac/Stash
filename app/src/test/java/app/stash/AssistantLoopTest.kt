@@ -22,7 +22,13 @@ import app.stash.data.TraceRoute
 import app.stash.data.WrittenBy
 import app.stash.domain.ModelUsage
 import app.stash.domain.OutValue
+import app.stash.domain.OutboundGate
+import app.stash.domain.OutboundRefused
+import app.stash.model.hosted.GatedPoster
+import app.stash.model.hosted.HttpPoster
+import app.stash.model.hosted.HttpReply
 import app.stash.domain.RecordKind
+import app.stash.model.hosted.anthropic.AnthropicAskModel
 import app.stash.model.hosted.anthropic.Rendered
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -39,6 +45,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.IOException
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -295,7 +302,7 @@ class AssistantLoopTest {
         val cases = mapOf(
             "HTTP_401" to ModelNote.KEY_REFUSED, "HTTP_402" to ModelNote.NO_CREDIT, "ACCOUNT_LIMIT" to ModelNote.NO_CREDIT, "HTTP_429" to ModelNote.BUSY,
             "HTTP_529" to ModelNote.BUSY, "HTTP_500" to ModelNote.NO_ANSWER, "NETWORK" to ModelNote.NOT_REACHED, "TIMEOUT" to ModelNote.TOO_SLOW,
-            "REFUSED" to ModelNote.NO_ANSWER, "MAX_TOKENS" to ModelNote.NO_ANSWER, "SWITCHED_OFF" to ModelNote.SWITCHED_OFF,
+            "BAD_KEY" to ModelNote.KEY_REFUSED, "REFUSED" to ModelNote.NO_ANSWER, "MAX_TOKENS" to ModelNote.NO_ANSWER, "SWITCHED_OFF" to ModelNote.SWITCHED_OFF,
         )
         var n = 0
         for ((code, note) in cases) {
@@ -346,6 +353,76 @@ class AssistantLoopTest {
         val part = scripted({ turns++; calls(call("search", """{"words":["fish"]}""")) })
         assertEquals(ModelNote.SPEND_LIMIT, engine(part, off = { if (turns > 0) ModelOff.SPEND_LIMIT else null }).ask("what goes nicely with some fish").model)
         assertEquals(1, part.turn)
+    }
+
+    /** The real client over a poster that is [connected] or not: it reaches the point of writing only if it is. */
+    private fun real(key: String? = "k", gate: OutboundGate = OutboundGate { }, connected: Boolean = true, answer: (Int) -> HttpReply): AnthropicAskModel {
+        var n = 0
+        val poster = HttpPoster { r ->
+            if (!connected) throw IOException("no route")
+            r.onSending()
+            answer(n++)
+        }
+        return AnthropicAskModel(GatedPoster(gate, poster), { key }, { }, io = { it.run() }, pause = { })
+    }
+
+    private fun looks() = HttpReply(
+        200, """{"content":[{"type":"tool_use","id":"t1","name":"search","input":{"words":["fish"]}}],"stop_reason":"tool_use"}""",
+    )
+
+    @Test fun theTraceNamesNotesOnlyOnceTheyHaveLeftThePhone() = runBlocking {
+        seed.note("The boiler was rattling", RecordKind.EVENT, daysAgo = 2.0)
+        wine()
+        val q = "what goes nicely with some fish"
+        suspend fun traced(m: AskModel): Pair<List<String>, List<String>> {
+            val e = engine(m)
+            val r = e.ask(q)
+            val t = repo.traces.newest().single { it.id == r.traceId }
+            return TraceJson.parseSteps(t.stepsJson).map { it.lookup } to e.why(r.traceId)!!.filter { "sent" in it }
+        }
+        val nothing = listOf(
+            real(key = null) { looks() },
+            real(key = "a b") { looks() },
+            real(gate = { throw OutboundRefused(it) }) { looks() },
+            real(connected = false) { looks() },
+        )
+        for (m in nothing) {
+            val (steps, lines) = traced(m)
+            assertEquals(listOf("search_notes"), steps)
+            assertEquals(emptyList<String>(), lines)
+        }
+        // Refused by the service: it had the notes all the same.
+        val (refused, lines) = traced(real { HttpReply(401, "{}") })
+        assertEquals(listOf("model_recent", "model_open_items", "model_turn", "search_notes"), refused)
+        assertTrue(lines.toString(), "1 note was sent to the model:" in lines)
+        // The lookup's result was never sent: the older note it found is not claimed.
+        var gates = 0
+        val (half, halfLines) = traced(real(gate = { if (gates++ > 0) throw OutboundRefused(it) }) { looks() })
+        assertEquals(listOf("model_recent", "model_open_items", "model_turn", "search_notes"), half)
+        assertTrue(halfLines.toString(), "1 note was sent to the model:" in halfLines)
+        // And when it was sent, it is.
+        val (both, bothLines) = traced(real { if (it == 0) looks() else HttpReply(500, "{}", mapOf("x-should-retry" to "false")) })
+        assertEquals(listOf("model_recent", "model_open_items", "model_turn", "model_search", "model_turn", "search_notes"), both)
+        assertTrue(bothLines.toString(), "2 notes were sent to the model:" in bothLines)
+    }
+
+    @Test fun aNoteLinkedToAPrivateItemPersonOrPlaceIsNotSendable() = runBlocking {
+        val item = seed.subject("Kazoo", SubjectType.ITEM, sensitive = true)
+        val person = seed.subject("Ottoline", SubjectType.PERSON, sensitive = true)
+        val place = seed.subject("Larkfield", SubjectType.ITEM, sensitive = true)
+        val about = seed.note("It is in the drawer", RecordKind.PLACED, daysAgo = 1.0, subject = item)
+        val moved = seed.note("That thing is on the shelf", RecordKind.PLACED, daysAgo = 1.0, item = "thing", itemSubject = item, direction = Direction.PLACED)
+        val lent = seed.note("Lent the ladder to a neighbour", RecordKind.LOAN, daysAgo = 1.0, item = "ladder", direction = Direction.LENT)
+        val there = seed.note("The meeting went long", RecordKind.EVENT, daysAgo = 1.0)
+        val doIt = seed.note("Pick up the parcel there", RecordKind.TASK, daysAgo = 1.0)
+        val plain = seed.note("The kettle is new", RecordKind.OTHER, daysAgo = 1.0)
+        val sql = db.openHelper.writableDatabase
+        sql.execSQL("UPDATE whereabouts SET person_subject_id = ? WHERE record_id = ?", arrayOf<Any>(person.id, lent.recordId))
+        sql.execSQL("UPDATE record SET place_subject_id = ? WHERE id = ?", arrayOf<Any>(place.id, there.recordId))
+        sql.execSQL("UPDATE task SET at_place_subject_id = ? WHERE record_id = ?", arrayOf<Any>(place.id, doIt.recordId))
+        val sendable = lookups().sendable().map { it.captureId }
+        assertEquals(listOf(plain.captureId), sendable)
+        for (n in listOf(about, moved, lent, there, doIt)) assertFalse(n.captureId in sendable)
     }
 
     @Test fun stoppingAQuestionLeavesOneTraceOfWhatWasSent() = runBlocking {

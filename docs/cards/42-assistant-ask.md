@@ -59,3 +59,5 @@ Differences from the card, and choices it left open:
 - The scoring command asks only questions that are not held out, and stops at 20 cents unless told otherwise.
 
 Not checked: any real reply, the real cost and speed, cancelling a real connection on the phone, the screen on the phone, 200% text.
+
+**Audit fixes (2026-12-23, tested on the PC only).** A spoken question is answered by the phone alone; a typed one, or a spoken one edited and sent with **Ask**, may go to the model. A stop or timeout is now remembered, so a connection not yet made cannot send the body, and each request is either stopped or sent, never both. A request stopped or timed out after its body began to be written is counted against the month as its length / 3 input tokens (no output). Lookups and model turns enter the trace only once the request carrying them has gone out. A key with a space, line break or non-ASCII character is refused on the phone (code `BAD_KEY`, shown as a refused key) before anything is counted as sent. A cut connection that is not a timeout is still not counted.
