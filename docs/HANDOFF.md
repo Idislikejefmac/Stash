@@ -3,11 +3,11 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-23 12:46, by the session that installed cards 42 and 10; code at `fc8a584`.
-2. **Running:** nothing. Daemons ended; phone disconnected (wireless debugging is paired, `adb mdns services` finds it).
-3. **Held for the owner:** push the branch (no line given); approve card 10's new wording; a "Copy code" button for the recovery code; a window colour for `/back`.
-4. **Committed since the last handoff:** `b23ccce`, `fc8a584` (card 10 and its audit fixes), D101, D102, logs.
-5. **Next action:** card 43: send spoken questions to the assistant (D102), with the on-screen wording, outbound register and `PRIVACY.md` updated to match, and a line on screen whenever the model was not asked.
+1. **Written:** 2026-12-23 13:34, while card 45 was being built (owner away about an hour, asked to carry on).
+2. **Running:** an Opus agent building card 45 (database version 6), uncommitted when it ends. Do not install it without the owner.
+3. **Held for the owner:** push the branch; approve card 10 and card 43 wording; speak the Costco question and the first backup on the phone; a "Copy code" button; a separate switch for filing (card 49).
+4. **Committed since the last handoff:** card 43 (installed), filer cards 44 to 50, card 44.
+5. **Next action:** check card 45 (rerun tests), commit, then card 46.
 6. **Only this session knows:** nothing.
 
 ## Where things stand
