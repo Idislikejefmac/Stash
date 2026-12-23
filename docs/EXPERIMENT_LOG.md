@@ -1260,4 +1260,4 @@ Two questions by the owner (content not recorded). First: route LOOP, one model 
 
 ## 2026-12-23 · Card 43, spoken questions go to the assistant (PC only)
 
-D102. 1245 tests, 0 failed, 2 skipped; scorecard gate passes. The screen now also says when the phone answered by itself and the model was not asked. Not yet spoken on the phone.
+D102. 1245 tests, 0 failed, 2 skipped; scorecard gate passes. The screen now also says when the phone answered by itself and the model was not asked. Installed over the top (`7477857`) after a safety copy (`stash-safety-43`): no crash, integrity ok, version 5, counts unchanged (136, 130, 107). The phone was locked, so the screen was not looked at. Not yet spoken on the phone.

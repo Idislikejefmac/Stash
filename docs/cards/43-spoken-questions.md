@@ -1,6 +1,6 @@
 # 43 · Spoken questions go to the assistant
 
-**Status: built 2026-12-23, tested on the PC only.** Decision D102. Follows [42](42-assistant-ask.md). No database change.
+**Status: built and installed 2026-12-23; not yet tried on the phone.** Decision D102. Follows [42](42-assistant-ask.md). No database change.
 
 ## What changed
 - A spoken question takes the same path as a typed one: the phone's own answer first, then the model when it may be used, then search. The `useModel` / `spoken` switch is gone.
