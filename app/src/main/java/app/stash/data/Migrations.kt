@@ -158,5 +158,6 @@ object Migrations {
         }
     }
 
+    /** A new version also needs its step in `backup/SnapshotUpgrades.kt`, so that older backups still restore. */
     val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }

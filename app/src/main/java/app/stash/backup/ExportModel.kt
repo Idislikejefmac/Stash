@@ -10,7 +10,7 @@ import java.io.Writer
  */
 class Snapshot(
     val format: Int = FORMAT,
-    /** The database version it was read from. */
+    /** The database version its rows have. */
     val schema: Int,
     val appVersion: String?,
     val createdAt: Long,
@@ -25,7 +25,7 @@ class Snapshot(
     fun rows(table: String): List<Row> = tables[table].orEmpty()
 
     companion object {
-        /** Raise when the shape of the JSON changes, and add the step to [SnapshotReader]. New tables and columns do not need it. */
+        /** Raise when the shape of the JSON changes, and handle the older one in [SnapshotReader]. A new database version needs a step in [SnapshotUpgrades] instead. */
         const val FORMAT = 1
     }
 }

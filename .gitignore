@@ -25,6 +25,8 @@ keystore.properties
 *.key
 *.bak
 *.stashbak
+# The one exception: a frozen test backup of invented notes with a public test key (BackupModelTest).
+!app/src/test/resources/backup/v5.stashbak
 
 # Speech models and test recordings (large; fetched or recorded per machine)
 *.onnx

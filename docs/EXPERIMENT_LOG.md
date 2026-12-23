@@ -1247,3 +1247,9 @@ Not on the phone: the folder picker and any real storage provider, the Keystore 
 Card 42 (`152e89c`) installed over the top on the S25 Edge from a clean copy of the code: opens, no crash, integrity ok, version 5, counts the same as the safety copy (136 captures, 130 records, 107 attachments; `stash-safety-42`). No key saved at install; no question asked yet.
 
 Card 10 pass 1, lead's rerun: the first full run had 1 failure, `PicturesOnNoteTest.aDeletedNotesPicturesAreNotInTheListAndComeBackWithTheNote` (expected 3 thumbnails, saw 1; the test does not wait for thumbnails to load). The class then passed 3 times and the full suite 1234 run, 0 failed, 2 skipped. Not fixed.
+
+## 2026-12-23 · Card 10: four audit faults fixed (PC only)
+
+Fixed, each with a test that failed first: poorer backups could push out a full one; after a new code the old backup was still shown as good; there was no way to upgrade an older backup after a database change; leaving by "Back to Settings" kept the opened notes and key in memory. Also: running out of memory ends in a sentence, and a frozen version-5 backup is now a test file. 1245 unit tests, 0 failed, 2 skipped; `assembleDebug` passes. No database change.
+
+`PicturesOnNoteTest` (the flake above): `waitForIdle` does not wait for the database's own thread; the tests now wait until each note's pictures have been read. Test folders `stash-att*` are removed when the test process ends. Nothing here has been on the phone.

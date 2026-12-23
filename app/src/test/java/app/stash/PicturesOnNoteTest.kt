@@ -36,6 +36,7 @@ import app.stash.domain.PictureWords
 import app.stash.ui.pictures.AddOutcome
 import app.stash.ui.pictures.NotePictures
 import app.stash.ui.pictures.PictureAdder
+import app.stash.ui.pictures.PictureHost
 import app.stash.ui.pictures.PictureLoader
 import app.stash.ui.pictures.PictureResult
 import app.stash.ui.pictures.PictureSession
@@ -68,6 +69,12 @@ private class FakeLoader : PictureLoader {
     override fun clear() { cleared++ }
 }
 
+/** Says when a note's pictures have been read: the database answers on its own thread, which `waitForIdle` knows nothing about. */
+private class WatchedHost(private val real: PictureHost) : PictureHost by real {
+    val read = CopyOnWriteArrayList<String>()
+    override suspend fun pictures(captureId: String) = real.pictures(captureId).also { read += captureId }
+}
+
 /** Card 16d: pictures on a note, drawn from a seeded database with a fake loader. */
 @RunWith(RobolectricTestRunner::class)
 class PicturesOnNoteTest {
@@ -78,12 +85,12 @@ class PicturesOnNoteTest {
     private val store = TestSupport.tempStore()
     private lateinit var repo: app.stash.data.Repository
     private val loader = FakeLoader()
-    private lateinit var host: RepositoryPictureHost
+    private lateinit var host: WatchedHost
 
     @Before fun setUp() {
         db = TestSupport.memoryDb()
         repo = TestSupport.repo(db, clock, store)
-        host = RepositoryPictureHost(repo, loader)
+        host = WatchedHost(RepositoryPictureHost(repo, loader))
     }
 
     @After fun tearDown() = db.close()
@@ -108,6 +115,12 @@ class PicturesOnNoteTest {
         compose.setContent {
             MaterialTheme { NotePictures(c, updatedAt, sensitive, shown, host, onShowPrivate = {}, onOpen = onOpen) }
         }
+        awaitRead(c)
+    }
+
+    /** The pictures of these notes were read and drawn. */
+    private fun awaitRead(vararg notes: String) {
+        compose.waitUntil(15_000) { compose.waitForIdle(); host.read.containsAll(notes.toList()) }
         compose.waitForIdle()
     }
 
@@ -173,7 +186,7 @@ class PicturesOnNoteTest {
                 NotePictures(c, 0, true, c in shownSet, host, onShowPrivate = { session.showPrivate(c) }, onOpen = {})
             }
         }
-        compose.waitForIdle()
+        awaitRead(c)
         assertTrue(loader.loaded.isEmpty())
         compose.onNodeWithTag("private-row").performClick()
         compose.waitForIdle()
@@ -218,7 +231,7 @@ class PicturesOnNoteTest {
                 }
             }
         }
-        compose.waitForIdle()
+        awaitRead(seeded.first())
         val captures = loader.loaded.map { it.first }.distinct()
         assertTrue("some pictures were loaded", captures.isNotEmpty())
         assertTrue("only the notes on screen load (got ${captures.size} of 80)", captures.size < 20)
@@ -293,7 +306,7 @@ class PicturesOnNoteTest {
 
     private fun viewer(c: String, startId: String, closed: MutableList<Boolean> = mutableListOf()) {
         compose.setContent { MaterialTheme { PictureViewer(c, startId, host, onClose = { closed += true }) } }
-        compose.waitForIdle()
+        awaitRead(c)
     }
 
     @Test fun removingTheMiddleOfThreeNeedsTheQuestionAndLeavesTwoInOrder() {
@@ -402,12 +415,12 @@ class PicturesOnNoteTest {
                 }
             }
         }
-        compose.waitForIdle()
+        awaitRead(other)
         assertEquals(listOf(other), notes.value)
         assertEquals(1, thumbCount())
         runBlocking { repo.captures.restore(c) }
         notes.value = runBlocking { db.captures().live() }.map { it.capture.id }
-        compose.waitForIdle()
+        awaitRead(c)
         assertTrue(c in notes.value)
         assertEquals(3, (0..60).sumOf { compose.onAllNodesWithTag("thumb-$it").fetchSemanticsNodes().size })
     }

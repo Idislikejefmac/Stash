@@ -9,6 +9,7 @@ import app.stash.backup.Restorer
 import app.stash.backup.Snapshot
 import app.stash.backup.SnapshotJson
 import app.stash.backup.SnapshotReader
+import app.stash.backup.SnapshotUpgrades
 import app.stash.data.*
 import app.stash.domain.RecordKind
 import kotlinx.coroutines.launch
@@ -317,6 +318,88 @@ class BackupModelTest {
         }
         failsWith(Why.NEWER_VERSION) { reader.read(changed("\"format\":1", "\"format\":2").reader()) }
         failsWith(Why.NEWER_VERSION) { reader.read(changed("\"schema\":", "\"schema\":9").reader()) }
+    }
+
+    // ------------------------------------------------------------------ backups of older versions
+
+    /**
+     * `resources/backup/v5.stashbak` is a real encrypted backup written by the version-5 app from [Phone.fill] (invented
+     * words, test key 1..32). **Never make it again**: it stands for the owner's old files. A new database version adds
+     * its step to [SnapshotUpgrades] and, if it changes what a row looks like, changes the expectations here, not the file.
+     */
+    @Test fun aBackupMadeByVersion5RestoresOnThisVersion() = runBlocking {
+        val bytes = javaClass.getResourceAsStream("/backup/v5.stashbak")!!.readBytes()
+        val p = phone()
+        val restorer = Restorer(p.db, p.store, p.clock)
+        val checked = restorer.check({ bytes.inputStream() }, ByteArray(32) { (it + 1).toByte() })
+        val r = restorer.restore({ bytes.inputStream() }, checked)
+        assertEquals(3, r.counts.notesAdded); assertEquals(0, r.missingFiles); assertEquals(0, r.problems)
+        assertEquals(mapOf("always_private_words" to "zebra\nyak", "life_undated" to 3L, "seeded" to true), checked.read.snapshot.settings)
+        assertEquals(
+            mapOf(
+                "capture" to 4, "extraction" to 4, "record" to 3, "task" to 1, "whereabouts" to 1, "reading" to 2, "metric" to 1, "subject" to 3,
+                "place_location" to 1, "revision" to 1, "tombstone" to 1, "vocab_word" to 1, "correction" to 1, "attachment" to 3, "transcription" to 1,
+            ),
+            p.snapshots.read().mapValues { it.value.size }.filterKeys { it in V5_TABLES },
+        )
+        // Through Room, so that every value is one the app can read.
+        val c1 = p.db.captures().get("c1")!!
+        assertTrue(c1.text.startsWith("Moved the \"blue\" kettle\nto the attic \u2028 \ud83d\ude00 ") && c1.text.endsWith(" \\"))
+        assertEquals(-0.1234567890123, c1.lon!!, 0.0)
+        assertTrue(c1.sensitive)
+        assertEquals(TranscribeState.PENDING, p.db.captures().get("c3")!!.transcribeState)
+        assertNotNull(p.db.captures().get("c4")!!.deletedAt)
+        assertEquals(setOf(ExtractionStatus.CURRENT, ExtractionStatus.REPLACED), p.db.extractions().forCapture("c1").map { it.status }.toSet())
+        assertTrue(p.db.records().get("r1")!!.pinned)
+        assertEquals("attic", p.db.whereabouts().get("r1")!!.whereText)
+        assertEquals("2027-02-01", p.db.tasks().get("r4")!!.dueFrom)
+        assertEquals(listOf(7.2, 7.0), p.db.readings().forRecord("r2").map { it.valueNum })
+        assertEquals(1, p.db.metrics().all().size); assertEquals(3, p.db.subjects().all().size)
+        assertEquals(listOf("Zorble"), p.db.vocab().all()); assertEquals("Zorble", p.db.corrections().all().single().meant)
+        assertEquals(RevisionKind.PINNED, p.db.revisions().forCapture("c1").single().what)
+        assertEquals("gone-long-ago", p.db.tombstones().all().single().rowId)
+        assertEquals("moved it", p.db.transcriptions().get("w1")!!.text)
+        assertEquals("PRINTED WORDS", p.db.attachments().get("a2")!!.ocrText)
+        assertArrayEquals(ByteArray(300_000) { (it * 31 % 251).toByte() }, p.repo.attachments.openBytes("a2").readBytes())
+        assertArrayEquals(ByteArray(9000) { (it * 7).toByte() }, p.repo.attachments.openRecording("a1").readBytes())
+        assertArrayEquals(ByteArray(500) { it.toByte() }, p.repo.attachments.openRecording("a3").readBytes())
+        assertEquals(emptyList<Violation>(), p.repo.consistency.run())
+    }
+
+    @Test fun everyOlderVersionHasAnUpgradeStep() =
+        assertEquals("a new database version needs a step in SnapshotUpgrades", (SnapshotUpgrades.FIRST until phone().snapshots.schemaVersion).toSet(), SnapshotUpgrades.STEPS.keys)
+
+    @Test fun aLaterVersionThatRenamedDroppedAndChangedThingsStillReadsAnOldBackup() = runBlocking {
+        val a = phone(); a.fill()
+        val old = json(a.snapshot())
+        val now = a.snapshots.schemaVersion
+        // A pretend next version: `capture.text` became `body`, a needed column came, `correction` went, a kind has another name.
+        val columns = (a.snapshots.columns() - "correction").mapValues { (t, cols) ->
+            if (t != "capture") cols
+            else cols.map { if (it.name == "text") it.copy(name = "body") else it } + ColumnSpec("length", "INTEGER", notNull = true, hasDefault = false, default = null)
+        }
+        val step: (Map<String, List<Row>>) -> Map<String, List<Row>> = { t ->
+            t - "correction" + ("capture" to t.getValue("capture").map { it - "text" + ("body" to it["text"]) + ("length" to (it["text"] as String).length.toLong()) }) +
+                ("record" to t.getValue("record").map { if (it["kind"] == "READING") it + ("kind" to "IDEA") else it })
+        }
+        val s = SnapshotReader(columns, now + 1, SnapshotUpgrades.STEPS + (now to step)).read(old.reader())
+        assertEquals(now + 1, s.schema)
+        assertEquals("Pool test pH 7.2", s.rows("capture").first { it["id"] == "c2" }["body"])
+        assertEquals(16L, s.rows("capture").first { it["id"] == "c2" }["length"])
+        assertFalse(s.rows("capture").any { "text" in it })
+        assertFalse("correction" in s.tables)
+        assertFalse(s.rows("record").any { it["kind"] == "READING" })
+        // Without the step, or with one that leaves a value the app can't hold, the file is refused.
+        failsWith(Why.BAD_CONTENT) { SnapshotReader(columns, now + 1, SnapshotUpgrades.STEPS).read(old.reader()) }
+        failsWith(Why.BAD_CONTENT) { SnapshotReader(columns, now + 1, SnapshotUpgrades.STEPS + (now to { t: Map<String, List<Row>> -> t })).read(old.reader()) }
+        failsWith(Why.BAD_CONTENT) { SnapshotReader(columns, now + 1, SnapshotUpgrades.STEPS + (now to { _: Map<String, List<Row>> -> error("a fault in a step") })).read(old.reader()) }
+    }
+
+    private companion object {
+        val V5_TABLES = setOf(
+            "capture", "extraction", "record", "task", "whereabouts", "reading", "metric", "subject", "place_location", "revision", "tombstone",
+            "vocab_word", "correction", "attachment", "transcription",
+        )
     }
 
     // ------------------------------------------------------------------ the container

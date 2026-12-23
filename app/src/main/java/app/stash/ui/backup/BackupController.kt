@@ -53,7 +53,17 @@ class BackupController(
     private val flow = MutableStateFlow(BackupUi())
     val ui: StateFlow<BackupUi> get() = flow
 
-    private fun step(s: BackupStep, message: String? = null) = flow.update { it.copy(step = s, message = message) }
+    /** The screen is there to be looked at. */
+    @Volatile private var open = true
+
+    private fun step(s: BackupStep, message: String? = null) {
+        flow.update { it.copy(step = s, message = message) }
+        if (!open) dropSecrets() // the screen was closed while this was being worked out
+    }
+
+    /** An opened backup (all notes, and the key) and a code must not stay in memory behind a closed screen. */
+    private fun dropSecrets() = flow.update { if (it.step is BackupStep.Working || it.step == BackupStep.Home) it else it.copy(step = BackupStep.Home) }
+
     private val step get() = flow.value.step
 
     fun refresh() = scope.launch { reload() }
@@ -62,27 +72,32 @@ class BackupController(
         val p = service.prefs
         val hasCode = service.vault.get() != null
         val title = service.folderTitle()
+        val mark = service.codeMark()
         flow.update {
             it.copy(
                 hasCode = hasCode, hasFolder = p.folder != null, folderName = title, includeRecordings = p.includeRecordings,
-                lastLine = p.lastOkAt?.let { t -> BackupWords.lastBackup(t, zone()) } ?: BackupWords.NEVER,
-                failedLine = p.lastFailedAt?.let { t -> BackupWords.lastFailed(t, p.lastFailure, zone()) },
+                // A backup made with an older code is no backup to someone who has only this one.
+                lastLine = p.lastOkAt?.let { t -> if (p.lastOkMark == mark) BackupWords.lastBackup(t, p.lastOkMissing, zone()) else BackupWords.NONE_WITH_THIS_CODE } ?: BackupWords.NEVER,
+                failedLine = p.lastFailedAt?.takeIf { p.lastFailedMark == mark }?.let { t -> BackupWords.lastFailed(t, p.lastFailure, zone()) },
             )
         }
     }
 
-    /** One piece of work; a failure's sentence is shown on the screen [onFail] gives. */
-    private fun work(line: String, onFail: (Why) -> BackupStep = { BackupStep.Home }, f: suspend () -> Unit) {
+    private class Done(val step: BackupStep, val message: String? = null)
+
+    /** One piece of work and where it leads; a failure's sentence is shown on the screen [onFail] gives. */
+    private fun work(line: String, onFail: (Why) -> BackupStep = { BackupStep.Home }, f: suspend () -> Done) {
         if (step is BackupStep.Working) return
         step(BackupStep.Working(line))
         scope.launch {
-            try {
+            val done = try {
                 f()
             } catch (e: BackupFailure) {
                 val to = onFail(e.why)
-                step(to, if (to is BackupStep.EnterCode) null else BackupWords.failure(e.why))
+                Done(to, if (to is BackupStep.EnterCode) null else BackupWords.failure(e.why))
             }
-            reload()
+            reload() // first, so that the screen never comes back with an old "last backup"
+            step(done.step, done.message)
         }
     }
 
@@ -100,7 +115,11 @@ class BackupController(
         if (RecoveryCode.tidy(typed) != RecoveryCode.groups(s.code).last()) { step(BackupStep.CheckCode(s.code, wrong = true)); return }
         work(BackupWords.WORKING_CHECK) {
             if (!service.vault.put(RecoveryCode.decode(s.code))) throw BackupFailure(Why.KEY_NOT_KEPT)
-            step(BackupStep.Home, BackupWords.CODE_KEPT)
+            if (service.prefs.folder == null) return@work Done(BackupStep.Home, BackupWords.CODE_KEPT)
+            // No file opens with this code until there is a backup, so one is made now.
+            step(BackupStep.Working(BackupWords.WORKING_BACKUP))
+            val backup = try { BackupWords.backedUp(service.backUpNow()) } catch (e: BackupFailure) { BackupWords.failure(e.why) }
+            Done(BackupStep.Home, BackupWords.CODE_KEPT + " " + backup)
         }
     }
 
@@ -116,27 +135,27 @@ class BackupController(
 
     fun setIncludeRecordings(on: Boolean) { service.prefs.includeRecordings = on; flow.update { it.copy(includeRecordings = on) } }
 
-    fun backUpNow() = work(BackupWords.WORKING_BACKUP) { step(BackupStep.Home, BackupWords.backedUp(service.backUpNow())) }
+    fun backUpNow() = work(BackupWords.WORKING_BACKUP) { Done(BackupStep.Home, BackupWords.backedUp(service.backUpNow())) }
 
     // --- restoring ---
 
     fun filePicked(uri: String) {
         work(BackupWords.WORKING_CHECK) {
-            if (service.opensWithOwnCode(openFile(uri))) step(BackupStep.Confirm(uri, service.check(openFile(uri), null)))
-            else step(BackupStep.EnterCode(uri))
+            if (service.opensWithOwnCode(openFile(uri))) Done(BackupStep.Confirm(uri, service.check(openFile(uri), null)))
+            else Done(BackupStep.EnterCode(uri))
         }
     }
 
     fun codeEntered(typed: String) {
         val s = step as? BackupStep.EnterCode ?: return
         work(BackupWords.WORKING_CHECK, onFail = { why -> if (why in ABOUT_THE_CODE) BackupStep.EnterCode(s.file, BackupWords.failure(why)) else BackupStep.Home }) {
-            step(BackupStep.Confirm(s.file, service.check(openFile(s.file), typed)))
+            Done(BackupStep.Confirm(s.file, service.check(openFile(s.file), typed)))
         }
     }
 
     fun restore() {
         val s = step as? BackupStep.Confirm ?: return
-        work(BackupWords.WORKING_RESTORE) { step(BackupStep.Home, BackupWords.restored(service.restore(openFile(s.file), s.checked))) }
+        work(BackupWords.WORKING_RESTORE) { Done(BackupStep.Home, BackupWords.restored(service.restore(openFile(s.file), s.checked))) }
     }
 
     // --- the readable file ---
@@ -146,11 +165,16 @@ class BackupController(
     /** The place was picked in Android's own "save as" screen, after the warning. */
     fun exportTo(uri: String) = work(BackupWords.WORKING_EXPORT) {
         service.exportJson(createFile(uri))
-        step(BackupStep.Home, BackupWords.EXPORTED)
+        Done(BackupStep.Home, BackupWords.EXPORTED)
     }
 
     /** Back or Cancel. Work that has started goes on. */
     fun cancel() { if (step !is BackupStep.Working) step(BackupStep.Home) }
+
+    fun opened() { open = true }
+
+    /** The screen is gone, however it went. Work that has started goes on; anything else is dropped. */
+    fun close() { open = false; dropSecrets() }
 
     private companion object { val ABOUT_THE_CODE = setOf(Why.WRONG_CODE, Why.CODE_LENGTH, Why.CODE_CHARACTER, Why.CODE_TYPO) }
 }

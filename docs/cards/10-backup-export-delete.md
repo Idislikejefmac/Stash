@@ -97,13 +97,21 @@ Built and tested on the PC only: section A (items 1, 2), section B pass 1 (items
 - Restore: the whole file is authenticated before the owner is asked; pictures and recordings are written as new files; then one database transaction makes every change. A stop before its end changes nothing. An unused file is removed at once, or by the daily sweep if the app was killed.
 - The reader refuses what the app could not live with: unknown columns or enum names, wrong types, a row too big for Android's 2 MB window, odd zip names.
 
+**Changed after the audit (2026-12-23)**
+- **Which old backups go.** The newest 5 good ones stay. An older one is deleted only if a newer one that is kept holds at least as many notes, pictures and recordings, has no more files missing, and has recordings if the old one does. So the last full backup stays when later ones have a file missing. What each file holds is remembered on the phone; a file not remembered is read once. A file that can't be opened is left alone and not counted. The folder grows by one file for each time the notes shrink or a file is lost, until a newer backup holds as much again. Counts are compared, not the notes themselves.
+- **A new code** no longer shows the old "Last backup". If a folder is set, a backup with the new code starts at once.
+- "Last backup" also says how many files could not be read.
+- **Older backups after a database change:** every new database version adds a step to `backup/SnapshotUpgrades.kt`; a test fails without it. The frozen file `app/src/test/resources/backup/v5.stashbak` (invented notes, test key 1 to 32) must restore on every later version. Never make that file again.
+- Closing the screen in any way drops an opened backup, its key and a shown code. Work that has started goes on.
+- Running out of memory ends with a sentence.
+
 **Differs from the card**
 - **Merging follows the note, not each row.** Row by row, an old backup would put back the records of a note that was read again since, beside its new ones. Records the owner acted on are kept from both sides; revisions and earlier readings are added up.
 - **A note on this phone that was deleted for good before the backup was made goes to the bin**, not away, and only if it was not changed after that. The card says the marker wins; this leaves 30 days to undo. A note taken out of the bin beats its own old marker.
 - A picture that is a note's only content is never removed by a restore.
 - Two names for the same thing (a few notes made before restoring) become one, by the app's own naming rule, unless only one is Private.
 - **Settings are restored only on a phone with no notes.** Always-private words are always added. A restore can switch the hosted model off, never on.
-- **Only backups made with this phone's own code are deleted** when there are more than 5. The file has 8 plain bytes that name the key (a one-way mark), which also tell a wrong code from a damaged file.
+- **Only backups made with this phone's own code are ever deleted**. The file has 8 plain bytes that name the key (a one-way mark), which also tell a wrong code from a damaged file.
 - An empty Stash is not backed up, so it cannot push out good backups.
 - The code is 56 characters, 14 groups of 4 (32 key bytes and a 3-byte check), with no I, L, O or U; I, L and O are read as 1, 1 and 0.
 - `stash.json` is the last entry in the zip, so it can say which files could not be read.
@@ -135,10 +143,11 @@ Built and tested on the PC only: section A (items 1, 2), section B pass 1 (items
 - Back up now
 - Include recordings in backups
 - Off: the words of your voice notes are backed up, but not the sound.
-- Stash keeps the newest 5 backups in the folder and deletes older ones made with the same code.
+- Stash keeps the newest 5 backups in the folder and deletes older ones made with the same code. An older one that holds more than the newer ones stays. *(changed after the audit)*
 - Make a new recovery code
 - Use this if you lost the code or someone saw it. Older backups still need the older code.
 - No backup yet.
+- No backup opens with this code yet. *(new after the audit)*
 - Your recovery code
 - Write this down, or type it into your password manager. Keep it away from the phone. Stash will not show it again.
 - I have written it down
@@ -173,7 +182,9 @@ Built and tested on the PC only: section A (items 1, 2), section B pass 1 (items
 - Backups are different: Stash puts one locked file in the folder you choose. It holds all your notes, pictures and recordings, Private ones included. If that folder belongs to a cloud drive, the drive's app sends the file on.
 - "Save everything as a readable file" saves all your notes, Private ones and places included, where you choose, not locked.
 - Folder: (name) / Folder: chosen
-- Last backup: 23 Dec 2026, 10:15.
+- Last backup: 23 Dec 2026, 10:15. *(after the audit, when it applies:)* 1 picture or recording could not be read and is not in it.
+- Your recovery code is set. *(after the audit, when a folder is set, followed by the "Backed up and checked" line or the reason it failed)*
+- This phone ran out of memory. Nothing was changed. Close other apps and try again. *(new after the audit)*
 - The backup on 23 Dec 2026, 10:15 did not work. (then one of the sentences below)
 - Made on 23 Dec 2026, 10:15. It holds 3 notes, 1 picture and 2 recordings.
 - Backed up and checked: 3 notes, 1 picture and 2 recordings.

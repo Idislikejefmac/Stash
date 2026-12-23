@@ -14,6 +14,7 @@ import app.stash.security.AttachmentStore
 import app.stash.security.SecretStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -57,11 +58,28 @@ class BackupPrefs(context: Context) {
         set(v) { prefs.edit().putString("unfinished", v).commit() }
 
     val lastOkAt: Long? get() = prefs.getLong("ok_at", 0).takeIf { it > 0 }
+    /** How many files the last backup could not read. */
+    val lastOkMissing: Int get() = prefs.getInt("ok_missing", 0)
+    /** Whose code opens the last backup: [BackupService.codeMark] at that time. */
+    val lastOkMark: String? get() = prefs.getString("ok_mark", null)
+    val lastFailedMark: String? get() = prefs.getString("fail_mark", null)
     val lastFailedAt: Long? get() = prefs.getLong("fail_at", 0).takeIf { it > 0 }
     val lastFailure: Why? get() = prefs.getInt("fail_code", 0).let { c -> Why.entries.firstOrNull { it.code == c } }
 
-    fun succeeded(at: Long) = prefs.edit().putLong("ok_at", at).remove("fail_at").remove("fail_code").apply()
-    fun failed(at: Long, why: Why) = prefs.edit().putLong("fail_at", at).putInt("fail_code", why.code).apply()
+    fun succeeded(at: Long, missing: Int, mark: String?) =
+        prefs.edit().putLong("ok_at", at).putInt("ok_missing", missing).putString("ok_mark", mark).remove("fail_at").remove("fail_code").remove("fail_mark").apply()
+
+    fun failed(at: Long, why: Why, mark: String?) = prefs.edit().putLong("fail_at", at).putInt("fail_code", why.code).putString("fail_mark", mark).apply()
+
+    /**
+     * What the backups in the folder hold, by document: a [BackupMeasure], or [DAMAGED] for one that can't be opened.
+     * Only a memory, so that old files need not be read again each time; one that is not here is read.
+     */
+    internal var known: Map<String, String>
+        get() = runCatching { JSONObject(prefs.getString("known", null) ?: "{}").let { o -> o.keys().asSequence().associateWith { o.getString(it) } } }.getOrDefault(emptyMap())
+        set(v) = prefs.edit().putString("known", JSONObject(v).toString()).apply()
+
+    internal companion object { const val DAMAGED = "damaged" }
 }
 
 /** Backup, restore and the JSON export (docs/cards/10). One at a time. Failures are [BackupFailure]s. */
@@ -94,10 +112,16 @@ class BackupService(
         } catch (e: Exception) {
             Dbg.event(DbgComponent.BACKUP, DbgCode.FAILED, n1 = Why.SAVE_FAILED.code)
             fail(Why.SAVE_FAILED)
+        } catch (e: OutOfMemoryError) {
+            Dbg.event(DbgComponent.BACKUP, DbgCode.FAILED, n1 = Why.NO_MEMORY.code)
+            fail(Why.NO_MEMORY)
         } finally {
             busy.unlock()
         }
     }
+
+    /** A one-way mark of this phone's code (the one in the file's header); null without a code. */
+    fun codeMark(): String? = vault.get()?.let { AttachmentStore.hex(BackupContainer.keyName(it)) }
 
     fun folderTitle(): String? = prefs.folder?.let { folderAt(it).title() }
 
@@ -113,7 +137,7 @@ class BackupService(
 
     /**
      * Make the file here, open it again to be sure it can be restored, copy it to the folder as a **new** file, read that
-     * copy back, and only then delete old backups. Whatever goes wrong, earlier backups are still there.
+     * copy back, and only then delete old backups ([keepNewest]). Whatever goes wrong, earlier backups are still there.
      */
     suspend fun backUpNow(): BackupContents = alone {
         try {
@@ -123,27 +147,31 @@ class BackupService(
             workDir.deleteRecursively()
             workDir.mkdirs()
             val made = File(workDir, "new.stashbak")
-            val contents = try {
+            val snapshot = try {
                 build(made, key)
             } catch (e: IOException) {
                 fail(Why.WRITE_FAILED)
             }
-            copyOut(made, folder, key, started)
-            prefs.succeeded(clock.now())
+            val contents = snapshot.contents()
+            copyOut(made, folder, key, started, BackupMeasure.of(snapshot))
+            prefs.succeeded(clock.now(), contents.missingFiles, codeMark())
             Dbg.event(DbgComponent.BACKUP, DbgCode.WRITTEN, n1 = made.length(), n2 = contents.notes, ms = clock.now() - started)
             contents
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             val why = (e as? BackupFailure)?.why ?: Why.WRITE_FAILED
-            prefs.failed(clock.now(), why)
+            prefs.failed(clock.now(), why, codeMark())
             throw e as? BackupFailure ?: BackupFailure(why)
+        } catch (e: OutOfMemoryError) {
+            prefs.failed(clock.now(), Why.NO_MEMORY, codeMark())
+            fail(Why.NO_MEMORY)
         } finally {
             workDir.deleteRecursively()
         }
     }
 
-    private suspend fun build(made: File, key: ByteArray): BackupContents {
+    private suspend fun build(made: File, key: ByteArray): Snapshot {
         val s = snapshot(prefs.includeRecordings)
         // An emptied or brand-new Stash must not push good backups out of the folder.
         if (s.rows("capture").isEmpty()) fail(Why.NOTHING_TO_BACK_UP)
@@ -151,19 +179,20 @@ class BackupService(
         val back = try {
             Restorer(db(), files, clock).check({ made.inputStream() }, key)
         } catch (e: BackupFailure) {
-            fail(Why.CHECK_FAILED)
+            fail(if (e.why == Why.NO_MEMORY) e.why else Why.CHECK_FAILED)
         }
         if (back.contents != written.contents()) fail(Why.CHECK_FAILED)
-        return back.contents
+        return back.read.snapshot
     }
 
-    private fun copyOut(made: File, folder: BackupFolder, key: ByteArray, at: Long) {
+    private fun copyOut(made: File, folder: BackupFolder, key: ByteArray, at: Long, holds: BackupMeasure) {
         // The list also shows, before anything is written, whether the folder can still be reached.
         val there = try { folder.list() } catch (e: IOException) { fail(Why.FOLDER_GONE) }
         prefs.unfinished?.let { old -> there.firstOrNull { it.id == old }?.let { runCatching { folder.delete(it) } } }
         prefs.unfinished = null
         val copy = try { folder.create(fileName(at)) } catch (e: IOException) { fail(Why.FOLDER_GONE) }
         prefs.unfinished = copy.id
+        prefs.known -= copy.id
         try {
             folder.openOut(copy).use { out -> made.inputStream().use { it.copyTo(out) } }
             if (!sha256(folder.openIn(copy)).contentEquals(sha256(made.inputStream()))) throw IOException("the copy differs")
@@ -172,20 +201,44 @@ class BackupService(
             fail(Why.WRITE_FAILED)
         }
         prefs.unfinished = null
-        runCatching { keepNewest(folder, copy, key) } // too many old files is not a failed backup
+        prefs.known += copy.id to holds.text()
+        runCatching { keepNewest(folder, copy, holds, key) } // too many old files is not a failed backup
     }
 
     /**
-     * Keep the newest [KEEP]. Only files with our kind of name **and** this phone's key are ever deleted: a backup made
-     * with another code (an older code, another phone) may be the only copy of something.
+     * Keep the newest [KEEP] good ones, and an older one for as long as no newer one that is kept holds at least as much
+     * ([BackupMeasure.covers]): a backup with files missing, with fewer notes or without the recordings never pushes out
+     * a better one. Only files with our kind of name **and** this phone's key are ever deleted: a backup made with another
+     * code (an older code, another phone) may be the only copy of something. A file that can't be opened is left alone,
+     * and is not taken for a backup.
      */
-    private fun keepNewest(folder: BackupFolder, justMade: FolderFile, key: ByteArray) {
-        folder.list().filter { it.id != justMade.id }
+    private fun keepNewest(folder: BackupFolder, justMade: FolderFile, holds: BackupMeasure, key: ByteArray) {
+        val there = folder.list()
+        prefs.known = prefs.known.filterKeys { id -> there.any { it.id == id } }
+        val older = there.filter { it.id != justMade.id }
             .mapNotNull { f -> orderOf(f.name)?.let { it to f } }
             .filter { (_, f) -> runCatching { folder.openIn(f).use { BackupContainer.isFor(BackupContainer.readHeader(it), key) } }.getOrDefault(false) }
             .sortedByDescending { it.first }
-            .drop(KEEP - 1)
-            .forEach { (_, f) -> runCatching { folder.delete(f) } }
+            .map { it.second }
+        if (older.size < KEEP) return // nothing to delete, so nothing to read
+        val kept = mutableListOf(holds)
+        for (f in older) {
+            val m = measure(folder, f, key) ?: continue
+            if (kept.size >= KEEP && kept.any { it.covers(m) }) runCatching { folder.delete(f) } else kept += m
+        }
+    }
+
+    /** What a backup in the folder holds; read to its end the first time. Null: it can't be opened (now). */
+    private fun measure(folder: BackupFolder, f: FolderFile, key: ByteArray): BackupMeasure? {
+        prefs.known[f.id]?.let { t -> if (t == BackupPrefs.DAMAGED) return null else BackupMeasure.parse(t)?.let { return it } }
+        val m = try {
+            BackupMeasure.of(Restorer(db(), files, clock).check({ folder.openIn(f) }, key).read.snapshot)
+        } catch (e: BackupFailure) {
+            if (e.why == Why.DAMAGED) prefs.known += f.id to BackupPrefs.DAMAGED
+            return null
+        }
+        prefs.known += f.id to m.text()
+        return m
     }
 
     private fun fileName(at: Long) = "stash-" + STAMP.format(Instant.ofEpochMilli(at).atZone(zone())) + ".stashbak"
@@ -225,6 +278,9 @@ class BackupService(
         } catch (e: Exception) {
             target.delete()
             fail(Why.WRITE_FAILED)
+        } catch (e: OutOfMemoryError) {
+            target.delete()
+            fail(Why.NO_MEMORY)
         }
     }
 

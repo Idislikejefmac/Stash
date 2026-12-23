@@ -9,11 +9,12 @@ import app.stash.data.Row
 import java.io.Reader
 
 /**
- * Reads [SnapshotJson]'s text back, strictly: it accepts only the shape this app writes, only columns this app has, and
- * only values the database can hold, because one bad value would stop the app opening its own notes. A missing table is
- * empty and a missing column takes its default, so a backup made before they existed still restores. Read as a stream.
+ * Reads [SnapshotJson]'s text back in two steps. First the text, as a stream, accepting only the shape this app writes
+ * (rows of plain values). Then, once an older backup's rows have been brought up to date by [SnapshotUpgrades], every row
+ * is checked strictly: only columns this app has, and only values the database can hold, because one bad value would
+ * stop the app opening its own notes. A missing table is empty and a missing column takes its default.
  */
-class SnapshotReader(private val columns: Map<String, List<ColumnSpec>>, private val schema: Int) {
+class SnapshotReader(private val columns: Map<String, List<ColumnSpec>>, private val schema: Int, private val steps: Map<Int, (RawTables) -> RawTables> = SnapshotUpgrades.STEPS) {
     fun read(source: Reader): Snapshot = try {
         JsonReader(source).run { parse(this).also { if (peek() != JsonToken.END_DOCUMENT) bad() } }
     } catch (e: IllegalStateException) { // the wrong kind of value for its place
@@ -34,7 +35,7 @@ class SnapshotReader(private val columns: Map<String, List<ColumnSpec>>, private
         var recordings = true
         val missing = mutableSetOf<String>()
         val settings = linkedMapOf<String, Any>()
-        var tables: Map<String, List<Row>>? = null
+        var tables: RawTables? = null
         val seen = mutableSetOf<String>()
         r.beginObject()
         while (r.hasNext()) {
@@ -44,7 +45,7 @@ class SnapshotReader(private val columns: Map<String, List<ColumnSpec>>, private
             if (format == null && name != "format" || format != null && dbVersion == null && name != "schema") bad()
             when (name) {
                 "format" -> { format = r.nextInt(); if (format > Snapshot.FORMAT) fail(Why.NEWER_VERSION); if (format < 1) bad() }
-                "schema" -> { dbVersion = r.nextInt(); if (dbVersion > schema) fail(Why.NEWER_VERSION); if (dbVersion < 1) bad() }
+                "schema" -> { dbVersion = r.nextInt(); if (dbVersion > schema) fail(Why.NEWER_VERSION); if (dbVersion < SnapshotUpgrades.FIRST) bad() }
                 "app" -> app = if (r.peek() == JsonToken.NULL) { r.nextNull(); null } else r.nextString().take(60)
                 "created_at" -> createdAt = whole(r)
                 "recordings_included" -> recordings = r.nextBoolean()
@@ -67,28 +68,28 @@ class SnapshotReader(private val columns: Map<String, List<ColumnSpec>>, private
             }
         }
         r.endObject()
-        // Older formats are upgraded here, one step per number, each with a test. There is only format 1 so far.
-        return Snapshot(format ?: bad(), dbVersion ?: bad(), app, createdAt ?: bad(), recordings, missing, settings, tables ?: bad())
+        // A new format would be handled here. There is only format 1 so far. Older database versions: SnapshotUpgrades.
+        val upgraded = try {
+            SnapshotUpgrades.run(tables ?: bad(), dbVersion ?: bad(), schema, steps)
+        } catch (e: BackupFailure) {
+            throw e
+        } catch (e: Exception) { // a step met something it did not expect
+            bad()
+        }
+        return Snapshot(format ?: bad(), schema, app, createdAt ?: bad(), recordings, missing, settings, checked(upgraded))
     }
 
-    private fun tables(r: JsonReader): Map<String, List<Row>> {
+    // --- the text ---
+
+    private fun tables(r: JsonReader): RawTables {
         val out = linkedMapOf<String, List<Row>>()
         r.beginObject()
         while (r.hasNext()) {
             val table = r.nextName()
-            val cols = columns[table] ?: bad()
             if (table in out) bad()
-            val pk = BackupTables.BACKED_UP.getValue(table)
-            val byName = cols.associateBy { it.name }
-            val enums = BackupTables.ENUMS[table].orEmpty()
-            val ids = mutableSetOf<Any?>()
             val rows = mutableListOf<Row>()
             r.beginArray()
-            while (r.hasNext()) {
-                val row = row(r, cols, byName, enums)
-                if (!ids.add(row[pk])) bad()
-                rows += row
-            }
+            while (r.hasNext()) rows += row(r)
             r.endArray()
             out[table] = rows
         }
@@ -96,38 +97,54 @@ class SnapshotReader(private val columns: Map<String, List<ColumnSpec>>, private
         return out
     }
 
-    private fun row(r: JsonReader, cols: List<ColumnSpec>, byName: Map<String, ColumnSpec>, enums: Map<String, Set<String>>): Row {
-        val got = HashMap<String, Any?>()
+    private fun row(r: JsonReader): Row {
+        val got = LinkedHashMap<String, Any?>()
         var size = 0L
         r.beginObject()
         while (r.hasNext()) {
             val name = r.nextName()
-            val col = byName[name] ?: bad()
             if (name in got) bad()
-            val v: Any? = when (r.peek()) {
+            got[name] = when (r.peek()) {
                 JsonToken.NULL -> { r.nextNull(); null }
-                JsonToken.STRING -> if (col.type == "TEXT") r.nextString() else bad()
-                JsonToken.NUMBER -> when (col.type) {
-                    "INTEGER" -> whole(r)
-                    "REAL" -> r.nextString().toDouble().also { if (it.isNaN() || it.isInfinite()) bad() }
-                    else -> bad()
-                }
+                JsonToken.STRING -> r.nextString().also { size += utf8Size(it) }
+                JsonToken.NUMBER -> r.nextString().let { it.toLongOrNull() ?: it.toDouble() }
                 else -> bad()
             }
-            if (v is String) size += utf8Size(v)
             if (size > MAX_ROW_BYTES) bad()
-            if (v is String && enums[name]?.contains(v) == false) bad()
-            got[name] = v
         }
         r.endObject()
-        return cols.associateTo(LinkedHashMap(cols.size * 2)) { c ->
-            val v = when {
-                c.name in got -> got[c.name]
-                c.hasDefault || !c.notNull -> c.default
-                else -> bad()
-            }
-            if (v == null && c.notNull) bad()
-            c.name to v
+        return got
+    }
+
+    // --- the strict check, on rows of this version ---
+
+    private fun checked(tables: RawTables): Map<String, List<Row>> = tables.mapValues { (table, rows) ->
+        val cols = columns[table] ?: bad()
+        val pk = BackupTables.BACKED_UP.getValue(table)
+        val names = cols.mapTo(HashSet()) { it.name }
+        val enums = BackupTables.ENUMS[table].orEmpty()
+        val ids = HashSet<Any?>()
+        rows.map { row ->
+            if (!names.containsAll(row.keys)) bad()
+            if (row.values.sumOf { if (it is String) utf8Size(it) else 0L } > MAX_ROW_BYTES) bad()
+            val good = cols.associateTo(LinkedHashMap(cols.size * 2)) { c -> c.name to value(row, c, enums[c.name]) }
+            if (!ids.add(good[pk])) bad()
+            good
+        }
+    }
+
+    private fun value(row: Row, c: ColumnSpec, enum: Set<String>?): Any? {
+        val v = when {
+            c.name in row -> row[c.name]
+            c.hasDefault || !c.notNull -> c.default
+            else -> bad()
+        }
+        return when {
+            v == null -> if (c.notNull) bad() else null
+            c.type == "TEXT" -> if (v is String && enum?.contains(v) != false) v else bad()
+            c.type == "INTEGER" -> v as? Long ?: bad()
+            c.type == "REAL" -> (v as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: bad()
+            else -> bad()
         }
     }
 

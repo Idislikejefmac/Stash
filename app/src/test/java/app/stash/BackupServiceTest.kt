@@ -112,6 +112,72 @@ class BackupServiceTest {
         assertEquals((10..14).map { "stash-20270115-%02d00.stashbak".format(it) }, names.filter { it.startsWith("stash-2027") && it != otherCode })
     }
 
+    private suspend fun more(n: Int) = repeat(n) { phone.clock.advance(3_600_000); service().backUpNow() }
+
+    /** As on a phone whose app data was cleared: nothing is remembered about the files in the folder. */
+    private fun forget() = ctx.getSharedPreferences("backup", 0).edit().clear().putString("folder", "here").putBoolean("include_recordings", prefs.includeRecordings).commit()
+
+    @Test fun aFullBackupIsNotPushedOutByOnesWithAMissingFile() = runBlocking {
+        phone.fill(); service().backUpNow(); more(1)
+        val full = folder.names.last()
+        val lost = phone.db.attachments().get("a2")!!.fileName
+        phone.store.delete(lost)
+        more(8)
+        assertTrue("the last full backup stays", full in folder.names)
+        assertEquals("and only one more than the newest five", 6, folder.names.size)
+        forget(); more(1)
+        assertTrue(full in folder.names); assertEquals(6, folder.names.size)
+        val c = controller(); c.refresh()
+        assertTrue(c.ui.value.lastLine, c.ui.value.lastLine.endsWith(" 1 picture or recording could not be read and is not in it."))
+    }
+
+    @Test fun aBackupWithRecordingsIsNotPushedOutByOnesWithout() = runBlocking {
+        phone.fill(); service().backUpNow()
+        val withSound = folder.names.single()
+        prefs.includeRecordings = false; more(8)
+        assertTrue(withSound in folder.names); assertEquals(6, folder.names.size)
+        prefs.includeRecordings = true; more(1)
+        assertFalse("now a newer one has them too", withSound in folder.names); assertEquals(5, folder.names.size)
+    }
+
+    @Test fun aBackupWithMoreNotesIsNotPushedOutByOnesWithFewer() = runBlocking {
+        phone.fill(); service().backUpNow()
+        val most = folder.names.single()
+        phone.repo.deleteCapture("c2"); more(8)
+        assertTrue(most in folder.names); assertEquals(6, folder.names.size)
+        phone.note("n1", "w"); more(1)
+        assertFalse(most in folder.names); assertEquals(5, folder.names.size)
+    }
+
+    @Test fun damagedFilesDoNotCountAsBackupsWhenOldOnesAreDeleted() = runBlocking {
+        phone.fill(); service().backUpNow(); more(4)
+        val good = folder.names.first()
+        for (id in folder.files.keys.drop(1)) folder.files[id] = folder.files.getValue(id).let { (n, b) -> n to b.copyOf(b.size - 20) }
+        forget(); more(1)
+        assertTrue("the only good older one stays", good in folder.names)
+    }
+
+    @Test fun runningOutOfMemoryEndsInASentence() = runBlocking {
+        phone.fill(); service().backUpNow()
+        val before = folder.names
+        val file = last()
+        fun <T> out(): T = throw OutOfMemoryError("test")
+        val s = BackupService({ phone.db }, { out() }, phone.store, null, vault, prefs, { folder }, work, "test", {}, phone.clock, { ZoneOffset.UTC })
+        failsWith(Why.NO_MEMORY) { s.backUpNow() }
+        assertEquals(Why.NO_MEMORY, prefs.lastFailure); assertEquals(before, folder.names); assertFalse(work.exists())
+        failsWith(Why.NO_MEMORY) { service().check({ out() }, null) }
+        failsWith(Why.NO_MEMORY) { service().check({ object : java.io.InputStream() { private val i = file.inputStream(); private var n = 0; override fun read(): Int = if (n++ > 3_000) out() else i.read() } }, null) }
+        val rows = phone.snapshots.read()
+        val checked = service().check({ file.inputStream() }, null)
+        failsWith(Why.NO_MEMORY) { service().restore({ out() }, checked) }
+        assertEquals(rows, phone.snapshots.read())
+        var deleted = false
+        failsWith(Why.NO_MEMORY) { service().exportJson(object : SaveTarget { override fun openOut(): java.io.OutputStream = out(); override fun delete() { deleted = true } }) }
+        assertTrue(deleted)
+        service().backUpNow() // and Stash is not stuck on "busy"
+        Unit
+    }
+
     @Test fun aBackupThatFailsLeavesTheEarlierOnes() = runBlocking {
         phone.fill(); repeat(5) { service().backUpNow(); phone.clock.advance(60_000) }
         val before = folder.files.toMap()
@@ -239,14 +305,84 @@ class BackupServiceTest {
         assertNull(vault.key)
         c.checkCode(code.takeLast(4).lowercase())
         assertEquals(code, RecoveryCode.encode(vault.key!!))
-        assertEquals(BackupWords.CODE_KEPT, c.ui.value.message)
+        c.settled()
+        assertEquals("the code is kept and a first backup is tried", BackupWords.CODE_KEPT + " " + BackupWords.failure(Why.NOTHING_TO_BACK_UP), c.ui.value.message)
         // Backing out of a new code, or a phone that can't store it, keeps the old one.
         val kept = vault.key
         c.newCode(); c.cancel(); assertArrayEquals(kept, vault.key)
         vault.refuses = true
-        c.newCode(); val two = (c.ui.value.step as BackupStep.ShowCode).code; c.codeWritten(); c.checkCode(two.takeLast(4))
+        c.newCode(); val two = (c.ui.value.step as BackupStep.ShowCode).code; c.codeWritten(); c.checkCode(two.takeLast(4)); c.settled()
         assertArrayEquals(kept, vault.key)
         assertEquals(BackupWords.failure(Why.KEY_NOT_KEPT), c.ui.value.message)
+    }
+
+    private fun BackupController.makeNewCode(): String {
+        newCode()
+        val code = (ui.value.step as BackupStep.ShowCode).code
+        codeWritten(); checkCode(code.takeLast(4)); settled()
+        return code
+    }
+
+    @Test fun aNewCodeIsNotShownAsHavingABackupAndGetsOneAtOnce() = runBlocking {
+        phone.fill()
+        val c = controller(); c.refresh()
+        assertEquals(BackupWords.NEVER, c.ui.value.lastLine)
+        c.backUpNow(); c.settled()
+        assertTrue(c.ui.value.lastLine.startsWith("Last backup: "))
+        // The folder can't be reached: the new code is kept, and the old backup is no longer called this code's.
+        folder.gone = true
+        c.makeNewCode()
+        assertEquals(BackupWords.NONE_WITH_THIS_CODE, c.ui.value.lastLine)
+        assertEquals(BackupWords.CODE_KEPT + " " + BackupWords.failure(Why.FOLDER_GONE), c.ui.value.message)
+        assertNotNull(c.ui.value.failedLine)
+        // It can: a backup that opens with the new code is made without being asked, and the old ones stay.
+        folder.gone = false; phone.clock.advance(60_000)
+        val code = c.makeNewCode()
+        assertEquals("Your recovery code is set. Backed up and checked: 3 notes, 1 picture and 2 recordings.", c.ui.value.message)
+        assertTrue(c.ui.value.lastLine.startsWith("Last backup: ")); assertNull(c.ui.value.failedLine)
+        assertEquals(2, folder.files.size)
+        service(v = MemoryVault()).check({ last().inputStream() }, code)
+        // No folder: nothing to start, and an old failure is not this code's.
+        prefs.folder = null
+        c.makeNewCode()
+        assertEquals(BackupWords.CODE_KEPT, c.ui.value.message)
+        assertEquals(BackupWords.NONE_WITH_THIS_CODE, c.ui.value.lastLine)
+    }
+
+    @Test fun closingTheScreenDropsTheOpenedBackupAndTheCode() = runBlocking {
+        phone.fill(); service().backUpNow()
+        val id = folder.files.keys.last()
+        val c = controller()
+        c.filePicked(id); c.settled(); assertTrue(c.ui.value.step is BackupStep.Confirm)
+        c.close(); assertEquals(BackupStep.Home, c.ui.value.step)
+        c.opened(); c.newCode(); assertTrue(c.ui.value.step is BackupStep.ShowCode)
+        c.close(); assertEquals(BackupStep.Home, c.ui.value.step)
+
+        // Closed while the file is being opened: the work ends, and what it found is dropped.
+        val go = java.util.concurrent.CountDownLatch(1)
+        val slow = BackupController(service(), { { go.await(); last().inputStream() } }, { Target() }, CoroutineScope(Dispatchers.IO), { ZoneOffset.UTC })
+        slow.opened(); slow.filePicked(id)
+        slow.close(); assertTrue("work goes on", slow.ui.value.step is BackupStep.Working)
+        go.countDown(); slow.settled()
+        assertEquals(BackupStep.Home, slow.ui.value.step)
+        slow.opened(); slow.filePicked(id); slow.settled(); assertTrue(slow.ui.value.step is BackupStep.Confirm)
+    }
+
+    @Test fun backToSettingsAndLeavingAnyOtherWayBothClose() {
+        runBlocking { phone.fill(); service().backUpNow() }
+        val id = folder.files.keys.last()
+        val c = controller()
+        val shown = androidx.compose.runtime.mutableStateOf(true)
+        compose.setContent { MaterialTheme { if (shown.value) app.stash.ui.backup.BackupScreen(c) { shown.value = false } } }
+        c.filePicked(id); c.settled(); compose.waitForIdle()
+        compose.onNodeWithTag("backup-contents").assertExists()
+        compose.onNodeWithText(BackupWords.BACK).performClick(); compose.waitForIdle()
+        assertFalse(shown.value)
+        assertEquals(BackupStep.Home, c.ui.value.step)
+        shown.value = true; compose.waitForIdle()
+        c.filePicked(id); c.settled(); compose.waitForIdle(); assertTrue(c.ui.value.step is BackupStep.Confirm)
+        shown.value = false; compose.waitForIdle()
+        assertEquals(BackupStep.Home, c.ui.value.step)
     }
 
     @Test fun restoringAsksForACodeOnlyWhenItMustAndSaysWhatIsInTheFile() = runBlocking {

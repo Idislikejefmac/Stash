@@ -27,6 +27,31 @@ internal fun Snapshot.contents() = BackupContents(
 )
 
 /**
+ * How much a backup holds, to decide whether an old one may go (docs/cards/10). Files that could not be read do not count
+ * as held. No words: numbers only.
+ */
+internal data class BackupMeasure(val notes: Int, val pictures: Int, val recordings: Int, val missing: Int, val withRecordings: Boolean) {
+    /** Nothing in [old] is of a kind this one has fewer of. */
+    fun covers(old: BackupMeasure) = notes >= old.notes && pictures >= old.pictures && recordings >= old.recordings &&
+        missing <= old.missing && (withRecordings || !old.withRecordings)
+
+    fun text() = "$notes $pictures $recordings $missing $withRecordings"
+
+    companion object {
+        fun of(s: Snapshot): BackupMeasure {
+            val here = s.rows("attachment").filter { it["id"] !in s.missingFiles }
+            val sound = here.count { it["kind"] == "AUDIO" }
+            return BackupMeasure(s.contents().notes, here.size - sound, sound, s.missingFiles.size, s.recordingsIncluded)
+        }
+
+        fun parse(text: String): BackupMeasure? = runCatching {
+            val p = text.split(' ')
+            BackupMeasure(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4].toBooleanStrict())
+        }.getOrNull()
+    }
+}
+
+/**
  * The zip inside the container (docs/cards/10 B4, 26j item 11): one entry `att/<attachment id>` per picture and
  * recording, holding its plain bytes, then `stash.json`. The JSON comes last so that it can say which files could not be read.
  */
@@ -123,7 +148,7 @@ object BackupArchive {
             } catch (e: BackupFailure) {
                 throw e
             } catch (e: OutOfMemoryError) {
-                fail(Why.BAD_CONTENT)
+                fail(Why.NO_MEMORY)
             } catch (e: Exception) {
                 fail(if (source.failed) Why.CANNOT_READ else if (ownFailure != null) Why.SAVE_FAILED else Why.DAMAGED)
             }

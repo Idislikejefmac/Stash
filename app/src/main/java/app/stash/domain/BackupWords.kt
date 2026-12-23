@@ -25,13 +25,14 @@ object BackupWords {
     const val BACK_UP_NOW = "Back up now"
     const val INCLUDE_RECORDINGS = "Include recordings in backups"
     const val INCLUDE_RECORDINGS_OFF = "Off: the words of your voice notes are backed up, but not the sound."
-    const val KEEPS = "Stash keeps the newest 5 backups in the folder and deletes older ones made with the same code."
+    const val KEEPS = "Stash keeps the newest 5 backups in the folder and deletes older ones made with the same code. An older one that holds more than the newer ones stays."
     const val NEW_CODE = "Make a new recovery code"
     const val NEW_CODE_NOTE = "Use this if you lost the code or someone saw it. Older backups still need the older code."
     const val NEVER = "No backup yet."
+    const val NONE_WITH_THIS_CODE = "No backup opens with this code yet."
 
     fun folder(name: String?) = if (name.isNullOrBlank()) "Folder: chosen" else "Folder: $name"
-    fun lastBackup(at: Long, zone: ZoneId) = "Last backup: ${day(at, zone)}."
+    fun lastBackup(at: Long, missingFiles: Int, zone: ZoneId) = "Last backup: ${day(at, zone)}." + missing(missingFiles)
     fun lastFailed(at: Long, why: Why?, zone: ZoneId) = "The backup on ${day(at, zone)} did not work. " + (why?.let(::failure) ?: "")
 
     const val CODE_TITLE = "Your recovery code"
@@ -111,6 +112,7 @@ object BackupWords {
         Why.FILE_CHANGED -> "The file changed while it was being read. Nothing was changed. Try again."
         Why.NO_SPACE -> "There is not enough space on this phone. Nothing was changed."
         Why.SAVE_FAILED -> "The notes could not be saved. Nothing was changed. Try again."
+        Why.NO_MEMORY -> "This phone ran out of memory. Nothing was changed. Close other apps and try again."
         Why.CODE_LENGTH -> "The code should have 56 characters: 14 groups of 4."
         Why.CODE_CHARACTER -> "The code has only letters and digits, and never the letter U."
         Why.CODE_TYPO -> "One of the characters is wrong. Check the code against what you wrote down."

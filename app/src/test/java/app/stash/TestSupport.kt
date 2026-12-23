@@ -29,7 +29,11 @@ object TestSupport {
     /** A fresh, empty attachment folder for one test (card 16a). */
     fun tempStore(): AttachmentStore = AttachmentStore(tempDir())
 
-    fun tempDir(): File = java.nio.file.Files.createTempDirectory("stash-att").toFile().also { it.deleteOnExit() }
+    fun tempDir(): File = java.nio.file.Files.createTempDirectory("stash-att").toFile().also { tempDirs += it }
+
+    /** Removed with their contents when the test process ends (`deleteOnExit` leaves a folder that is not empty). */
+    private val tempDirs = java.util.concurrent.ConcurrentLinkedQueue<File>()
+    init { Runtime.getRuntime().addShutdownHook(Thread { tempDirs.forEach { it.deleteRecursively() } }) }
 
     /** The exported version-1 schema (the prototype's), read from the committed schema folder. */
     fun v1Schema(): JSONObject = JSONObject(File("schemas/app.stash.data.StashDatabase/1.json").readText()).getJSONObject("database")

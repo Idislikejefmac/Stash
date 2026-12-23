@@ -1,5 +1,7 @@
 package app.stash.ui.backup
 
+import android.app.Activity
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -28,6 +30,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,6 +61,11 @@ fun BackupScreen(c: BackupController, onClose: () -> Unit) {
     val ui by c.ui.collectAsState()
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { c.refresh() }
+    DisposableEffect(c) {
+        c.opened()
+        // Turning the phone is not leaving.
+        onDispose { if (generateSequence(ctx) { (it as? ContextWrapper)?.baseContext }.none { it is Activity && it.isChangingConfigurations }) c.close() }
+    }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
             val kept = runCatching {
