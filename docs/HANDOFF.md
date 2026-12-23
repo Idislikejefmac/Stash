@@ -5,7 +5,7 @@ Current state only. The entry point, with the rules and the document list, is [C
 ## Restart block (LANE_RULES section 8)
 1. **Written:** 2026-12-23, by the session that set up the rules; code at this commit (card 42 audit fixes).
 2. **Running:** nothing.
-3. **Held for the owner:** push the branch (no line given yet); the answer word check, as built or narrowed; a window colour for `/back`.
+3. **Held for the owner:** push the branch (no line given yet); a window colour for `/back`.
 4. **Committed since the last handoff:** `777f5d0` (session rules, `/back`) and the audit fixes (this commit).
 5. **Next action:** safety copy of the notes once the phone is connected, then install card 42.
 6. **Only this session knows:** nothing.
@@ -26,7 +26,7 @@ Built: cards 42, 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a 
 ## Next
 Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replaces the old order of cards 32 to 41.
 1. **Safety copy of the notes** (phone not connected on 2026-12-23; owner asked to turn on wireless debugging).
-2. **Ask the owner whether to narrow the answer word check** (`EXPERIMENT_LOG.md`, 2026-12-23, last table: 58 correct sentences as built, 69 narrowed). Recorded run done. Then install card 42 and have the owner type the key, after telling them what goes.
+2. Install card 42 (answer word check stays strict, D101) and have the owner type the key, after telling them what goes.
 3. **Backup and restore** (card 10, step 0) and a phone try-out of exact reminders.
 4. Step 2, the filer (database version 6): card to be written. Then actions, then one-button capture.
 5. Still unchecked: the three noise fixes installed 2026-11-25.
