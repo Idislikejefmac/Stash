@@ -66,3 +66,14 @@ The request, the instruction, turning items into records, anything stored, any s
 ## New wording (OWNER REVIEW)
 
 None on screen. The topics' plain names are first shown by card 48 and are listed there.
+
+## What was built, and what differs
+
+Built 2026-12-23: `domain/Filing.kt`, `domain/Topics.kt`, `DateExpr.time`, `FilingTest`. 1262 unit tests run, 0 failed, 2 skipped; the scorecard gate passed. No app code calls it.
+
+- Reply keys are `type, title, quote, topic, tags, people, place, thing, where, direction, when, readings, other_words, link, sure`; `when` has the fields of `DateExpr`; `direction` is `lent`, `borrowed` or `returned`.
+- Besides an unknown `type` or `topic`: an unknown `sure` reads as low, an unknown `direction` as none, an unknown `link.kind` as no link. An extra field, or a code fence around the reply, gives null.
+- A tag or other word over 30 characters is dropped, not cut. Repeated tags are dropped. Those drops and the dropped extras have no code.
+- A title with a long number is replaced by the quote's first words (an item must have a title). One code is recorded for each thing that fails, so a code can appear more than once.
+- `ExtractionJson` now writes `"time": null` in a date expression that has no time.
+- The schema writes nullable fields as `anyOf` and carries no length limits; card 46 confirms what the API accepts.

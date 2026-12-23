@@ -31,6 +31,8 @@ data class DateExpr(
     val year: Int? = null,
     /** on, by, around */
     val strictness: String? = null,
+    /** "15:00", 24-hour (card 44). */
+    val time: String? = null,
 )
 
 /** One value as spoken. [value] is his words or digits, never corrected; [number] only if there is one. */
@@ -147,6 +149,7 @@ object ExtractionJson {
         put("day", d.day ?: JSONObject.NULL)
         put("year", d.year ?: JSONObject.NULL)
         put("strictness", d.strictness ?: JSONObject.NULL)
+        put("time", d.time ?: JSONObject.NULL)
     }
 
     // --- reading ---
@@ -213,6 +216,7 @@ object ExtractionJson {
             day = num(o, "day")?.toInt(),
             year = num(o, "year")?.toInt(),
             strictness = str(o, "strictness")?.lowercase(),
+            time = str(o, "time"),
         )
     }
 

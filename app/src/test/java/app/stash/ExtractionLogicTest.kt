@@ -62,6 +62,13 @@ class ExtractionJsonTest {
         assertNull(ExtractionJson.parse(""))
     }
 
+    @Test fun aDateExpressionsTimeRoundTripsAndIsAbsentInVersion1() {
+        val timed = ExtractedRecord(RecordKind.TASK, "t", "q", due = DateExpr("at three", named = "today", time = "15:00"))
+        assertEquals(listOf(timed), ExtractionJson.parse(ExtractionJson.serialise(listOf(timed))))
+        val old = ExtractionJson.parse("""{"records":[{"title":"t","quote":"q","due":{"said":"soon","named":"soon"}}]}""")
+        assertEquals(DateExpr("soon", named = "soon"), old!!.single().due)
+    }
+
     @Test fun emptyRecordsListIsValid() = assertEquals(emptyList<ExtractedRecord>(), ExtractionJson.parse("""{"records":[]}"""))
 
     @Test fun nullWordsAndBlanksAreAbsentAndNumbersMayBeStrings() {
