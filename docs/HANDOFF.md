@@ -26,7 +26,7 @@ Built: cards 42, 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a 
 ## Next
 Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replaces the old order of cards 32 to 41.
 
-**Waiting for the owner:** `docs/KINDS_DESIGN.md` (proposed 2026-12-23: kinds, purchases, place by GPS; cards 51 to 54). Do not install version 6 until decided. The owner turned precise location on; the app still reads a stale last-known position. Retry after a failed answer check: asked, not answered.
+**Kinds (D103, accepted 2026-12-23):** `docs/KINDS_DESIGN.md`, cards 51 to 54, order in its section 13. Do not install version 6 until cards 51, 52, the measurement (tell the owner before it runs) and 54a are done. The owner turned precise location on; the app still reads a stale last-known position. Retry after a failed answer check: asked, not answered.
 1. Card 10 pass 1 (backup, restore, JSON export) is built, audited (Fable), fixed and installed 2026-12-23; not yet tried on the phone. Its new wording needs the owner's approval (in the card).
 2. Phone checks, one step at a time: the second Costco question was spoken 2026-12-23: model answer rejected by the word check (log). Then the first backup. The first typed question looked right to the owner. Answer word check stays strict (D101).
 3. A phone try-out of exact reminders. Card 10 later pass: delete everything, scheduled backup, QR, test restore, Markdown/CSV, privacy page.

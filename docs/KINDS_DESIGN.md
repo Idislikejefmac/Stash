@@ -1,6 +1,6 @@
 # Kinds and linked events: what a name is, and what happened where and when
 
-Written 2026-12-23 at the owner's request ("design the kinds", then: a compact, linked, time-accurate store, then: use GPS). **Status: proposed, nothing built, nothing decided.** It adds to [ASSISTANT_DESIGN.md](ASSISTANT_DESIGN.md) (D95 to D100) and the filer cards 44 to 50; it replaces nothing. All examples are invented.
+Written 2026-12-23 at the owner's request ("design the kinds", then: a compact, linked, time-accurate store, then: use GPS). **Status: accepted 2026-12-23 (D103); nothing built yet.** It adds to [ASSISTANT_DESIGN.md](ASSISTANT_DESIGN.md) (D95 to D100) and the filer cards 44 to 50; it replaces nothing. All examples are invented.
 
 ## Page one: the summary and your decisions
 
