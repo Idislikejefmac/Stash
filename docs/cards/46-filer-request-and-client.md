@@ -1,6 +1,6 @@
 # 46 · The filer: request, client, and the pipeline's spend check
 
-**Status: written 2026-12-23, not built.** Step 2, slice 3 (list in [44](44-filer-reply-shape.md)). Design sections 4, 5.5, 6, 7 (D96, D97, D98, D100). Replaces cards 04 and 39.
+**Status: built 2026-12-23, tested on the PC only. Nothing sends: the filer is not plugged in.** Step 2, slice 3 (list in [44](44-filer-reply-shape.md)). Design sections 4, 5.5, 6, 7 (D96, D97, D98, D100). Replaces cards 04 and 39.
 
 | | |
 | --- | --- |
@@ -72,3 +72,24 @@ None on screen. The instruction to the model is new text the owner may read in t
 
 - Thinking is on by default for this model, so a note may cost more than the design's estimate of $0.0005; the scoring run measures it.
 - A wrong key retries six times over about 31 hours and then gives up on those notes; card 50's screen can file them later.
+
+## What was built, and what differs
+
+Built 2026-12-23. 1298 unit tests, 0 failed, 2 skipped; the scorecard gate passed. **No request was made to the service**, and `scoreFiler` has not been run. Shape read on the live pages for structured outputs (schema rules, "Claude 5.5 and earlier"), effort and Claude Haiku 5.5.
+
+| Part | Where |
+| --- | --- |
+| Request, client | `model/hosted/anthropic/`: `FilerRequest.kt`, `AnthropicFiler.kt`; `Call.kt` is the call, usage counting and error names, moved out of `AnthropicAskModel` for both |
+| Instruction `f1` | `model/FilerScript.kt` |
+| Related items, keeping back | `domain/RelatedPicker.kt`, `domain/PrivateNames.kt` (shared with `Lookups`), `data/ExtractionRunner.kt` |
+| Mapping | `FiledItem.toRecord()` in `domain/Filing.kt` |
+| Scoring | `eval/FilerScore.kt`; `gradlew :app:scoreFiler -Pcases=20 [-PmaxCents=10] [-Preplay=file]` |
+
+- **Schema trimmed.** This model takes at most 16 fields that may be of two types; card 44's had 19. `place`, `thing`, `where`, `when.named`, `weekday`, `which`, `unit`, `strictness`, `time` and `readings.unit` are now plain strings, empty when absent (the parser already read that as absent). 9 remain. Whether the service finds the whole schema too complex to compile is only known from a real request.
+- `ExtractContext` also gained `noteDay` (D97).
+- **Fail closed:** unless the runner is told a hosted extractor may read, or if the check throws, `keepBack` is true.
+- A note is also kept back when a record of it is already about a Private subject, as `Lookups.sendable()` does. A word-list entry that names a Private subject is left out. The subject names that the rules make from a Private note count, so an ordinary word can keep later notes on the phone.
+- Related items come from **earlier** notes only (a link points back in time; matters for card 50).
+- Mapping: `when` is kept for loans, measurements and placements too (their dates come from it); a reminder's `place` is `atPlace`, as a to-do's; other words holding a `[number n]` mark are dropped.
+- Reply table, cases the card left open: 408 and 409, no key, an unusable key and the switch off are retried; other 4xx, other stop reasons and a long number found at the gate are not.
+- At the limit nothing reschedules the worker: waiting notes are read on the next pass after the month turns (a new note or an app start).

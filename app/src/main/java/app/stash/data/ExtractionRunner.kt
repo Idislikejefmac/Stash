@@ -7,7 +7,11 @@ import app.stash.domain.DbgComponent
 import app.stash.domain.EXTRACTION_SCHEMA_VERSION
 import app.stash.domain.ExtractionChecks
 import app.stash.domain.CheckedRecord
+import app.stash.ask.Lookups
 import app.stash.domain.BlankedRecords
+import app.stash.domain.PrivateNames
+import app.stash.domain.RelatedCandidate
+import app.stash.domain.RelatedPicker
 import app.stash.domain.ItemRecordRef
 import app.stash.domain.ProjectionContext
 import app.stash.domain.Projector
@@ -17,6 +21,7 @@ import app.stash.model.ExtractResult
 import app.stash.model.KnownSubject
 import app.stash.model.LocalExtractor
 import app.stash.model.OpenTaskRef
+import app.stash.model.RelatedItem
 import java.time.Instant
 import java.time.ZoneId
 
@@ -49,6 +54,11 @@ class ExtractionRunner(
     private val db: StashDatabase,
     private val records: RecordRepository,
     private val clock: Clock = Clock.System,
+    /**
+     * Whether a hosted extractor may read now. Only then are the earlier items that go with a note looked for; when not,
+     * the context says to keep the note back, so that one which was not checked is never sent.
+     */
+    private val hostedMayRead: () -> Boolean = { false },
     private val defaultZone: () -> ZoneId = { ZoneId.systemDefault() },
 ) {
     sealed interface Outcome {
@@ -104,7 +114,7 @@ class ExtractionRunner(
         produce: suspend (CaptureEntity, ExtractContext) -> Produced,
     ): Outcome {
         val capture = db.captures().get(captureId)?.takeIf { it.deletedAt == null } ?: return Outcome.NoSuchCapture
-        val (context, openTaskIds) = buildContext(capture)
+        val (context, openTaskIds, relatedIds) = buildContext(capture)
         var extractorName = fallbackName
         return try {
             val produced = produce(capture, context)
@@ -112,7 +122,7 @@ class ExtractionRunner(
             when (val result = produced.result) {
                 is ExtractResult.Failed -> fail(capture, extractorName, result.reason, result.retryable)
                 is ExtractResult.Ok -> try {
-                    store(capture, extractorName, result, context, openTaskIds, produced)
+                    store(capture, extractorName, result, context, openTaskIds, relatedIds, produced)
                 } catch (e: Exception) {
                     fail(capture, extractorName, "store_" + e.javaClass.simpleName, retryable = true)
                 }
@@ -130,6 +140,7 @@ class ExtractionRunner(
         ok: ExtractResult.Ok,
         context: ExtractContext,
         openTaskIds: Map<String, String>,
+        relatedIds: Map<String, String>,
         produced: Produced? = null,
     ): Outcome {
         // Card 16f: a picture-only note's record quotes the picture's words, not his text, so the "quote is in his
@@ -138,9 +149,9 @@ class ExtractionRunner(
         val checked = if (RecordsFromPictures.isPictureText(extractorName)) {
             ok.records.map { CheckedRecord(it, null) }
         } else if (sent != null) {
-            BlankedRecords.settle(ok.records, sent, produced?.rules?.records.orEmpty(), capture.text, context.taskLabels)
+            BlankedRecords.settle(ok.records, sent, produced?.rules?.records.orEmpty(), capture.text, context.taskLabels, relatedIds.keys)
         } else {
-            ExtractionChecks.check(ok.records, capture.text, context.taskLabels)
+            ExtractionChecks.check(ok.records, capture.text, context.taskLabels, relatedIds.keys)
         }
         val blankedHits = checked.count { it.attention == app.stash.domain.Attention.NUMBER_BLANKED }
         if (blankedHits > 0) Dbg.event(DbgComponent.CHECKS, DbgCode.NUMBER_BLANKED, n1 = blankedHits, refId = capture.id)
@@ -184,7 +195,7 @@ class ExtractionRunner(
                         ItemRecordRef(it.recordId, it.captureId, it.itemSubjectId, it.kind, it.direction, it.copyLabel, it.returnedAt, it.capturedAt)
                     },
                     openTasks = openTaskIds,
-                    today = today, zone = zone, now = now,
+                    today = today, zone = zone, now = now, related = relatedIds,
                 ),
             )
             projection.newSubjects.forEach { db.subjects().insert(it) }
@@ -224,17 +235,68 @@ class ExtractionRunner(
         return Outcome.Failed(reason, retryable)
     }
 
-    private suspend fun buildContext(capture: CaptureEntity): Pair<ExtractContext, Map<String, String>> {
+    private class Context(val extract: ExtractContext, val openTaskIds: Map<String, String>, val relatedIds: Map<String, String>) {
+        operator fun component1() = extract
+        operator fun component2() = openTaskIds
+        operator fun component3() = relatedIds
+    }
+
+    private suspend fun buildContext(capture: CaptureEntity): Context {
         val metrics = db.metrics().all().groupBy { it.subjectId }
         val subjects = db.subjects().all().filter { !it.sensitive && it.mergedIntoId == null }
             .map { KnownSubject(it.name, metrics[it.id].orEmpty().map { m -> m.label }) }
         val open = db.tasks().openTasks(capture.id, MAX_TASK_LABELS)
         val labelled = open.mapIndexed { i, t -> "T${i + 1}" to t }
-        return ExtractContext(
+        val zone = capture.zone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: defaultZone()
+        val base = ExtractContext(
             words = db.vocab().all(),
             subjects = subjects,
             openTasks = labelled.map { (label, t) -> OpenTaskRef(label, t.title) },
-        ) to labelled.associate { (label, t) -> label to t.recordId }
+            keepBack = true,
+            noteDay = Instant.ofEpochMilli(capture.createdAt).atZone(zone).toLocalDate(),
+        )
+        val openIds = labelled.associate { (label, t) -> label to t.recordId }
+        if (!hostedMayRead() || capture.sensitive) return Context(base, openIds, emptyMap())
+        return try {
+            val (checked, ids) = forSending(capture, base)
+            Context(checked, openIds, ids)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Not checked, so not sent: the phone's rules file it.
+            Context(base, openIds, emptyMap())
+        }
+    }
+
+    /**
+     * Card 46 items 1 and 2: whether the note must be kept back, by the rule [Lookups.sendable] uses, and the earlier
+     * items that may go with it, each label with its record id.
+     */
+    private suspend fun forSending(capture: CaptureEntity, base: ExtractContext): Pair<ExtractContext, Map<String, String>> {
+        val source = AskRepository(db, SearchIndex(db), ReadingRepository(db))
+        val lookups = Lookups(source, clock::now, defaultZone)
+        val private = PrivateNames(source.privateNames())
+        if (private.saidIn(capture.text) || source.privateNotesForCounting().any { it.captureId == capture.id }) {
+            return base to emptyMap()
+        }
+        // Earlier notes only: a link points back in time.
+        val candidates = lookups.sendable().filter { it.captureId != capture.id && it.at < capture.createdAt }.flatMap { note ->
+            val openTasks = note.tasks.filter { it.task.state == TaskState.OPEN || it.task.state == TaskState.SNOOZED }
+                .map { it.record.id }.toSet()
+            note.rows.filter { it.recordId != null && it.kind != null && !it.superseded }.map { r ->
+                RelatedCandidate(r.recordId!!, note.captureId, r.kind!!, note.day, note.at, r.recordId in openTasks, r.title, r.quote)
+            }
+        }
+        val picked = if (candidates.isEmpty()) emptyList()
+        else RelatedPicker.pick(capture.text, candidates, lookups.matching(capture.text))
+        val labelled = picked.mapIndexed { i, c -> "R${i + 1}" to c }
+        val context = base.copy(
+            // A word of the list that is a Private subject's name stays on the phone too.
+            words = base.words.filterNot(private::saidIn),
+            related = labelled.map { (label, c) -> RelatedItem(label, c.kind, c.day, c.open, c.title, c.quote) },
+            keepBack = false,
+        )
+        return context to labelled.associate { (label, c) -> label to c.recordId }
     }
 
     companion object {

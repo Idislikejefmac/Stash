@@ -51,6 +51,8 @@ data class PassResult(
     val nextDelayMs: Long? = null,
     /** A capture is waiting for a network. */
     val needsNetwork: Boolean = false,
+    /** A capture is waiting for the monthly spending limit to lift (card 46). Nothing is scheduled for it. */
+    val waitingForLimit: Boolean = false,
 )
 
 /**
@@ -73,6 +75,8 @@ class ExtractionPipeline(
     private val force: ForceList = MemoryForceList(),
     private val clock: Clock = Clock.System,
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
+    /** False at the monthly spending limit: a note is then treated as it is with no network (card 46). */
+    private val canSpend: () -> Boolean = { true },
 ) {
     suspend fun runPass(): PassResult {
         val db = (store() as? Store.Ready)?.db ?: run {
@@ -81,17 +85,21 @@ class ExtractionPipeline(
         }
         val index = SearchIndex(db)
         val captures = CaptureRepository(db, index, clock)
-        val runner = ExtractionRunner(db, RecordRepository(db, index, clock), clock, zone)
+        val runner = ExtractionRunner(db, RecordRepository(db, index, clock), clock, { hostedExtractor() != null && hostedOn() }, zone)
 
         var processed = 0
         var nextDelay: Long? = null
         var needsNetwork = false
+        var waitingForLimit = false
+        fun atLimit() = hostedExtractor() != null && hostedOn() && !canSpend()
         fun later(ms: Long) { nextDelay = nextDelay?.let { minOf(it, ms) } ?: ms }
 
         val online = networkAvailable()
         for (c in captures.toRead()) {
             val forced = force.take(c.id)
             if (!forced && c.extractState == ExtractState.RETRY) {
+                // Already filed by the rules; reading it again before the limit lifts would change nothing.
+                if (atLimit()) { waitingForLimit = true; continue }
                 if (c.extractAttempts == 0) {
                     if (!online) { needsNetwork = true; continue }
                 } else {
@@ -108,12 +116,13 @@ class ExtractionPipeline(
             val stored = readOne(db, runner, c, online) ?: continue
             processed++
             if (stored.state == ExtractState.RETRY) {
-                if (stored.attempts == 0) needsNetwork = true else later(RetryPolicy.backoffMs(stored.attempts))
+                if (atLimit()) waitingForLimit = true
+                else if (stored.attempts == 0) needsNetwork = true else later(RetryPolicy.backoffMs(stored.attempts))
             }
             runHooks(c.id, stored.recordIds)
         }
         if (nextDelay != null || needsNetwork) Dbg.event(DbgComponent.WORKER, DbgCode.RESCHEDULED, n1 = nextDelay ?: 0L, n2 = if (needsNetwork) 1 else 0)
-        return PassResult(true, processed, nextDelay, needsNetwork)
+        return PassResult(true, processed, nextDelay, needsNetwork, waitingForLimit)
     }
 
     private suspend fun readOne(db: StashDatabase, runner: ExtractionRunner, c: CaptureEntity, online: Boolean): ExtractionRunner.Outcome.Stored? {
@@ -138,7 +147,7 @@ class ExtractionPipeline(
             }
             // A hosted read is possible. Without a key nothing more can be done; without a network, wait for one.
             if (!hasKey()) return@readWith ExtractionRunner.Produced(rules.name, local)
-            if (!online) return@readWith ExtractionRunner.Produced(rules.name, local, waitingForNetwork = true)
+            if (!online || !canSpend()) return@readWith ExtractionRunner.Produced(rules.name, local, waitingForNetwork = true)
             val remote = try {
                 hosted.extract(sendable)
             } catch (e: CancellationException) {

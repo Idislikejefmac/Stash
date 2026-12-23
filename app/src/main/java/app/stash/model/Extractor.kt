@@ -1,7 +1,9 @@
 package app.stash.model
 
 import app.stash.domain.ExtractedRecord
+import app.stash.domain.RecordKind
 import app.stash.domain.SendableText
+import java.time.LocalDate
 
 /** A subject the app already knows, with the metric names recorded for it. Built from non-sensitive notes only. */
 data class KnownSubject(val name: String, val metrics: List<String> = emptyList())
@@ -9,11 +11,32 @@ data class KnownSubject(val name: String, val metrics: List<String> = emptyList(
 /** An open, non-private task and the short label ("T1") the extractor may use in `closes`. */
 data class OpenTaskRef(val label: String, val title: String)
 
-/** What an extractor may be told besides the note's words. Never dates, times or places on a map. */
+/**
+ * An earlier item of his that a new note might be about (card 46, D96). [label] is `R1`..`R10`; [day] is the day its
+ * note was made.
+ */
+data class RelatedItem(
+    val label: String,
+    val kind: RecordKind,
+    val day: LocalDate,
+    val open: Boolean,
+    val title: String,
+    val quote: String,
+)
+
+/**
+ * What an extractor may be told besides the note's words. Never a time or a place on a map; of dates, only the day the
+ * note was made and the days of the related items (D97).
+ */
 data class ExtractContext(
     val words: List<String> = emptyList(),
     val subjects: List<KnownSubject> = emptyList(),
     val openTasks: List<OpenTaskRef> = emptyList(),
+    /** The note must not be sent: it names a Private subject, or that could not be ruled out. */
+    val keepBack: Boolean = false,
+    val related: List<RelatedItem> = emptyList(),
+    /** The day the note was made, in its own zone. */
+    val noteDay: LocalDate? = null,
 ) {
     val taskLabels: Set<String> get() = openTasks.map { it.label }.toSet()
 }

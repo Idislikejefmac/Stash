@@ -4,6 +4,7 @@ import app.stash.data.Direction
 import app.stash.data.TaskItem
 import app.stash.data.TaskState
 import app.stash.data.Volatility
+import app.stash.domain.PrivateNames
 import app.stash.domain.Age
 import app.stash.domain.DonePhrase
 import app.stash.domain.PastForms
@@ -714,17 +715,10 @@ class Lookups(
 
     // ---- what may be sent to a model (card 42)
 
-    private suspend fun privateNames(): List<List<String>> =
-        source.privateNames().map { n -> Searcher.tokens(n).map(Searcher::pluralStem) }.filter { it.isNotEmpty() }
-
-    private fun saysAny(text: String, private: List<List<String>>): Boolean {
-        if (private.isEmpty()) return false
-        val have = Searcher.tokens(text).map(Searcher::pluralStem)
-        return private.any { name -> have.windowed(name.size).any { it == name } }
-    }
+    private suspend fun privateNames() = PrivateNames(source.privateNames())
 
     /** True when [text] says the name of a Private subject. */
-    suspend fun namesPrivate(text: String): Boolean = saysAny(text, privateNames())
+    suspend fun namesPrivate(text: String): Boolean = privateNames().saidIn(text)
 
     /**
      * Every note a model may be shown, newest first. A capture is left out whole when it is Private, when any record of
@@ -736,7 +730,7 @@ class Lookups(
         val hidden = source.privateNotesForCounting().map { it.captureId }.toSet()
         val tasks = source.tasks(includeSensitive = false).filter { !TaskSections.isFolded(it) }.groupBy { it.capture.id }
         return source.notes(includeSensitive = false).groupBy { it.captureId }
-            .filter { (id, rows) -> id !in hidden && rows.first().captureText.isNotBlank() && !saysAny(rows.first().captureText, private) }
+            .filter { (id, rows) -> id !in hidden && rows.first().captureText.isNotBlank() && !private.saidIn(rows.first().captureText) }
             .map { (id, rows) ->
                 val n = rows.first()
                 val z = n.zone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: zone()

@@ -2,6 +2,7 @@ package app.stash.domain
 
 import app.stash.data.Confidence
 import app.stash.data.Direction
+import app.stash.data.LinkKind
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -52,7 +53,6 @@ object FilerShape {
     const val MAX_RELATED = 10
 
     private const val STR = """{"type":"string"}"""
-    private const val OPT_STR = """{"anyOf":[{"type":"string"},{"type":"null"}]}"""
     private const val OPT_INT = """{"anyOf":[{"type":"integer"},{"type":"null"}]}"""
     private const val OPT_NUM = """{"anyOf":[{"type":"number"},{"type":"null"}]}"""
     private const val STRINGS = """{"type":"array","items":$STR}"""
@@ -69,12 +69,16 @@ object FilerShape {
         """{"type":"object","properties":{${fields.joinToString(",") { "\"${it.first}\":${it.second}" }}},""" +
             """"required":[${fields.joinToString(",") { "\"${it.first}\"" }}],"additionalProperties":false}"""
 
+    /*
+     * The service takes at most 16 fields of a schema that may be of two types (structured outputs, "complexity
+     * limits"). So a text that may be absent is a plain string, empty when absent, which [FilingJson] reads as null.
+     */
     private val WHEN = obj(
-        "said" to STR, "named" to OPT_STR, "weekday" to OPT_STR, "which" to OPT_STR, "n" to OPT_INT,
-        "unit" to OPT_STR, "month" to OPT_INT, "day" to OPT_INT, "year" to OPT_INT, "strictness" to OPT_STR,
-        "time" to OPT_STR,
+        "said" to STR, "named" to STR, "weekday" to STR, "which" to STR, "n" to OPT_INT,
+        "unit" to STR, "month" to OPT_INT, "day" to OPT_INT, "year" to OPT_INT, "strictness" to STR,
+        "time" to STR,
     )
-    private val READING = obj("metric" to STR, "value" to STR, "number" to OPT_NUM, "unit" to OPT_STR)
+    private val READING = obj("metric" to STR, "value" to STR, "number" to OPT_NUM, "unit" to STR)
     private val LINK = obj(
         "kind" to enumOf(FiledLinkKind.entries.map { it.name.lowercase() }),
         "to" to """{"type":"integer"}""",
@@ -86,9 +90,9 @@ object FilerShape {
         "topic" to nullable(enumOf(Topics.ALL.map { it.id })),
         "tags" to STRINGS,
         "people" to STRINGS,
-        "place" to OPT_STR,
-        "thing" to OPT_STR,
-        "where" to OPT_STR,
+        "place" to STR,
+        "thing" to STR,
+        "where" to STR,
         "direction" to nullable(enumOf(listOf("lent", "borrowed", "returned"))),
         "when" to nullable(WHEN),
         "readings" to array(READING),
@@ -230,6 +234,50 @@ object FilingJson {
         if (v == JSONObject.NULL) return null
         return v as? JSONObject ?: throw NotTheShape()
     }
+}
+
+/**
+ * Card 46 item 6: a checked item as the record the existing path stores. Run [FilingChecks.check] first: it makes sure
+ * a placement, loan or measurement has what its kind needs.
+ */
+fun FiledItem.toRecord(): ExtractedRecord {
+    val kind = when (type) {
+        FiledType.TO_DO, FiledType.REMINDER -> RecordKind.TASK
+        FiledType.WHERE_IT_IS -> RecordKind.PLACED
+        FiledType.LOAN -> RecordKind.LOAN
+        FiledType.MEASUREMENT -> RecordKind.READING
+        FiledType.HAPPENED -> RecordKind.EVENT
+        FiledType.FACT -> RecordKind.REFERENCE
+        FiledType.IDEA -> RecordKind.IDEA
+        FiledType.MUSING -> RecordKind.MUSING
+        FiledType.OPINION -> RecordKind.OPINION
+        FiledType.SOMEDAY -> RecordKind.SOMEDAY
+        FiledType.UNSURE -> RecordKind.OTHER
+    }
+    val task = kind == RecordKind.TASK
+    val isItem = kind == RecordKind.PLACED || kind == RecordKind.LOAN
+    return ExtractedRecord(
+        kind = kind,
+        title = title,
+        quote = quote,
+        item = thing.takeIf { isItem },
+        subject = thing.takeUnless { isItem },
+        where = where.takeIf { kind == RecordKind.PLACED },
+        person = people.firstOrNull(),
+        direction = if (kind == RecordKind.LOAN) direction ?: Direction.LENT else null,
+        atPlace = place.takeIf { task },
+        place = place.takeUnless { task },
+        whenExpr = whenExpr.takeUnless { task },
+        due = whenExpr.takeIf { task },
+        readings = if (kind == RecordKind.READING) readings else emptyList(),
+        tags = tags,
+        sure = sure,
+        topic = topic,
+        // These are never given their numbers back, so one that holds a blanked number's mark is left out.
+        otherWords = otherWords.filterNot(NumberBlanking::holdsPlaceholder),
+        remind = true.takeIf { type == FiledType.REMINDER },
+        link = link?.let { ExtractedLink(LinkKind.valueOf(it.kind.name), "R${it.to}") },
+    )
 }
 
 /** The checks of card 44, in the card's order. Pure. */

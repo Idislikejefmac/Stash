@@ -21,13 +21,10 @@ import app.stash.model.hosted.OutBody
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /**
  * Card 42 item 1: the Messages API over the app's own poster (no SDK, D44). It turns each reply into a [ModelTurn],
@@ -51,13 +48,7 @@ class AnthropicAskModel(
         /** Less time than this is not worth another try. */
         private const val MIN_LEFT_MS = 1_000L
         private val RETRY = setOf(408, 409, 429, 500, 502, 503, 504, 529)
-
-        /** For a request that was sent and never answered: about this many of its characters make a token. */
-        private const val CHARS_PER_TOKEN = 3
     }
-
-    /** Where one request has got to. It is stopped or sent, never both: whichever is said first holds. */
-    private enum class Wire { NOT_SENT, SENT, STOPPED }
 
     override fun begin(script: AskScript, first: OutValue): AskExchange = Exchange(Messages(script, first))
 
@@ -70,7 +61,7 @@ class AnthropicAskModel(
             if (results.isNotEmpty()) messages.addResults(results)
             val key = apiKey() ?: return ModelTurn.Failed("NO_KEY")
             // Looked at before the gate, so that a key that cannot go in a header is not counted as something sent.
-            if (key.any { it.code !in 0x21..0x7e }) return ModelTurn.Failed("BAD_KEY")
+            if (!keyFits(key)) return ModelTurn.Failed("BAD_KEY")
             val until = ticker() + leftMs
             var tries = 0
             while (true) {
@@ -79,7 +70,7 @@ class AnthropicAskModel(
                 val wire = AtomicReference(Wire.NOT_SENT)
                 val reply = try {
                     try {
-                        send(key, messages.body(), left, wire)
+                        MessagesCall(poster, key, onUsage, io).send(Outbound.ANSWER_QUESTION, messages.body(), left, wire)
                     } finally {
                         if (wire.get() == Wire.SENT) wentOut = true
                     }
@@ -97,7 +88,7 @@ class AnthropicAskModel(
                 if (reply.status in 200..299) return read(reply.body)
                 Dbg.event(DbgComponent.OUTBOUND, DbgCode.MODEL_HTTP, n1 = reply.status, n2 = tries)
                 val wait = if (tries < RETRIES) waitBefore(reply, tries) else null
-                if (wait == null || wait + MIN_LEFT_MS > until - ticker()) return ModelTurn.Failed(code(reply))
+                if (wait == null || wait + MIN_LEFT_MS > until - ticker()) return ModelTurn.Failed(errorCode(reply))
                 pause(wait)
                 tries++
             }
@@ -129,48 +120,5 @@ class AnthropicAskModel(
         if (told == "false" || (told != "true" && reply.status !in RETRY)) return null
         val asked = reply.headers["retry-after"]?.trim()?.toDoubleOrNull()?.takeIf { it >= 0 && it < 86_400 }
         return asked?.let { (it * 1000).toLong() } ?: (FIRST_WAIT_MS shl tries).coerceAtMost(MAX_WAIT_MS)
-    }
-
-    private fun accountLimit(reply: HttpReply): Boolean = try {
-        JSONObject(reply.body).optJSONObject("error")?.optJSONObject("details")?.optString("error_code") == "enforced_spend_limit_reached"
-    } catch (e: org.json.JSONException) {
-        false
-    }
-
-    private fun code(reply: HttpReply) = if (accountLimit(reply)) "ACCOUNT_LIMIT" else "HTTP_${reply.status}"
-
-    /** The blocking request on another thread. Cancelling (the owner's Cancel, or the time running out) breaks it off. */
-    private suspend fun send(key: String, body: OutBody, leftMs: Long, wire: AtomicReference<Wire>): HttpReply = suspendCancellableCoroutine { cont ->
-        val abort = AtomicReference<(() -> Unit)?>()
-        cont.invokeOnCancellation {
-            // At once, on the cancelling thread: a body not yet being written never is.
-            wire.compareAndSet(Wire.NOT_SENT, Wire.STOPPED)
-            io.execute { runCatching { abort.get()?.invoke() } }
-        }
-        // Charged for, but no reply says how much: the prompt is estimated from the request's length.
-        fun countUnanswered() = onUsage(ModelUsage((body.json.length / CHARS_PER_TOKEN).toLong(), 0))
-        io.execute {
-            if (!cont.isActive) return@execute
-            try {
-                val reply = poster.post(
-                    Outbound.ANSWER_QUESTION, AnthropicApi.URL, AnthropicApi.headers(key), body, leftMs.coerceIn(1, Int.MAX_VALUE.toLong()).toInt(),
-                    onOpen = { stop ->
-                        abort.set(stop)
-                        if (!cont.isActive) throw IOException("stopped")
-                    },
-                    onSending = { if (!wire.compareAndSet(Wire.NOT_SENT, Wire.SENT)) throw IOException("stopped") },
-                )
-                wire.set(Wire.SENT) // a reply came, so it went
-                // Counted here, so that a reply which arrives after the question was stopped is counted too.
-                if (reply.status in 200..299) {
-                    val told = Received.parse(reply.body)
-                    if (told != null) onUsage(told.usage) else if (!cont.isActive) countUnanswered()
-                }
-                cont.resume(reply)
-            } catch (e: Exception) {
-                if (wire.get() == Wire.SENT && (!cont.isActive || e is java.net.SocketTimeoutException)) countUnanswered()
-                cont.resumeWithException(e)
-            }
-        }
     }
 }

@@ -732,6 +732,7 @@ class Container(private val app: Application) {
             networkAvailable = { hasNetwork() },
             hooks = { afterProjection.toList() },
             force = forceList,
+            canSpend = { !spend.atLimit() },
         )
     }
 

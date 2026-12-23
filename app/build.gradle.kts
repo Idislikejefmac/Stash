@@ -133,9 +133,27 @@ afterEvaluate {
         args = listOf("cases", "maxCents", "replay").mapNotNull { k -> (project.findProperty(k) as String?)?.let { "$k=$it" } }
         outputs.upToDateWhen { false }
     }
+    // Card 46: has the real model file invented notes. It SENDS them to Anthropic and COSTS money, as above.
+    //   gradlew :app:scoreFiler -Pcases=20 [-PmaxCents=10]              files, and records the replies
+    //   gradlew :app:scoreFiler -Pcases=20 -Preplay=<recorded file>     files from recorded replies; sends nothing
+    tasks.register<JavaExec>("scoreFiler") {
+        group = "verification"
+        description = "SENDS invented notes to the model and costs money: files them (app/build/reports/filer/)."
+        val base = unit.get()
+        dependsOn(base.classpath)
+        classpath = base.classpath
+        javaLauncher.set(base.javaLauncher)
+        jvmArgs = base.jvmArgs
+        systemProperties = base.systemProperties
+        workingDir = projectDir
+        mainClass.set("app.stash.eval.FilerScoreKt")
+        args = listOf("cases", "maxCents", "replay").mapNotNull { k -> (project.findProperty(k) as String?)?.let { "$k=$it" } }
+        outputs.upToDateWhen { false }
+    }
 }
 
 tasks.withType<Test>().configureEach { exclude("**/AssistantScoreRun*") }
+tasks.withType<Test>().configureEach { exclude("**/FilerScoreRun*") }
 
 // Card 25 spike: Spike25MlKit.kt needed the ML Kit GenAI library, which card 26d removed; a stand-in replaces it.
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {

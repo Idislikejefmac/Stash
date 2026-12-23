@@ -336,6 +336,6 @@ class NumberBlankingTest {
     @Test fun onlyTheBlankingCodeMakesTextForTheModelAndOnlyTheAdapterMakesABody() {
         val main = java.io.File("src/main/java").walkTopDown().filter { it.extension == "kt" }.toList()
         assertEquals(listOf("OutText.kt"), main.filter { it.readText().contains("OutText.mint(") }.map { it.name })
-        assertEquals(listOf("Http.kt", "Messages.kt"), main.filter { Regex("\\bOutBody( internal constructor)?\\(").containsMatchIn(it.readText()) }.map { it.name }.sorted())
+        assertEquals(listOf("FilerRequest.kt", "Http.kt", "Messages.kt"), main.filter { Regex("\\bOutBody( internal constructor)?\\(").containsMatchIn(it.readText()) }.map { it.name }.sorted())
     }
 }

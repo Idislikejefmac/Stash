@@ -34,13 +34,15 @@ class SendableText private constructor(
             fields += context.words
             for (s in context.subjects) { fields += s.name; fields += s.metrics }
             for (t in context.openTasks) fields += t.title
+            for (r in context.related) { fields += r.title; fields += r.quote }
             val b = NumberBlanking.blankFields(fields)
             var i = 1
             fun next() = b.fields[i++]
             val words = context.words.map { next() }
             val subjects = context.subjects.map { s -> KnownSubject(next(), s.metrics.map { next() }) }
             val tasks = context.openTasks.map { t -> OpenTaskRef(t.label, next()) }
-            return SendableText(b.fields[0], ExtractContext(words, subjects, tasks), b)
+            val related = context.related.map { r -> r.copy(title = next(), quote = next()) }
+            return SendableText(b.fields[0], context.copy(words = words, subjects = subjects, openTasks = tasks, related = related), b)
         }
     }
 }
@@ -220,11 +222,12 @@ object Sensitivity {
     }
 
     /**
-     * The only door to [SendableText]: null for a capture marked sensitive. Otherwise the note and [context] with every
+     * The only door to [SendableText]: null for a capture marked sensitive, or one [context] says to keep back (it names
+     * a Private subject). Otherwise the note and [context] with every
      * number of six or more digits blanked ([NumberBlanking]). Every request to a hosted model starts here.
      */
     fun sendable(capture: CaptureEntity, context: ExtractContext = ExtractContext()): SendableText? =
-        if (capture.sensitive) null else SendableText.mint(capture.text, context)
+        if (capture.sensitive || context.keepBack) null else SendableText.mint(capture.text, context)
 
     /**
      * [text] with every number of six or more digits blanked, for text that goes out with a question (card 40:
