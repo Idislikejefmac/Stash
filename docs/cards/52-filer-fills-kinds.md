@@ -25,13 +25,21 @@ A filed note stores what was done, the day, every thing it names and the kinds o
 7. **Correction rule**: an applied `corrects` link copies things and act when the new item names none, `CORRECTED`; undo puts both back. Stamp the record whenever its things change.
 8. **`scoreFiler`** gets the invented sentences and the measures of section 10. **Written, not run.**
 
+### Required by the audit of card 51 (2026-12-23)
+
+9. **Private, test first.** Thing subjects join the Private test in `AskRepository.rows()` and `AskRepository.tasks()`. Write the failing tests before the code, and both before anything writes a thing row (item 4).
+10. **Things named in a Private note** are created Private, as `Projector`'s `link` does for the other names (`subjects.resolve(name, type, capture.sensitive)`).
+11. **`ReminderEngine.review`** leaves out a note marked Private but does not look at the names in it. A note that names a Private subject, things included, must be left out there too.
+12. **One writer.** One repository function replaces a record's things and stamps the record, in one transaction. It is the only caller of `RecordThingDao.insert`: filing (`replaceRecordsFor`), the correction rule and its undo all go through it.
+13. **Store `said_now`** on every record filed with `f2`: 1 when `now` is true and passes its check, else 0. Records from any other extractor keep null.
+
 ## Then, before any install: the measurement (lead)
 
 Section 10, after telling the owner (a few cents). Its floors decide whether the shape stands. If it must change, it changes in version 6, before the install.
 
 ## Out of scope
 
-`now` is parsed and checked; card 54b is the first to use it, and says whether it needs storing. Answers and screens (53). The switch (49).
+Using `said_now` (54b is the first to). Answers and screens (53). The switch (49).
 
 ## Acceptance checks
 
@@ -46,4 +54,4 @@ None on screen. Instruction `f2` goes in the hand-back.
 ## Risks
 
 - The service may refuse the larger shape; only a real request shows it. Fallback in section 12: plain strings, checked by code.
-- **`now` has no column.** If card 54b must guess for notes filed before it is built, `now` has to be stored, and version 6 is the last cheap place to do it. Settle this before the install.
+- Settled 2026-12-23: `now` has a column, `record.said_now` (card 51), so card 54b can guess for notes filed before it.

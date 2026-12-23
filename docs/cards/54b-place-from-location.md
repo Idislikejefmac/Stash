@@ -23,10 +23,10 @@ A note made at a known spot with no place named is marked "probably at" that pla
 5. **Names screen**: spots remembered, with Remove. A switch that stops learning and guessing.
 6. Set the 50, 100 and 250 m figures and the ten seconds from the counts, and log why.
 
-## Settle first
+## Settled (2026-12-23, audit of card 51)
 
-- **Where `now` comes from** for a note filed before this card: see card 52's risks. If it was not stored, only notes filed after this card can teach or be guessed.
-- **Where "No" is remembered**: a `revision`, or it needs a column. The design says no database change.
+- **`now`** is read from `record.said_now`, stored by card 52. Null (not filed with `f2`) teaches nothing and is never guessed for.
+- **"No, don't guess again"** is a new `RevisionKind`, written with the note's `capture_id` and the declined place's `subject_id`. It is not stored in `place_from`. Filing the note again gives its records new ids, so the check goes by the note. No database change.
 
 ## Out of scope
 

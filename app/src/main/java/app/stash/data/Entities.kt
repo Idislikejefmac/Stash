@@ -18,7 +18,7 @@ import app.stash.domain.RecordKind
  * `capture.transcribe_state`, `capture.transcribe_attempts` (docs/cards/26c-recording-store.md, MIGRATION_3_4).
  * Version 5 adds `answer_trace` (docs/cards/08-ask.md E2, MIGRATION_4_5). Version 6 adds five columns to `record` and
  * two to `task` for what the filer returns (docs/cards/45-database-version-6.md, MIGRATION_5_6), and, changed in place
- * before it was ever installed, kinds on names, act, day and things on records (docs/cards/51-kinds-and-events-storage.md).
+ * before it was ever installed, kinds on names, act, day, "now" and things on records (docs/cards/51-kinds-and-events-storage.md).
  */
 
 /** What he said. Never rewritten except by his own correction (which writes a revision). */
@@ -117,6 +117,8 @@ data class RecordEntity(
     val day: Long? = null,
     /** Card 51: null when this note says the place. */
     @ColumnInfo(name = "place_from") val placeFrom: PlaceFrom? = null,
+    /** Card 51: he spoke as being there or having just done it (the filer's `now`), for card 54b. Null: not filed with instruction f2. */
+    @ColumnInfo(name = "said_now") val saidNow: Boolean? = null,
 ) : Stamped<RecordEntity> {
     override fun withUpdatedAt(t: Long) = copy(updatedAt = t)
 }

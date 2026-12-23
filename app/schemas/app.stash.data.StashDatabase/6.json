@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 6,
-    "identityHash": "58d42f7a346ab922c7c3edef35c593e6",
+    "identityHash": "c307d2d7c6819f717478732af81188e9",
     "entities": [
       {
         "tableName": "capture",
@@ -241,7 +241,7 @@
       },
       {
         "tableName": "record",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `capture_id` TEXT NOT NULL, `extraction_id` TEXT NOT NULL, `seq` INTEGER NOT NULL, `kind` TEXT NOT NULL, `title` TEXT NOT NULL, `quote` TEXT NOT NULL, `subject_id` TEXT, `place_subject_id` TEXT, `place_text` TEXT, `spot_text` TEXT, `happened_on` TEXT, `happened_text` TEXT, `confidence` TEXT NOT NULL, `attention` TEXT, `pinned` INTEGER NOT NULL, `supersedes_record_id` TEXT, `claims_to_close_record_id` TEXT, `aliases` TEXT NOT NULL, `tags` TEXT NOT NULL, `deleted_at` INTEGER, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `topic` TEXT, `other_words` TEXT NOT NULL DEFAULT '[]', `link_kind` TEXT, `link_record_id` TEXT, `link_state` TEXT, `act` TEXT, `day` INTEGER, `place_from` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `capture_id` TEXT NOT NULL, `extraction_id` TEXT NOT NULL, `seq` INTEGER NOT NULL, `kind` TEXT NOT NULL, `title` TEXT NOT NULL, `quote` TEXT NOT NULL, `subject_id` TEXT, `place_subject_id` TEXT, `place_text` TEXT, `spot_text` TEXT, `happened_on` TEXT, `happened_text` TEXT, `confidence` TEXT NOT NULL, `attention` TEXT, `pinned` INTEGER NOT NULL, `supersedes_record_id` TEXT, `claims_to_close_record_id` TEXT, `aliases` TEXT NOT NULL, `tags` TEXT NOT NULL, `deleted_at` INTEGER, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `topic` TEXT, `other_words` TEXT NOT NULL DEFAULT '[]', `link_kind` TEXT, `link_record_id` TEXT, `link_state` TEXT, `act` TEXT, `day` INTEGER, `place_from` TEXT, `said_now` INTEGER, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -412,6 +412,11 @@
             "fieldPath": "placeFrom",
             "columnName": "place_from",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "saidNow",
+            "columnName": "said_now",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -1746,7 +1751,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '58d42f7a346ab922c7c3edef35c593e6')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c307d2d7c6819f717478732af81188e9')"
     ]
   }
 }

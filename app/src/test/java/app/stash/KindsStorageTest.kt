@@ -104,7 +104,15 @@ class KindsStorageTest {
         assertEquals(listOf("n"), db.subjects().ids())
     }
 
+    @Test fun aThingWithoutItsNameIsReportedOncePerRecord() = runBlocking {
+        name("a")
+        val c = repo.captures.insertCapture("raw", "words")
+        file(c.id, "r1", "a", "nobody", "nothing")
+        assertEquals(listOf(Violation(ViolationKind.THING_WITHOUT_NAME, "r1")), repo.consistency.run())
+    }
+
     @Test fun aThingWithoutItsRecordIsReported() = runBlocking {
+        name("n"); name("m")
         db.recordThings().insert(RecordThingEntity("gone", 0, "n")); db.recordThings().insert(RecordThingEntity("gone", 1, "m"))
         assertEquals(listOf(Violation(ViolationKind.THING_WITHOUT_RECORD, "gone")), repo.consistency.run())
     }

@@ -10,7 +10,7 @@ import java.util.Random
 object OldDatabase {
     /** What version 6 appends to every row of [table], as text (cards 45 and 51). */
     fun addedByV6(table: String): List<String?> = when (table) {
-        "record" -> listOf(null, "[]", null, null, null, null, null, null)
+        "record" -> listOf(null, "[]", null, null, null, null, null, null, null)
         "subject" -> listOf("[]", null)
         "capture" -> listOf(null)
         "task" -> listOf("0", null)

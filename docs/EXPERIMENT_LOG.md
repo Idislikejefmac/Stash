@@ -1272,3 +1272,7 @@ One spoken "what did I last buy at a named shop, and when" question, seen by scr
 ## 2026-12-23 · Card 51, kinds and events: lists and storage (PC only)
 
 Version 6 changed in place before any install: six columns, `record_thing`, two indexes. 1337 tests, 0 failed, 2 skipped; the scorecard gate was not run (no search or understanding code changed). Learned: every backed-up table had a one-column key, so backup and merge needed support for two; and a thing row has no time of its own, so a change to an item's things must stamp its record or a restore can undo it. Not installed, nothing sent.
+
+## 2026-12-23 · Card 51 audited and corrected (PC only)
+
+Three faults, each shown by a failing test first. Purging a note left the names of its item, person, to-do place or reading behind (older than card 51; the phone's version has it too). A thing row with no name was neither reported nor left out of a restore. On a restore, a newer row could replace kinds the owner had set on a name with the same id. Version 6 gained `record.said_now`, still before any install. Restoring a version 5 backup over notes with things was tested and was already right. Names left by earlier purges are not cleaned up, because it cannot be told for certain that nobody wants them (card 51). 1342 tests, 0 failed, 2 skipped; the scorecard gate was not run (no search or understanding code changed). Not installed, nothing sent.

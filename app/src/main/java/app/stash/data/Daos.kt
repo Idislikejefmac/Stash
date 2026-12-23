@@ -268,6 +268,10 @@ interface RecordThingDao {
     @Query("SELECT DISTINCT record_id FROM record_thing")
     suspend fun recordIds(): List<String>
 
+    /** Records that list a thing whose name does not exist. */
+    @Query("SELECT DISTINCT record_id FROM record_thing WHERE subject_id NOT IN (SELECT id FROM subject)")
+    suspend fun recordIdsWithoutName(): List<String>
+
     @Query("SELECT COUNT(*) FROM record_thing WHERE subject_id = :subjectId")
     suspend fun countForSubject(subjectId: String): Int
 }
@@ -424,6 +428,9 @@ interface SubjectDao {
 
     @Query("SELECT COUNT(*) FROM task WHERE at_place_subject_id = :id")
     suspend fun taskUses(id: String): Int
+
+    @Query("SELECT COUNT(*) FROM subject WHERE merged_into_id = :id")
+    suspend fun mergedUses(id: String): Int
 
     @Query("DELETE FROM subject WHERE id = :id")
     suspend fun delete(id: String)

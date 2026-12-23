@@ -273,6 +273,35 @@ class FoundationsTest {
         assertTrue(repo.consistency.run().isEmpty())
     }
 
+    @Test fun purgeRemovesTheNamesOfItsItemPersonPlaceToDoItAndReadingAndKeepsThoseUsedElsewhere() = runBlocking {
+        suspend fun name(id: String, type: SubjectType, into: String? = null) =
+            db.subjects().insert(SubjectEntity(id, type, "name $id", "name $id", mergedIntoId = into, createdAt = 1, updatedAt = 1))
+        for (own in listOf("only", "both")) {
+            name("$own-item", SubjectType.ITEM); name("$own-person", SubjectType.PERSON); name("$own-place", SubjectType.PLACE); name("$own-read", SubjectType.THING)
+        }
+        name("target", SubjectType.PERSON); name("earlier", SubjectType.PERSON, into = "target")
+        db.metrics().insert(MetricEntity("m", null, "k", "level", createdAt = 1, updatedAt = 1))
+        fun loan(r: String, item: String, person: String) = RecordBundle(
+            record("", r, RecordKind.LOAN), WhereaboutsEntity(r, item, "it", null, person, "them", Direction.LENT, createdAt = 1, updatedAt = 1))
+        fun task(r: String, place: String, seq: Int) = RecordBundle(
+            record("", r, RecordKind.TASK, seq = seq), task = TaskEntity(r, atPlaceSubjectId = place, lastActiveAt = 1, createdAt = 1, updatedAt = 1))
+        fun reading(r: String, subject: String, seq: Int) = RecordBundle(
+            record("", r, RecordKind.READING, seq = seq), readings = listOf(ReadingEntity("rd-$r", r, subject, "m", "1", 1.0, null, 1, 1, 1)))
+        val c = repo.captures.insertCapture("raw", "the one to go"); val d = repo.captures.insertCapture("raw", "the one to stay")
+        repo.records.replaceRecordsFor(c.id, extraction(c.id), listOf(
+            loan("c1", "only-item", "only-person"), task("c2", "only-place", 1), reading("c3", "only-read", 2),
+            loan("c4", "both-item", "both-person"), task("c5", "both-place", 3), reading("c6", "both-read", 4), loan("c7", "both-item", "target"),
+        ))
+        // The other note uses each shared name in one place only.
+        repo.records.replaceRecordsFor(d.id, extraction(d.id), listOf(loan("d1", "both-item", "both-person"), task("d2", "both-place", 1), reading("d3", "both-read", 2)))
+        assertTrue(repo.captures.purge(c.id))
+        // "target" is still what "earlier" was merged into.
+        assertEquals(setOf("both-item", "both-person", "both-place", "both-read", "target", "earlier"), db.subjects().ids().toSet())
+        assertTrue(repo.consistency.run().isEmpty())
+        assertTrue(repo.captures.purge(d.id))
+        assertEquals(setOf("target", "earlier"), db.subjects().ids().toSet())
+    }
+
     @Test fun purgeKeepsSubjectsStillUsedAndRelinksHistory() = runBlocking {
         val a = repo.saveNote("i put the ladder in the shed", null); clock.advance()
         val b = repo.saveNote("i put the ladder in the garage", null); clock.advance()

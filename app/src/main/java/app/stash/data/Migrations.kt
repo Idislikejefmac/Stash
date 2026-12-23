@@ -159,9 +159,9 @@ object Migrations {
     }
 
     /**
-     * Version 5 to 6 (docs/cards/45 and 51): eight columns on `record`, two on `task`, two on `subject`, one on
+     * Version 5 to 6 (docs/cards/45 and 51): nine columns on `record`, two on `task`, two on `subject`, one on
      * `capture`, the `record_thing` table and three indexes, nothing else. `ALTER TABLE ... ADD COLUMN` changes no
-     * existing row: every record gets no topic, no other words, no link, no act and no day, every task `remind` 0, every
+     * existing row: every record gets no topic, no other words, no link, no act, no day and no "now", every task `remind` 0, every
      * name no kinds. Copied from the exported schema app/schemas/.../6.json (a test checks they are identical).
      * **Frozen once version 6 is on any phone or emulator**: after that, a change is version 7.
      */
@@ -177,6 +177,7 @@ object Migrations {
         "ALTER TABLE `record` ADD COLUMN `act` TEXT",
         "ALTER TABLE `record` ADD COLUMN `day` INTEGER",
         "ALTER TABLE `record` ADD COLUMN `place_from` TEXT",
+        "ALTER TABLE `record` ADD COLUMN `said_now` INTEGER",
         "ALTER TABLE `subject` ADD COLUMN `kinds` TEXT NOT NULL DEFAULT '[]'",
         "ALTER TABLE `subject` ADD COLUMN `kinds_by` TEXT",
         "ALTER TABLE `capture` ADD COLUMN `loc_at` INTEGER",

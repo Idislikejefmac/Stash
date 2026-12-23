@@ -16,7 +16,7 @@
 
 ## Scope
 
-- **A. Lookups** (section 4): last at a place, last of a thing, any of a kind. Filters in code: Private, deleted, replaced, corrected. The three guards: unfiled notes, guessed places, dates from the phone only.
+- **A. Lookups** (section 4): last at a place, last of a thing, any of a kind. Filters in code: Private (through the same rule as `AskRepository.rows()`, things included, never a second copy of it: card 52 item 9), deleted, replaced, corrected. The three guards: unfiled notes, guessed places, dates from the phone only.
 - **B. `Router`** (section 8): `LastAt`, `LastOf`, `ByKind` from fixed, tested word lists, before plain search. A name that is an ordinary word counts only through a stored link.
 - **C. Screens** (section 7): "Counted as … Change" under an answer; the Names screen, from Settings and Lists. A change sets `kinds_by = OWNER` and writes a `revision` (a new `RevisionKind`; no database change). Correcting an act, thing or place on one item; stamp the record (card 51). Read `day` with care: a restored file may hold any number.
 - **D. The assistant** (section 8): `search` gains five arguments; sent notes carry act, kinds and "place guessed"; a new `AskScript` version. When its answer fails the checks, the fallback is the phone's own walk. D101 stays strict.

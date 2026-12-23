@@ -292,7 +292,7 @@ class BackupModelTest {
     private suspend fun Phone.purchase(id: String, place: String, vararg things: String) {
         note(id, "note $id"); extraction("x-$id", id)
         repo.records.replaceRecordsFor(id, ExtractionEntity("x2-$id", id, clock.now(), "model", 2, "h", "{}", ExtractionStatus.CURRENT), listOf(RecordBundle(
-            RecordEntity("$id-r", id, "", 0, RecordKind.EVENT, "t", "q", placeSubjectId = place, createdAt = 1, updatedAt = 1, act = Act.BOUGHT, day = 20_811, placeFrom = PlaceFrom.EARLIER_NOTE),
+            RecordEntity("$id-r", id, "", 0, RecordKind.EVENT, "t", "q", placeSubjectId = place, createdAt = 1, updatedAt = 1, act = Act.BOUGHT, day = 20_811, placeFrom = PlaceFrom.EARLIER_NOTE, saidNow = true),
             things = things.toList(),
         )))
     }
@@ -307,7 +307,7 @@ class BackupModelTest {
         assertEquals(0, b.restore(bytes).problems)
         assertEquals(a.snapshots.read(), b.snapshots.read())
         assertEquals(a.db.records().get("k-r"), b.db.records().get("k-r"))
-        assertEquals(20_811L, b.db.records().get("k-r")!!.day)
+        assertEquals(20_811L, b.db.records().get("k-r")!!.day); assertEquals(true, b.db.records().get("k-r")!!.saidNow)
         assertEquals(listOf("y", "x"), b.thingsOf("k-r"))
         b.restore(bytes)
         assertEquals("a second time changes nothing", a.snapshots.read(), b.snapshots.read())
@@ -382,6 +382,47 @@ class BackupModelTest {
         assertEquals("[\"FOOD\"]" to KindsBy.MODEL, names.getValue("b2").let { it.kinds to it.kindsBy })
         assertEquals("he said none, and that stands", "[]" to KindsBy.OWNER, names.getValue("b3").let { it.kinds to it.kindsBy })
         assertEquals("[\"GENERAL_STORE\"]" to KindsBy.MODEL, names.getValue("b4").let { it.kinds to it.kindsBy })
+    }
+
+    @Test fun theOwnersKindsWinForTheSameNameWhicheverRowIsNewer() = runBlocking {
+        val drink = "[\"DRINK\"]"; val food = "[\"FOOD\"]"; val tool = "[\"TOOL\"]"
+        val a = phone(); val b = phone()
+        // id: the backup's kinds and time, then the phone's.
+        suspend fun both(id: String, theirs: Triple<String, KindsBy?, Long>, ours: Triple<String, KindsBy?, Long>) {
+            a.name(id, "name $id", kinds = theirs.first, by = theirs.second, at = theirs.third)
+            b.name(id, "name $id", kinds = ours.first, by = ours.second, at = ours.third)
+        }
+        both("ownerThere", Triple(drink, KindsBy.OWNER, 5), Triple(food, KindsBy.MODEL, 9))
+        both("ownerHere", Triple(food, KindsBy.MODEL, 9), Triple(drink, KindsBy.OWNER, 5))
+        both("ownerHereSaidNone", Triple(food, KindsBy.MODEL, 9), Triple("[]", KindsBy.OWNER, 5))
+        both("modelThere", Triple(tool, KindsBy.MODEL, 5), Triple("[]", null, 9))
+        both("modelHere", Triple("[]", null, 9), Triple(tool, KindsBy.MODEL, 5))
+        both("ownerOnBoth", Triple(food, KindsBy.OWNER, 9), Triple(drink, KindsBy.OWNER, 5))
+        both("modelOnBoth", Triple(food, KindsBy.MODEL, 5), Triple(drink, KindsBy.MODEL, 9))
+        // The rest of the row is still the newer one's.
+        a.db.openHelper.writableDatabase.execSQL("UPDATE subject SET aliases = '[\"other\"]' WHERE id = 'ownerHere'")
+        val bytes = a.backup()
+        b.restore(bytes)
+        val names = b.db.subjects().all().associateBy { it.id }
+        val got = names.mapValues { (_, n) -> n.kinds to n.kindsBy }
+        assertEquals(mapOf(
+            "ownerThere" to (drink to KindsBy.OWNER), "ownerHere" to (drink to KindsBy.OWNER), "ownerHereSaidNone" to ("[]" to KindsBy.OWNER),
+            "modelThere" to (tool to KindsBy.MODEL), "modelHere" to (tool to KindsBy.MODEL),
+            "ownerOnBoth" to (food to KindsBy.OWNER), "modelOnBoth" to (drink to KindsBy.MODEL),
+        ), got)
+        assertEquals("[\"other\"]", names.getValue("ownerHere").aliases)
+        assertEquals("a joined row is stamped", b.clock.now(), names.getValue("ownerHere").updatedAt)
+        assertEquals("an untouched one is not", 9L, names.getValue("modelOnBoth").updatedAt)
+        val once = b.snapshots.read()
+        b.clock.advance(); b.restore(bytes)
+        assertEquals("a second time changes nothing", once, b.snapshots.read())
+    }
+
+    @Test fun aThingWhoseNameIsNotInTheBackupIsLeftOut() = runBlocking {
+        val a = phone(); a.name("p", "shop"); a.name("x", "coffee"); a.purchase("k", "p", "x", "nobody")
+        val b = phone()
+        assertEquals(0, b.restore(a.backup()).problems)
+        assertEquals(listOf("x"), b.thingsOf("k-r"))
     }
 
     @Test fun badThingRowsAndUnknownActsAreRefusedAndALooseThingIsLeftOut() = runBlocking {
@@ -490,10 +531,36 @@ class BackupModelTest {
         for (r in read.getValue("record")) assertEquals(listOf(null, "[]", null, null, null), LINK_COLUMNS.map { r.getValue(it) })
         for (t in read.getValue("task")) { assertEquals(0L, t.getValue("remind")); assertNull(t.getValue("remind_at")) }
         // Card 51's.
-        for (r in read.getValue("record")) assertEquals(listOf(null, null, null), listOf("act", "day", "place_from").map { r.getValue(it) })
+        for (r in read.getValue("record")) assertEquals(listOf(null, null, null, null), listOf("act", "day", "place_from", "said_now").map { r.getValue(it) })
         for (r in read.getValue("subject")) assertEquals(listOf("[]", null), listOf("kinds", "kinds_by").map { r.getValue(it) })
         for (r in read.getValue("capture")) assertNull(r.getValue("loc_at"))
         assertEquals(emptyList<Row>(), read.getValue("record_thing"))
+    }
+
+    @Test fun aVersion5BackupRestoredOverNotesThatHaveThingsKeepsThem() = runBlocking {
+        val bytes = javaClass.getResourceAsStream("/backup/v5.stashbak")!!.readBytes()
+        suspend fun Phone.restoreV5(): RestoreResult {
+            val r = Restorer(db, store, clock)
+            return r.restore({ bytes.inputStream() }, r.check({ bytes.inputStream() }, ByteArray(32) { (it + 1).toByte() }))
+        }
+        fun List<Row>.things() = map { it.values.toList() }
+        // This phone's own note names "pool" under another id than the backup's.
+        val p = phone(FakeClock(1_900_000_000_000))
+        p.name("shop", "Costco", SubjectType.PLACE); p.name("mine", "pool"); p.name("salt", "salt")
+        p.purchase("own", "shop", "mine", "salt")
+        assertEquals(0, p.restoreV5().problems)
+        assertEquals(listOf("mine", "salt"), p.thingsOf("own-r"))
+        assertEquals("the backup's note is about this phone's name", "mine", p.db.records().get("r2")!!.subjectId)
+        assertEquals(2, p.snapshots.read().getValue("record_thing").size)
+        // A note of the backup, filed again here with things: the old backup takes none of them away.
+        p.clock.advance()
+        p.repo.records.replaceRecordsFor("c2", ExtractionEntity("x6", "c2", p.clock.now(), "model", 2, "h", "{}", ExtractionStatus.CURRENT),
+            listOf(RecordBundle(RecordEntity("c2-new", "c2", "", 0, RecordKind.EVENT, "t", "q", createdAt = 1, updatedAt = 1), things = listOf("salt", "s1"))))
+        val before = p.snapshots.read()
+        assertEquals(0, p.restoreV5().problems)
+        assertEquals(before, p.snapshots.read())
+        assertEquals(listOf(listOf("c2-new", 0L, "salt"), listOf("c2-new", 1L, "s1"), listOf("own-r", 0L, "mine"), listOf("own-r", 1L, "salt")),
+            p.snapshots.read().getValue("record_thing").things().sortedBy { "${it[0]}${it[1]}" })
     }
 
     @Test fun version6sColumnsTravelAndAVersion5AppRefusesTheFileAsNewer() = runBlocking {
@@ -558,7 +625,7 @@ class BackupModelTest {
 
     private companion object {
         val LINK_COLUMNS = listOf("topic", "other_words", "link_kind", "link_record_id", "link_state")
-        val V6_COLUMNS = LINK_COLUMNS + listOf("remind", "remind_at", "act", "day", "place_from", "kinds", "kinds_by", "loc_at")
+        val V6_COLUMNS = LINK_COLUMNS + listOf("remind", "remind_at", "act", "day", "place_from", "said_now", "kinds", "kinds_by", "loc_at")
         val V5_TABLES = setOf(
             "capture", "extraction", "record", "task", "whereabouts", "reading", "metric", "subject", "place_location", "revision", "tombstone",
             "vocab_word", "correction", "attachment", "transcription",

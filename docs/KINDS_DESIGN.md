@@ -95,6 +95,7 @@ No value means "not known"; there is no "other".
 | `record` | `act` TEXT, null | `Act` |
 | `record` | `day` INTEGER, null | The day it happened, as a day number: the day he said ("yesterday"), else the day the note was made, in the note's zone. Null until the model files the item |
 | `record` | `place_from` TEXT, null | Null: said in this note. `EARLIER_NOTE`, `NEARBY` (guessed from location), `CORRECTED`, `OWNER` |
+| `record` | `said_now` INTEGER, null | The filer's `now` (section 5): 0 or 1. Null: not filed with `f2`. Added after the audit of card 51 |
 | `record_thing` (new) | `record_id`, `seq`, `subject_id` | Key (`record_id`, `seq`). One row per thing |
 | `capture` | `loc_at` INTEGER, null | When the position was measured. Null on every note saved so far |
 | `place_location` (exists) | as it is | One row per spot where a place was named; `source` = `SAID` or `OWNER` |
@@ -107,7 +108,7 @@ Indexes: `record(place_subject_id, day)`, `record_thing(subject_id)`.
 
 ### Version 6 or version 7
 
-Checked 2026-12-23: `6.json` and `V5_TO_V6` were committed once (`ea2d8c9`); the repository has no remote; the phone is at version 5; the only backup file in the tests is version 5. So version 6 can still change: six `ADD COLUMN`, one `CREATE TABLE`, two `CREATE INDEX`, no existing row rewritten. `record_thing` joins `BackupTables.BACKED_UP` and `Merge`; the backup step from 5 stays "same" (a version 5 backup has no such rows).
+Checked 2026-12-23: `6.json` and `V5_TO_V6` were committed once (`ea2d8c9`); the repository has no remote; the phone is at version 5; the only backup file in the tests is version 5. So version 6 can still change: seven `ADD COLUMN`, one `CREATE TABLE`, two `CREATE INDEX`, no existing row rewritten. `record_thing` joins `BackupTables.BACKED_UP` and `Merge`; the backup step from 5 stays "same" (a version 5 backup has no such rows).
 
 - **Recommended: into version 6, installed only after section 10's measurement.** One migration over real notes, and the shape is tested before it is fixed. Nothing the owner can see waits on the install: cards 44 to 47 show nothing until card 49.
 - **Once version 6 is on any phone or emulator it is frozen.** Then this is version 7: equally safe, one more safety copy and install. Changing an installed version makes the app refuse to open the database (nothing is corrupted, but it must not happen). The lead confirms the phone reads version 5 before installing.

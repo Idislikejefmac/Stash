@@ -231,10 +231,15 @@ class CaptureRepository(
             val now = clock.now()
             // Records that superseded one of these now supersede whatever it superseded, so history chains stay whole.
             for (r in records) db.records().relink(r.id, r.supersedesRecordId, now)
-            val things = mutableListOf<String>() // the names its items list (card 51)
+            val names = mutableSetOf<String>() // every name these records and their parts point at (card 51)
             if (recordIds.isNotEmpty()) {
                 RecordLinks(db, clock).drop(db.records().linkedTo(recordIds).filter { it.id !in recordIds })
-                things += db.recordThings().subjectsOf(recordIds)
+                names += db.recordThings().subjectsOf(recordIds)
+                for (r in records) {
+                    names += listOfNotNull(r.subjectId, r.placeSubjectId, db.tasks().get(r.id)?.atPlaceSubjectId)
+                    db.whereabouts().get(r.id)?.let { names += listOfNotNull(it.itemSubjectId, it.personSubjectId) }
+                    names += db.readings().forRecord(r.id).mapNotNull { it.subjectId }
+                }
                 db.recordThings().deleteForRecords(recordIds)
                 db.readings().deleteForRecords(recordIds)
                 db.tasks().deleteForRecords(recordIds)
@@ -257,7 +262,7 @@ class CaptureRepository(
             AnswerTraceRepository.blankFor(db, (listOf(captureId) + recordIds).toSet(), now)
             db.captures().delete(c.id)
             db.tombstones().insert(TombstoneEntity(Ids.new(), "capture", captureId, now))
-            removeOrphanSubjects(records, things)
+            removeOrphanSubjects(names)
             true
         }
         // Merge the index so deleted words do not linger in its internal tables.
@@ -273,11 +278,11 @@ class CaptureRepository(
         return ids.count { purge(it) }
     }
 
-    private suspend fun removeOrphanSubjects(removed: List<RecordEntity>, things: List<String>) {
-        val candidates = removed.flatMap { listOfNotNull(it.subjectId, it.placeSubjectId) }.toSet() + things
+    private suspend fun removeOrphanSubjects(candidates: Set<String>) {
         for (id in candidates) {
             val used = db.records().countForSubject(id) + db.subjects().whereaboutsUses(id) +
-                db.subjects().taskUses(id) + db.readings().countForSubject(id) + db.recordThings().countForSubject(id)
+                db.subjects().taskUses(id) + db.readings().countForSubject(id) + db.recordThings().countForSubject(id) +
+                db.subjects().mergedUses(id)
             if (used == 0) {
                 db.metrics().deleteUnusedForSubject(id)
                 db.placeLocations().deleteForSubject(id)

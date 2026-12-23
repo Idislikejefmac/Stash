@@ -69,7 +69,8 @@ class Merge(
         addNamed("subject") { it.mapped("merged_into_id", subjects) }
         addNamed("metric") { it.mapped("subject_id", subjects) }
         addNamed("place_location") { it.mapped("subject_id", subjects) }
-        subjects.forEach { (theirs, ours) -> joinAliases("subject", theirs, ours); joinKinds(theirs, ours) }
+        subjects.forEach { (theirs, ours) -> joinAliases("subject", theirs, ours); joinKinds(ours, s("subject").getValue(theirs)) }
+        for ((id, theirs) in s("subject")) l("subject")[id]?.let { joinKinds(id, theirs); joinKinds(id, it) }
         metrics.forEach { (theirs, ours) -> joinAliases("metric", theirs, ours) }
 
         records(subjects)
@@ -192,12 +193,14 @@ class Merge(
         if (both.size > a.size) f(table)[ours] = f(table).getValue(ours) + mapOf("aliases" to JSONArray(both).toString(), "updated_at" to now)
     }
 
-    /** Card 51: one name, two sets of kinds. What the owner set goes before what the model set, and any before none. */
-    private fun joinKinds(theirs: String, ours: String) {
+    /**
+     * Card 51: one name, two sets of kinds, whether its id is the same on both sides or not. What the owner set goes
+     * before what the model set, and any before none; between equals, the row already chosen for [id] stands.
+     */
+    private fun joinKinds(id: String, other: Row) {
         fun rank(r: Row) = when (r.str("kinds_by")) { "OWNER" -> 2; "MODEL" -> 1; else -> 0 }
-        val a = f("subject").getValue(ours)
-        val b = s("subject").getValue(theirs)
-        if (rank(b) > rank(a)) f("subject")[ours] = a + mapOf("kinds" to b["kinds"], "kinds_by" to b["kinds_by"], "updated_at" to now)
+        val chosen = f("subject").getValue(id)
+        if (rank(other) > rank(chosen)) f("subject")[id] = chosen + mapOf("kinds" to other["kinds"], "kinds_by" to other["kinds_by"], "updated_at" to now)
     }
 
     private fun list(json: String?): List<String> = try {
@@ -271,11 +274,14 @@ class Merge(
         for ((id, theirs) in s(table)) if (theirs.str("record_id") in records && theirs.str("record_id") in s("record")) f(table)[id] = newer(l(table)[id], map(theirs))
     }
 
-    /** Card 51: the things a record names go with the record, all of them from the side its row came from. */
+    /** Card 51: the things a record names go with the record, all of them from the side its row came from. One whose name is on neither side is left out. */
     private fun things(subjects: Map<String, String>) {
         val rows = f("record_thing")
         rows.values.removeAll { val r = it.str("record_id"); r in taken || r in l("record") && r !in f("record") }
-        for ((key, theirs) in s("record_thing")) if (theirs.str("record_id") in taken) rows[key] = theirs.mapped("subject_id", subjects)
+        for ((key, theirs0) in s("record_thing")) {
+            val theirs = theirs0.mapped("subject_id", subjects)
+            if (theirs.str("record_id") in taken && theirs.str("subject_id") in f("subject")) rows[key] = theirs
+        }
     }
 
     /** Rows that are only ever added; just one per note is the current one, and it is the one the note's words go with. */

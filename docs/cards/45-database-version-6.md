@@ -70,7 +70,7 @@ None. Wherever a kind's name is drawn today, the three new kinds use "Musing", "
 
 ## What was built, and what differs
 
-*2026-12-23: card [51](51-kinds-and-events-storage.md) added six columns, a table and two indexes to version 6 before it was installed, so "no new table" and the counts here describe this card alone.*
+*2026-12-23: card [51](51-kinds-and-events-storage.md) added seven columns, a table and two indexes to version 6 before it was installed, so "no new table" and the counts here describe this card alone.*
 
 Built 2026-12-23. Tests: `MigrationV6Test`, `FiledFieldsTest`, two additions to `BackupModelTest`; the old migration tests now end at version 6 and share one seeded file (`OldDatabase`). No filer output reaches these columns yet.
 

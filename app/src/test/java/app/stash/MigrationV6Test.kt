@@ -92,7 +92,7 @@ class MigrationV6Test {
         for (t in v5.keys) assertEquals("table $t changed", before.getValue(t), after.getValue(t))
         for (r in raw.rows("SELECT topic, other_words, link_kind, link_record_id, link_state FROM record")) assertEquals(listOf(null, "[]", null, null, null), r.values.toList())
         for (t in raw.rows("SELECT remind, remind_at FROM task")) assertEquals(listOf(0L, null), t.values.toList())
-        for (r in raw.rows("SELECT act, day, place_from FROM record")) assertEquals(listOf(null, null, null), r.values.toList())
+        for (r in raw.rows("SELECT act, day, place_from, said_now FROM record")) assertEquals(listOf(null, null, null, null), r.values.toList())
         for (s in raw.rows("SELECT kinds, kinds_by FROM subject")) assertEquals(listOf("[]", null), s.values.toList())
         for (c in raw.rows("SELECT loc_at FROM capture")) assertEquals(listOf(null), c.values.toList())
         assertEquals(0, raw.rows("SELECT * FROM record_thing").size)
@@ -146,7 +146,7 @@ class MigrationV6Test {
         val table = v6.getValue("record_thing").let { listOf(it.getString("createSql").replace("\${TABLE_NAME}", "record_thing")) + indices(it, "record_thing") }
         val wanted = changed.flatMap(::added) + newIndices + table
         assertEquals(wanted.toSet(), Migrations.V5_TO_V6.toSet())
-        assertEquals(17, wanted.size); assertEquals(17, Migrations.V5_TO_V6.size)
+        assertEquals(18, wanted.size); assertEquals(18, Migrations.V5_TO_V6.size)
         // An index comes after what it is on.
         val at = Migrations.V5_TO_V6::indexOfFirst
         assertTrue(at { "ADD COLUMN `day`" in it } < at { "place_subject_id_day" in it } && at { "CREATE TABLE" in it } < at { "index_record_thing" in it })
