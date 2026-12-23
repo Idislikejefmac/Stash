@@ -18,7 +18,7 @@ object SearchDocs {
         }
     }
 
-    /** Title, quote, aliases, tags, subject name, metric labels. */
+    /** Title, quote, aliases, tags, subject name, metric labels, other words, the topic's plain name (card 45). */
     fun recordBody(
         title: String,
         quote: String,
@@ -26,7 +26,12 @@ object SearchDocs {
         tagsJson: String,
         subjectName: String?,
         metricLabels: List<String>,
-    ): String = (listOf(title, quote) + jsonList(aliasesJson) + jsonList(tagsJson) + listOfNotNull(subjectName) + metricLabels)
+        otherWordsJson: String = "[]",
+        topic: String? = null,
+    ): String = (
+        listOf(title, quote) + jsonList(aliasesJson) + jsonList(tagsJson) + listOfNotNull(subjectName) + metricLabels +
+            jsonList(otherWordsJson) + listOfNotNull(Topics.plainName(topic))
+        )
         .filter { it.isNotBlank() }
         .joinToString(" ")
 

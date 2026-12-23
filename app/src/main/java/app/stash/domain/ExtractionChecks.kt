@@ -43,14 +43,19 @@ object Attention {
 object ExtractionChecks {
     const val MAX_RECORDS = 8
 
-    /** [taskLabels] are the `T1`... labels that were in the extractor's context. */
-    fun check(records: List<ExtractedRecord>, text: String, taskLabels: Set<String> = emptySet()): List<CheckedRecord> {
+    /** [taskLabels] are the `T1`... and [linkLabels] the `R1`... labels that were in the extractor's context. */
+    fun check(
+        records: List<ExtractedRecord>,
+        text: String,
+        taskLabels: Set<String> = emptySet(),
+        linkLabels: Set<String> = emptySet(),
+    ): List<CheckedRecord> {
         val whole = text.trim()
         if (records.isEmpty()) return listOf(CheckedRecord(wholeText(RecordKind.OTHER, whole), null))
         if (records.size > MAX_RECORDS) {
             return listOf(CheckedRecord(wholeText(RecordKind.REFERENCE, whole), Attention.TOO_MANY))
         }
-        val checked = records.map { checkOne(it, whole, taskLabels) }.toMutableList()
+        val checked = records.map { checkOne(settleExtras(it, linkLabels), whole, taskLabels) }.toMutableList()
         if (partlyFiled(checked.map { it.record.quote }, whole) && checked.first().attention == null) {
             checked[0] = checked[0].copy(attention = Attention.PARTLY_FILED)
         }
@@ -61,6 +66,13 @@ object ExtractionChecks {
     fun wholeText(kind: RecordKind, text: String) =
         ExtractedRecord(kind = kind, title = text.take(80), quote = text, sure = Confidence.LOW)
 
+    /** Card 45: an unknown topic, a reminder that is not a task and a link to nothing offered are dropped; the record stays. */
+    private fun settleExtras(r: ExtractedRecord, linkLabels: Set<String>) = r.copy(
+        topic = Topics.orNull(r.topic),
+        remind = r.remind.takeIf { r.kind == RecordKind.TASK },
+        link = r.link?.takeIf { it.to in linkLabels },
+    )
+
     private fun checkOne(r: ExtractedRecord, text: String, labels: Set<String>): CheckedRecord {
         if (!quoteInText(r.quote, text)) {
             // The words he said are the only trustworthy quote: use the whole text.
@@ -70,7 +82,8 @@ object ExtractionChecks {
             RecordKind.PLACED -> r.item.isNullOrBlank() || r.where.isNullOrBlank()
             RecordKind.LOAN -> r.item.isNullOrBlank() || (r.person.isNullOrBlank() && r.direction != Direction.RETURNED)
             RecordKind.TASK -> r.title.isBlank()
-            else -> false
+            RecordKind.READING, RecordKind.EVENT, RecordKind.REFERENCE, RecordKind.IDEA, RecordKind.MUSING, RecordKind.OPINION,
+            RecordKind.SOMEDAY, RecordKind.OTHER -> false
         }
         if (missing) return CheckedRecord(downgrade(r).copy(title = r.title.ifBlank { r.quote.take(80) }), Attention.MISSING_FIELD)
         if (r.kind == RecordKind.READING) {

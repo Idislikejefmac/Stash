@@ -255,7 +255,7 @@ object AnswerWriter {
     fun kindWord(kind: String, n: Int): String {
         val one = when (kind) {
             "PLACED" -> "placement"; "LOAN" -> "loan"; "TASK" -> "task"; "READING" -> "reading"; "EVENT" -> "event"
-            "REFERENCE" -> "fact"; "IDEA" -> "idea"; else -> "other note"
+            "REFERENCE" -> "fact"; "IDEA" -> "idea"; "MUSING" -> "musing"; "OPINION" -> "opinion"; "SOMEDAY" -> "someday"; else -> "other note"
         }
         return if (n == 1) one else one + "s"
     }

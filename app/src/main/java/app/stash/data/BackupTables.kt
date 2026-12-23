@@ -44,7 +44,9 @@ object BackupTables {
             "transcribe_state" to names<TranscribeState>(),
         ),
         "extraction" to mapOf("status" to names<ExtractionStatus>()),
-        "record" to mapOf("kind" to names<RecordKind>(), "confidence" to names<Confidence>()),
+        "record" to mapOf(
+            "kind" to names<RecordKind>(), "confidence" to names<Confidence>(), "link_kind" to names<LinkKind>(), "link_state" to names<LinkState>(),
+        ),
         "task" to mapOf("state" to names<TaskState>(), "due_kind" to names<DueKind>(), "closed_how" to names<ClosedHow>()),
         "whereabouts" to mapOf("direction" to names<Direction>()),
         "subject" to mapOf("type" to names<SubjectType>(), "volatility" to names<Volatility>()),

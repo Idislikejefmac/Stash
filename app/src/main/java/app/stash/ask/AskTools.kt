@@ -13,6 +13,7 @@ import app.stash.domain.OutValue
 import app.stash.domain.RecordKind
 import app.stash.domain.Searcher
 import app.stash.domain.TaskText
+import app.stash.domain.Topics
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -68,7 +69,8 @@ class AskTools(private val lookups: Lookups, private val today: LocalDate, val t
 
         private val KIND_NAMES = mapOf(
             RecordKind.PLACED to "placed", RecordKind.LOAN to "loan", RecordKind.TASK to "to_do", RecordKind.READING to "reading",
-            RecordKind.EVENT to "event", RecordKind.REFERENCE to "reference", RecordKind.IDEA to "idea", RecordKind.OTHER to "other",
+            RecordKind.EVENT to "event", RecordKind.REFERENCE to "reference", RecordKind.IDEA to "idea",
+            RecordKind.MUSING to "musing", RecordKind.OPINION to "opinion", RecordKind.SOMEDAY to "someday", RecordKind.OTHER to "other",
         )
 
         private fun kindOf(s: String?): RecordKind? = KIND_NAMES.entries.firstOrNull { it.value.equals(s, ignoreCase = true) }?.key
@@ -113,6 +115,8 @@ class AskTools(private val lookups: Lookups, private val today: LocalDate, val t
             "date" to OutDay(n.day),
             "day" to day(n.day),
             "types" to OutList(n.rows.mapNotNull { KIND_NAMES[it.kind] }.distinct().ifEmpty { listOf("other") }.map(::fixed)),
+            // Card 45: only a word of the code's own list, whatever the column holds.
+            "topics" to n.rows.mapNotNull { Topics.orNull(it.topic) }.distinct().takeIf { it.isNotEmpty() }?.let { OutList(it.map(::fixed)) },
             "text" to text,
             "cut_short" to OutFlag(true).takeIf { text.value.length < texts.words(n.text).value.length },
             "to_do" to task?.let { fixed(if (n.tasks.any(::isOpen)) "open" else "not open") },
@@ -204,6 +208,7 @@ class AskTools(private val lookups: Lookups, private val today: LocalDate, val t
         val list = i.opt("words") as? JSONArray ?: throw BadInput("words must be a list.")
         val words = (0 until list.length()).mapNotNull { (list.opt(it) as? String)?.let(texts::restore)?.trim()?.ifEmpty { null } }.take(MAX_WORDS)
         val kind = i.kind()
+        val topic = i.text("topic")?.let { Topics.orNull(it) ?: throw BadInput("There is no such topic.") }
         val person = i.text("person")
         val from = i.day("from")
         val to = i.day("to")
@@ -216,7 +221,7 @@ class AskTools(private val lookups: Lookups, private val today: LocalDate, val t
         }
         val named = person?.let { Searcher.tokens(it).map(Searcher::stem) }.orEmpty()
         val fit = found.filter { n ->
-            (kind == null || n.rows.any { it.kind == kind }) && fits(n, open) &&
+            n.rows.any { (kind == null || it.kind == kind) && (topic == null || it.topic == topic) } && fits(n, open) &&
                 (range == null || n.days.any { it in range }) &&
                 (named.isEmpty() || Searcher.tokens((listOf(n.text) + n.rows.mapNotNull { it.personText }).joinToString(" ")).map(Searcher::stem).containsAll(named))
         }
@@ -224,7 +229,7 @@ class AskTools(private val lookups: Lookups, private val today: LocalDate, val t
         step(
             "model_search",
             mapOf(
-                "words" to words.joinToString(", ").ifEmpty { null }, "kind" to kind?.let { KIND_NAMES[it] }, "person" to person,
+                "words" to words.joinToString(", ").ifEmpty { null }, "kind" to kind?.let { KIND_NAMES[it] }, "topic" to topic, "person" to person,
                 "from" to from?.toString(), "to" to to?.toString(), "status" to open?.let { if (it) "open" else "done" },
             ),
             shown, fit.size - shown.size,

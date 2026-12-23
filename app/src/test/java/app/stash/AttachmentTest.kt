@@ -352,7 +352,7 @@ class AttachmentTest {
         assertFalse(text.contains(pic.fileName))
         val row = org.json.JSONObject(text).getJSONObject("tables").getJSONArray("attachment").getJSONObject(0)
         assertEquals(setOf("id", "kind", "position", "byte_size"), row.keys().asSequence().toSet())
-        assertEquals(5, org.json.JSONObject(text).getInt("version"))
+        assertEquals(6, org.json.JSONObject(text).getInt("version"))
     }
 
     @Test fun eventsCarryNumbersOnly() = runBlocking {

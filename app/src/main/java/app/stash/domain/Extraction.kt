@@ -2,17 +2,19 @@ package app.stash.domain
 
 import app.stash.data.Confidence
 import app.stash.data.Direction
+import app.stash.data.LinkKind
 import app.stash.data.SubjectType
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
 /*
- * Extraction schema version 1 (docs/cards/03-extraction-core.md). The rules extractor and (card 04) the hosted
+ * Extraction schema version 2 (docs/cards/03-extraction-core.md; card 45 added topic, other_words, remind and link, all
+ * of which may be absent, so version 1 reads as it did). The rules extractor and (card 04) the hosted
  * model both produce this shape. Pure Kotlin plus org.json; no Android classes.
  */
 
-const val EXTRACTION_SCHEMA_VERSION = 1
+const val EXTRACTION_SCHEMA_VERSION = 2
 
 /** What he said about time, as data. The phone resolves it to dates ([DateResolver]); the model is never told the date. */
 data class DateExpr(
@@ -42,6 +44,9 @@ data class ExtractedReading(
     val number: Double? = null,
     val unit: String? = null,
 )
+
+/** Card 45: what a record does to an earlier one. [to] is the label it was offered under, `R1` to `R10`. */
+data class ExtractedLink(val kind: LinkKind, val to: String)
 
 data class ExtractedRecord(
     val kind: RecordKind,
@@ -73,6 +78,13 @@ data class ExtractedRecord(
     val aliases: List<String> = emptyList(),
     val tags: List<String> = emptyList(),
     val sure: Confidence = Confidence.MEDIUM,
+    /** Card 45: one of [Topics]. */
+    val topic: String? = null,
+    /** Card 45: words he might search with later that the note does not use. */
+    val otherWords: List<String> = emptyList(),
+    /** Card 45. Task: he asked to be reminded. */
+    val remind: Boolean? = null,
+    val link: ExtractedLink? = null,
 )
 
 /** A record after [ExtractionChecks]: the same record or its downgrade, and why. */
@@ -136,6 +148,10 @@ object ExtractionJson {
         put("aliases", JSONArray(r.aliases))
         put("tags", JSONArray(r.tags))
         put("sure", r.sure.name.lowercase())
+        put("topic", r.topic ?: JSONObject.NULL)
+        put("other_words", JSONArray(r.otherWords))
+        put("remind", r.remind ?: JSONObject.NULL)
+        put("link", r.link?.let { JSONObject().put("kind", it.kind.name.lowercase()).put("to", it.to) } ?: JSONObject.NULL)
     }
 
     private fun dateExpr(d: DateExpr): JSONObject = JSONObject().apply {
@@ -200,7 +216,17 @@ object ExtractionJson {
                 "low" -> Confidence.LOW
                 else -> Confidence.MEDIUM
             },
+            topic = str(o, "topic"),
+            otherWords = strings(o, "other_words") ?: return null,
+            remind = bool(o, "remind"),
+            link = (o.opt("link") as? JSONObject)?.let(::linkOf),
         )
+    }
+
+    /** Null when it has no known kind or no label: a link that says nothing is no link. */
+    private fun linkOf(o: JSONObject): ExtractedLink? {
+        val kind = str(o, "kind")?.let { k -> LinkKind.entries.firstOrNull { it.name.equals(k, true) } } ?: return null
+        return ExtractedLink(kind, str(o, "to") ?: return null)
     }
 
     private fun dateExprOf(o: JSONObject): DateExpr? {

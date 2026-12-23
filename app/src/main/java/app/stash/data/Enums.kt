@@ -27,7 +27,15 @@ enum class RevisionKind {
      * replaced by another writing-out of the recording (`old` and `new` = the text before and after).
      */
     AUDIO_REMOVED, TEXT_REWRITTEN,
+    /** Cards 45 and 47: a link to an earlier record was acted on, undone, answered by the owner, or kept as it is. */
+    LINK_APPLIED, LINK_UNDONE, LINK_ANSWERED, LINK_KEPT,
 }
+
+/** Card 45: what a record does to the earlier one it points at. */
+enum class LinkKind { FINISHES, CORRECTS, ADDS_TO }
+
+/** Card 45: what became of a link. Written by card 47. */
+enum class LinkState { APPLIED, ASKED, UNDONE, DECLINED, KEPT }
 
 /**
  * What an attachment holds (docs/cards/16a). `AUDIO` is a voice note's recording (D77, card 26c): at most one per

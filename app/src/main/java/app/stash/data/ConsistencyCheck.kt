@@ -26,6 +26,8 @@ enum class ViolationKind {
     TWO_RECORDINGS,
     /** Card 26c: a capture with more than one CURRENT writing-out. [Violation.rowId] is the capture id. */
     TWO_CURRENT_TRANSCRIPTIONS,
+    /** Card 45: a record whose link points at a record that is not there. Reported only: the note itself is whole. */
+    LINK_WITHOUT_RECORD,
 }
 
 /** [rowId] is an opaque id, never any of the owner's words. */
@@ -64,6 +66,7 @@ object ConsistencyCheck {
             if ((r.kind == "PLACED" || r.kind == "LOAN") && r.id !in s.whereaboutsRecordIds) {
                 out += Violation(ViolationKind.WHEREABOUTS_RECORD_WITHOUT_ROW, r.id)
             }
+            if (r.linkRecordId != null && r.linkRecordId !in recordIds) out += Violation(ViolationKind.LINK_WITHOUT_RECORD, r.id)
         }
         for (rd in s.readings) if (rd.recordId !in recordIds) out += Violation(ViolationKind.READING_WITHOUT_RECORD, rd.id)
 

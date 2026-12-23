@@ -77,6 +77,10 @@ def print_captures(captures, records_by_capture, extra_by_record):
         for r in records_by_capture.get(c["id"], []):
             print(f"    record {r['id']}  kind={r['kind']}  pinned={r['pinned']}  supersedes={r['supersedes_record_id']}")
             print(f"      title: {r['title']}")
+            # Version 6 (card 45); a file of an earlier version has none of these.
+            for k in ("topic", "other_words", "link_kind", "link_record_id", "link_state"):
+                if r.get(k) not in (None, "", "[]"):
+                    print(f"      {k}: {r[k]}")
             for k, v in extra_by_record.get(r["id"], {}).items():
                 if v not in (None, ""):
                     print(f"      {k}: {v}")
@@ -94,7 +98,7 @@ def cmd_notes(n):
         for w in rows(db, "select * from whereabouts"):
             extra.setdefault(w["record_id"], {}).update({"item": w["item_text"], "where": w["where_text"], "person": w["person_text"], "said": w["said_date_text"], "direction": w["direction"]})
         for t in rows(db, "select * from task"):
-            extra.setdefault(t["record_id"], {}).update({"task": t["state"], "at_place": t["at_place_text"]})
+            extra.setdefault(t["record_id"], {}).update({"task": t["state"], "at_place": t["at_place_text"], "remind": t.get("remind") or None, "remind_at": stamp(t["remind_at"]) if t.get("remind_at") else None})
         print_captures(caps, recs, extra)
         print(f"\n{len(caps)} shown; captures in file: {db.execute('select count(*) from capture').fetchone()[0]}, records: {db.execute('select count(*) from record').fetchone()[0]}")
     elif "note" in names:
@@ -129,7 +133,7 @@ def cmd_dump(n):
     for w in t.get("whereabouts", []):
         extra.setdefault(w["record_id"], {}).update({"item": w["item_text"], "where": w["where_text"], "person": w["person_text"], "said": w["said_date_text"], "direction": w["direction"]})
     for x in t.get("task", []):
-        extra.setdefault(x["record_id"], {}).update({"task": x["state"], "at_place": x["at_place_text"]})
+        extra.setdefault(x["record_id"], {}).update({"task": x["state"], "at_place": x["at_place_text"], "remind": x.get("remind") or None, "remind_at": stamp(x["remind_at"]) if x.get("remind_at") else None})
     print_captures(live, recs, extra)
     print(f"\n{len(live)} live captures shown")
 

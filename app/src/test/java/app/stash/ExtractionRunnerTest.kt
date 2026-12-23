@@ -66,7 +66,7 @@ class ExtractionRunnerTest {
         assertEquals(ExtractState.DONE, db.captures().get(c.id)!!.extractState)
         val x = db.extractions().forCapture(c.id).single()
         assertEquals("rules-2", x.extractor)
-        assertEquals(1, x.schemaVersion)
+        assertEquals(2, x.schemaVersion)
         assertEquals(ExtractionStatus.CURRENT, x.status)
         assertEquals(Repository.sha256(c.text), x.textHash)
         assertEquals(1, ExtractionJson.parse(x.outputJson)!!.size)

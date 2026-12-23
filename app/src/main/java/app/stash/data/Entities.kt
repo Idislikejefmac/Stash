@@ -16,7 +16,8 @@ import app.stash.domain.RecordKind
  * table) is frozen in app/schemas/.../1.json and is carried over by Migrations.MIGRATION_1_2. Version 3 adds
  * `attachment` (docs/cards/16a-attachment-store.md, Migrations.MIGRATION_2_3). Version 4 adds `transcription` and
  * `capture.transcribe_state`, `capture.transcribe_attempts` (docs/cards/26c-recording-store.md, MIGRATION_3_4).
- * Version 5 adds `answer_trace` (docs/cards/08-ask.md E2, MIGRATION_4_5).
+ * Version 5 adds `answer_trace` (docs/cards/08-ask.md E2, MIGRATION_4_5). Version 6 adds five columns to `record` and
+ * two to `task` for what the filer returns (docs/cards/45-database-6-and-new-kinds.md, MIGRATION_5_6).
  */
 
 /** What he said. Never rewritten except by his own correction (which writes a revision). */
@@ -70,7 +71,7 @@ data class ExtractionEntity(
 /** One thing the app understood from a capture. Disposable and re-derivable unless [pinned]. */
 @Entity(
     tableName = "record",
-    indices = [Index("capture_id"), Index("kind"), Index("subject_id")],
+    indices = [Index("capture_id"), Index("kind"), Index("subject_id"), Index("topic")],
 )
 data class RecordEntity(
     @PrimaryKey val id: String,
@@ -98,6 +99,15 @@ data class RecordEntity(
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") override val updatedAt: Long,
+    /** Card 45: a `Topics` key. */
+    val topic: String? = null,
+    /** Card 45: JSON list of words he might search with that the note does not use. */
+    @ColumnInfo(name = "other_words", defaultValue = "[]") val otherWords: String = "[]",
+    /** Card 45: what this record does to the earlier one in [linkRecordId]. Both are null when there is no link. */
+    @ColumnInfo(name = "link_kind") val linkKind: LinkKind? = null,
+    @ColumnInfo(name = "link_record_id") val linkRecordId: String? = null,
+    /** What became of the link (card 47). Null: nothing has looked at it. */
+    @ColumnInfo(name = "link_state") val linkState: LinkState? = null,
 ) : Stamped<RecordEntity> {
     override fun withUpdatedAt(t: Long) = copy(updatedAt = t)
 }
@@ -125,6 +135,10 @@ data class TaskEntity(
     @ColumnInfo(name = "expires_on") val expiresOn: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") override val updatedAt: Long,
+    /** Card 45: he asked to be reminded. */
+    @ColumnInfo(defaultValue = "0") val remind: Boolean = false,
+    /** Card 45: the time he said. Nothing schedules from it yet. */
+    @ColumnInfo(name = "remind_at") val remindAt: Long? = null,
 ) : Stamped<TaskEntity> {
     override fun withUpdatedAt(t: Long) = copy(updatedAt = t)
 }

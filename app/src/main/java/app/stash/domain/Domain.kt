@@ -48,14 +48,14 @@ object Age {
 }
 
 /** What a record is (docs/cards/00-READ-FIRST.md). Stored as its name in the database. */
-enum class RecordKind { PLACED, LOAN, TASK, READING, EVENT, REFERENCE, IDEA, OTHER;
+enum class RecordKind { PLACED, LOAN, TASK, READING, EVENT, REFERENCE, IDEA, MUSING, OPINION, SOMEDAY, OTHER;
 
     /** The prototype's kind for this record (the prototype's four kinds are all it knows). */
     fun toNoteKind(): NoteKind = when (this) {
         PLACED -> NoteKind.STORED_ITEM
         LOAN -> NoteKind.LOAN
         TASK -> NoteKind.REMINDER
-        else -> NoteKind.OTHER
+        READING, EVENT, REFERENCE, IDEA, MUSING, OPINION, SOMEDAY, OTHER -> NoteKind.OTHER
     }
 
     companion object {

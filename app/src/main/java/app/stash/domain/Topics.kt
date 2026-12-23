@@ -31,6 +31,9 @@ object Topics {
 
     private val IDS = ALL.map { it.id }.toSet()
 
+    /** What the screen and the search index call the topic [id]; null when it is not one of [ALL]. */
+    fun plainName(id: String?): String? = ALL.firstOrNull { it.id == id }?.plainName
+
     /** The topic's id, or null when [s] is not one of [ALL]. */
     fun orNull(s: String?): String? = s?.trim()?.lowercase()?.takeIf { it in IDS }
 }

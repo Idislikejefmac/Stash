@@ -364,6 +364,29 @@ class BackupModelTest {
         assertArrayEquals(ByteArray(9000) { (it * 7).toByte() }, p.repo.attachments.openRecording("a1").readBytes())
         assertArrayEquals(ByteArray(500) { it.toByte() }, p.repo.attachments.openRecording("a3").readBytes())
         assertEquals(emptyList<Violation>(), p.repo.consistency.run())
+        // Card 45: version 6's columns at their defaults.
+        assertEquals(6, p.snapshots.schemaVersion)
+        val read = p.snapshots.read()
+        for (r in read.getValue("record")) assertEquals(listOf(null, "[]", null, null, null), LINK_COLUMNS.map { r.getValue(it) })
+        for (t in read.getValue("task")) { assertEquals(0L, t.getValue("remind")); assertNull(t.getValue("remind_at")) }
+    }
+
+    @Test fun version6sColumnsTravelAndAVersion5AppRefusesTheFileAsNewer() = runBlocking {
+        val a = phone(); a.fill()
+        a.record("r5", "c2", RecordKind.MUSING)
+        a.db.records().update(a.db.records().get("r5")!!.copy(topic = "home", otherWords = "[\"leash\"]", linkKind = LinkKind.ADDS_TO, linkRecordId = "r2", linkState = LinkState.KEPT))
+        a.db.tasks().update(a.db.tasks().get("r4")!!.copy(remind = true, remindAt = 1_900_000_000_000))
+        val b = phone()
+        assertEquals(0, b.restore(a.backup()).problems)
+        assertEquals(a.db.records().get("r5"), b.db.records().get("r5"))
+        assertEquals(a.db.tasks().get("r4"), b.db.tasks().get("r4"))
+        assertEquals(setOf("r5"), b.repo.index.search("leash").map { it.docId }.toSet())
+        val text = json(a.snapshot())
+        val row = org.json.JSONObject(text).getJSONObject("tables").getJSONArray("record").let { l -> (0 until l.length()).map { l.getJSONObject(it) } }.single { it.getString("id") == "r5" }
+        assertEquals("home", row.getString("topic")); assertEquals("[\"leash\"]", row.getString("other_words"))
+        val v5Columns = a.snapshots.columns().mapValues { (_, cols) -> cols.filter { it.name !in LINK_COLUMNS && it.name != "remind" && it.name != "remind_at" } }
+        failsWith(Why.NEWER_VERSION) { SnapshotReader(v5Columns, 5, SnapshotUpgrades.STEPS - 5).read(text.reader()) }
+        failsWith(Why.BAD_CONTENT) { a.reader().read(text.replace("\"ADDS_TO\"", "\"REPLACES\"").reader()) }
     }
 
     @Test fun everyOlderVersionHasAnUpgradeStep() =
@@ -396,6 +419,7 @@ class BackupModelTest {
     }
 
     private companion object {
+        val LINK_COLUMNS = listOf("topic", "other_words", "link_kind", "link_record_id", "link_state")
         val V5_TABLES = setOf(
             "capture", "extraction", "record", "task", "whereabouts", "reading", "metric", "subject", "place_location", "revision", "tombstone",
             "vocab_word", "correction", "attachment", "transcription",

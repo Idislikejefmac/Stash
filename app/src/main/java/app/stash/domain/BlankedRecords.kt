@@ -17,8 +17,9 @@ object BlankedRecords {
         rules: List<ExtractedRecord>,
         text: String,
         taskLabels: Set<String> = emptySet(),
+        linkLabels: Set<String> = emptySet(),
     ): List<CheckedRecord> {
-        val checked = ExtractionChecks.check(hosted, sent.value, taskLabels)
+        val checked = ExtractionChecks.check(hosted, sent.value, taskLabels, linkLabels)
         if (sent.numbersBlanked == 0) return checked
         // TOO_MANY or no records: one whole-text record, which only needs its numbers back.
         val aligned = checked.size == hosted.size
@@ -54,7 +55,7 @@ object BlankedRecords {
         return r.readings.any { x -> p(x.value) || p(x.metric) || p(x.unit) || (x.number == null && p(r.quote)) }
     }
 
-    /** The record with the blanked numbers put back in every piece of text. */
+    /** The record with the blanked numbers put back in every piece of text. Other words never hold one (card 44). */
     fun restore(r: ExtractedRecord, sent: SendableText): ExtractedRecord {
         fun s(v: String) = sent.restore(v)
         fun n(v: String?) = v?.let { sent.restore(it) }

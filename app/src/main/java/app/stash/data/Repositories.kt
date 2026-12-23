@@ -232,6 +232,7 @@ class CaptureRepository(
             // Records that superseded one of these now supersede whatever it superseded, so history chains stay whole.
             for (r in records) db.records().relink(r.id, r.supersedesRecordId, now)
             if (recordIds.isNotEmpty()) {
+                db.records().dropLinksTo(recordIds, now)
                 db.readings().deleteForRecords(recordIds)
                 db.tasks().deleteForRecords(recordIds)
                 db.whereabouts().deleteForRecords(recordIds)
@@ -326,6 +327,7 @@ class RecordRepository(
             val doomedIds = doomed.map { it.id }
             for (r in doomed) db.records().relink(r.id, r.supersedesRecordId, now)
             if (doomedIds.isNotEmpty()) {
+                db.records().dropLinksTo(doomedIds, now)
                 db.readings().deleteForRecords(doomedIds)
                 db.tasks().deleteForRecords(doomedIds)
                 db.whereabouts().deleteForRecords(doomedIds)

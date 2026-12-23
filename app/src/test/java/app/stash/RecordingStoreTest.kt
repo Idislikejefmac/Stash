@@ -473,7 +473,7 @@ class RecordingStoreTest {
         val a = audioRow(c.id)
         val text = DumpReceiver.dump(raw(), 100).toString()
         val json = org.json.JSONObject(text)
-        assertEquals(5, json.getInt("version")) // card 08 added answer_trace
+        assertEquals(6, json.getInt("version")) // card 08 added answer_trace
         val t = json.getJSONObject("tables").getJSONArray("transcription").getJSONObject(0)
         assertEquals("CURRENT", t.getString("status")); assertEquals(ENGINE, t.getString("engine"))
         val cap = json.getJSONObject("tables").getJSONArray("capture").getJSONObject(0)

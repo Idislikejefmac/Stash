@@ -1,6 +1,6 @@
 # 45 · Database version 6: new kinds, topic, other words, links, reminder time
 
-**Status: written 2026-12-23, not built.** Step 2, slice 2 (see [44](44-filer-reply-shape.md) for the list). Design sections 4.1, 8.2. This is the widened card [32](32-categories-and-new-kinds.md) and replaces it: the `opinion` table, stance, `SubjectType.WORK` and the router shapes of card 32 are **not** built (the assistant answers those questions now; D61: no columns before their use).
+**Status: built 2026-12-23 and tested on the PC; not installed on the phone.** Step 2, slice 2 (see [44](44-filer-reply-shape.md) for the list). Design sections 4.1, 8.2. This is the widened card [32](32-categories-and-new-kinds.md) and replaces it: the `opinion` table, stance, `SubjectType.WORK` and the router shapes of card 32 are **not** built (the assistant answers those questions now; D61: no columns before their use).
 
 | | |
 | --- | --- |
@@ -67,3 +67,15 @@ None. Wherever a kind's name is drawn today, the three new kinds use "Musing", "
 
 - This is the one card of step 2 that changes the owner's database. `ALTER TABLE … ADD COLUMN` rewrites no row, and a failed migration leaves version 5 untouched (Room runs it in one transaction).
 - Room compares the default it reads from the file with the entity's: the two `NOT NULL DEFAULT` columns need `@ColumnInfo(defaultValue = …)` exactly as `transcribe_attempts` has.
+
+## What was built, and what differs
+
+Built 2026-12-23. Tests: `MigrationV6Test`, `FiledFieldsTest`, two additions to `BackupModelTest`; the old migration tests now end at version 6 and share one seeded file (`OldDatabase`). No filer output reaches these columns yet.
+
+- **`when` over `RecordKind`:** `RecordKind.toNoteKind()` and the missing-field check in `ExtractionChecks` now list every kind. Three places go by name and gained the new ones: `AskTools.KIND_NAMES`, `AnswerWriter.kindWord` and `BackupTables.ENUMS` (from the enum). Screens that print the kind's own name show "musing", "opinion", "someday" in lower case, like the others.
+- **A link whose target goes away** (its note is purged or read again) is cleared by the same transaction, so the app itself leaves no loose link. A restore can still leave one, because `Merge` is unchanged; the consistency check reports it (`LINK_WITHOUT_RECORD`).
+- **A record that fails an older check** becomes a plain reference as before, and so loses its topic, other words, reminder and link.
+- **`remind_at`:** for a span ("this weekend at 9") it is the first day of the span. A day that cannot be worked out, "soon" and "someday" give null. A time already past today, when he named today, is kept as said.
+- **A reminder with a time and no day** ("remind me at 3") gets `remind_at` but no due day, so today's reminders never nudge it. Something must handle that before card 49 is turned on.
+- **`search`'s `topic` argument** works, but the tool description sent to the model does not offer it, nor the three new kinds (card 48 changes that). A note sent with a question names its topics as `topics`, only from the fixed list and only when it has one. `PRIVACY.md` does not list this yet; no note has a topic until card 49.
+- **Backup:** a version 6 file is refused by a version 5 app as made by a newer version. Nothing was built for this.

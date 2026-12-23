@@ -33,7 +33,7 @@ class SearchIndex(private val db: StashDatabase) {
         db.search().remove(listOf(r.id))
         val subject = r.subjectId?.let { db.subjects().nameOf(it) }
         val labels = db.readings().metricLabelsFor(r.id)
-        db.search().add(r.id, DocType.RECORD.name, SearchDocs.recordBody(r.title, r.quote, r.aliases, r.tags, subject, labels))
+        db.search().add(r.id, DocType.RECORD.name, SearchDocs.recordBody(r.title, r.quote, r.aliases, r.tags, subject, labels, r.otherWords, r.topic))
     }
 
     suspend fun remove(docIds: List<String>) {

@@ -184,10 +184,10 @@ class MigrationV4Test {
 
         val db = TestSupport.fileDb()
         val raw = db.openHelper.writableDatabase
-        assertEquals(5, raw.version) // 3 to 4, then card 08's 4 to 5
+        assertEquals(6, raw.version) // 3 to 4, then card 08's 4 to 5 and card 45's 5 to 6
         val after = snapshot({ sql -> raw.query(sql).use { cells(it) } }, v3Tables)
         // every table but capture byte-for-byte the same; capture the same with card 26c's two columns appended
-        for (t in v3Tables - "capture") assertEquals("table $t changed", before.getValue(t), after.getValue(t))
+        for (t in v3Tables - "capture") assertEquals("table $t changed", before.getValue(t).map { it + OldDatabase.addedByV6(t) }, after.getValue(t))
         assertEquals(before.getValue("capture").map { it + listOf(null, "0") }, after.getValue("capture"))
         val caps = raw.rows("SELECT id, transcribe_state, transcribe_attempts FROM capture")
         assertTrue(caps.all { it["transcribe_state"] == null && it["transcribe_attempts"] == 0L })
@@ -244,8 +244,8 @@ class MigrationV4Test {
 
     @Test fun aVersion1DatabaseStillMigratesAllTheWayToTheLatestVersion() {
         // The MigrationTest version-1 cases open at the latest version too; this checks the chain (card 08 made it end at 5).
-        assertEquals(5, Migrations.ALL.last().endVersion)
-        assertEquals((1..4).toList(), Migrations.ALL.map { it.startVersion })
+        assertEquals(6, Migrations.ALL.last().endVersion)
+        assertEquals((1..5).toList(), Migrations.ALL.map { it.startVersion })
     }
 
     private fun entities(db: JSONObject): Map<String, JSONObject> {

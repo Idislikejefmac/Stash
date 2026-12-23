@@ -63,6 +63,7 @@ data class RecordRef(
     @ColumnInfo(name = "extraction_id") val extractionId: String,
     val kind: String,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long?,
+    @ColumnInfo(name = "link_record_id") val linkRecordId: String? = null,
 )
 
 data class ReadingRef(
@@ -227,6 +228,10 @@ interface RecordDao {
     @Query("UPDATE record SET supersedes_record_id = :newId, updated_at = :now WHERE supersedes_record_id = :oldId")
     suspend fun relink(oldId: String, newId: String?, now: Long)
 
+    /** Card 45: records that point at one of [ids] point at nothing (used when those go away). */
+    @Query("UPDATE record SET link_kind = NULL, link_record_id = NULL, link_state = NULL, updated_at = :now WHERE link_record_id IN (:ids)")
+    suspend fun dropLinksTo(ids: List<String>, now: Long)
+
     @Query("SELECT supersedes_record_id FROM record WHERE id = :id")
     suspend fun supersedesOf(id: String): String?
 
@@ -234,7 +239,7 @@ interface RecordDao {
     @Query("SELECT id, supersedes_record_id FROM record WHERE deleted_at IS NOT NULL")
     suspend fun deletedLinks(): List<RecordLink>
 
-    @Query("SELECT id, capture_id, extraction_id, kind, deleted_at FROM record")
+    @Query("SELECT id, capture_id, extraction_id, kind, deleted_at, link_record_id FROM record")
     suspend fun refs(): List<RecordRef>
 
     /** A later capture acted on this record (it replaced or closed it): re-reading its own capture will not remove it. Not an owner action, so no revision. */

@@ -1,8 +1,11 @@
 package app.stash.domain
 
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
 /** When a task is wanted, resolved on the phone from what he said. */
@@ -113,6 +116,31 @@ object DateResolver {
         }
         return Due.None
     }
+
+    /**
+     * Card 45: the moment he asked to be reminded, in UTC milliseconds, or null when he said no time. The time is on the
+     * day he said (the first day of a span such as "this weekend"), in [zone], where the note was made. A time with no
+     * day is the next such time after [saidAt]. A day that cannot be worked out ("someday", 31 February) gives null.
+     */
+    fun remindAt(expr: DateExpr?, saidAt: Long, zone: ZoneId): Long? {
+        val time = expr?.time?.takeIf { TIME.matches(it) }?.let(LocalTime::parse) ?: return null
+        val said = Instant.ofEpochMilli(saidAt).atZone(zone).toLocalDateTime()
+        val today = said.toLocalDate()
+        val noDay = expr.named == null && expr.weekday == null && expr.n == null && expr.unit == null && expr.month == null && expr.day == null
+        val day = if (noDay) {
+            if (today.atTime(time).isAfter(said)) today else today.plusDays(1)
+        } else {
+            when (val due = resolveDue(expr, today)) {
+                Due.None, Due.Soon -> return null
+                is Due.On -> due.date
+                is Due.By -> due.date
+                is Due.Window -> due.from
+            }
+        }
+        return day.atTime(time).atZone(zone).toInstant().toEpochMilli()
+    }
+
+    private val TIME = Regex("([01]\\d|2[0-3]):[0-5]\\d")
 
     /** The date a past thing happened: the most recent such date that is not in the future. Null if not a date. */
     fun resolveHappened(expr: DateExpr?, today: LocalDate): LocalDate? {

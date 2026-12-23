@@ -50,6 +50,9 @@ object TestSupport {
     /** The exported version-5 schema (card 08's: `answer_trace`). */
     fun v5Schema(): JSONObject = JSONObject(File("schemas/app.stash.data.StashDatabase/5.json").readText()).getJSONObject("database")
 
+    /** The exported version-6 schema (card 45's columns). */
+    fun v6Schema(): JSONObject = JSONObject(File("schemas/app.stash.data.StashDatabase/6.json").readText()).getJSONObject("database")
+
     fun fileDb(name: String = "stash.db"): StashDatabase =
         Room.databaseBuilder(context, StashDatabase::class.java, name).addMigrations(*Migrations.ALL).allowMainThreadQueries().build()
 

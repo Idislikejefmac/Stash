@@ -59,6 +59,8 @@ data class NoteRow(
     val zone: String? = null,
     /** The words read from the note's pictures: searched, but never his own words. */
     val pictureText: String = "",
+    /** Card 45: a `Topics` key. */
+    val topic: String? = null,
 )
 
 /** What a lookup reads. Implemented over the repositories (`data/AskRepository`); tests may pass their own. */
@@ -100,6 +102,7 @@ data class NoteHit(
     val hasPicture: Boolean,
     /** Words of the question this note holds only in its picture's text, as asked. */
     val inPicture: List<String> = emptyList(),
+    val topic: String? = null,
 ) {
     /** The id an answer's sources and the trace keep: the record's, or the capture's when there is no record. */
     val id: String get() = recordId ?: captureId
@@ -273,7 +276,7 @@ class Lookups(
     }?.coerceAtMost(n.capturedAt) ?: n.capturedAt
 
     private fun hit(n: NoteRow, inPicture: List<String> = emptyList()) = NoteHit(
-        n.recordId, n.captureId, n.kind, n.title, n.quote, age(n.capturedAt), n.place ?: n.whereText, n.pictures > 0, inPicture,
+        n.recordId, n.captureId, n.kind, n.title, n.quote, age(n.capturedAt), n.place ?: n.whereText, n.pictures > 0, inPicture, n.topic,
     )
 
     private fun stems(s: String?): Set<String> = if (s.isNullOrBlank()) emptySet() else TaskText.stems(s)

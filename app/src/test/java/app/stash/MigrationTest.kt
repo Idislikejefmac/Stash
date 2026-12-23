@@ -234,7 +234,7 @@ class MigrationTest {
         "c-3" to "Something private",
     )
 
-    @Test fun version2OpensAtVersion5WithEveryNoteUnchangedAndNoAttachments() {
+    @Test fun version2OpensAtTheNewestVersionWithEveryNoteUnchangedAndNoAttachments() {
         createV2()
         val before = SQLiteDatabase.openDatabase(TestSupport.context.getDatabasePath("stash.db").path, null, SQLiteDatabase.OPEN_READONLY).let { d ->
             fun dump(sql: String) = d.rawQuery(sql, null).use { c ->
@@ -245,13 +245,13 @@ class MigrationTest {
         }
         val db = TestSupport.fileDb()
         val raw = db.openHelper.writableDatabase
-        assertEquals(5, raw.version)
+        assertEquals(6, raw.version)
         fun dump(sql: String) = raw.query(sql).use { c ->
             generateSequence { if (c.moveToNext()) (0 until c.columnCount).map { c.getString(it) } else null }.toList()
         }
         // 2 to 3 to 4 to 5: every version-2 column unchanged; card 26c's two columns appended as null and 0
         assertEquals(before.first.map { it + listOf(null, "0") }, dump("SELECT * FROM capture ORDER BY id"))
-        assertEquals(before.second, dump("SELECT * FROM record ORDER BY id"))
+        assertEquals(before.second.map { it + OldDatabase.addedByV6("record") }, dump("SELECT * FROM record ORDER BY id"))
         assertEquals(3, before.first.size); assertEquals(3, before.second.size)
         assertEquals(0, raw.rows("SELECT * FROM attachment").size)
         assertEquals(1, raw.rows("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'index_attachment_capture_id'").size)
@@ -273,7 +273,7 @@ class MigrationTest {
         val att = (0 until ents.length()).map { ents.getJSONObject(it) }.single { it.getString("tableName") == "attachment" }
         assertEquals(att.getString("createSql").replace("\${TABLE_NAME}", "attachment"), Migrations.V2_TO_V3[0])
         assertEquals(att.getJSONArray("indices").getJSONObject(0).getString("createSql").replace("\${TABLE_NAME}", "attachment"), Migrations.V2_TO_V3[1])
-        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5), Migrations.ALL.map { it.startVersion to it.endVersion })
+        assertEquals(listOf(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6), Migrations.ALL.map { it.startVersion to it.endVersion })
     }
 
     @Test fun noDestructiveFallbackAnywhereInTheCode() {

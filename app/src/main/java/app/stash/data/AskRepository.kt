@@ -69,7 +69,7 @@ class AskRepository(
                     saidDateText = w?.saidDateText, returnedAt = w?.returnedAt,
                     volatility = item?.volatility ?: subject?.volatility,
                     happenedOn = rec.happenedOn, superseded = rec.id in superseded, pictures = pics, zone = cap.zone,
-                    pictureText = read,
+                    pictureText = read, topic = rec.topic,
                 ) to private
             }
         }

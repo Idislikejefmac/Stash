@@ -158,6 +158,28 @@ object Migrations {
         }
     }
 
+    /**
+     * Version 5 to 6 (docs/cards/45): five columns on `record`, two on `task` and one index, nothing else.
+     * `ALTER TABLE ... ADD COLUMN` changes no existing row: every record gets no topic, no other words and no link, and
+     * every task `remind` 0. Copied from the exported schema app/schemas/.../6.json (a test checks they are identical).
+     */
+    val V5_TO_V6: List<String> = listOf(
+        "ALTER TABLE `record` ADD COLUMN `topic` TEXT",
+        "ALTER TABLE `record` ADD COLUMN `other_words` TEXT NOT NULL DEFAULT '[]'",
+        "ALTER TABLE `record` ADD COLUMN `link_kind` TEXT",
+        "ALTER TABLE `record` ADD COLUMN `link_record_id` TEXT",
+        "ALTER TABLE `record` ADD COLUMN `link_state` TEXT",
+        "ALTER TABLE `task` ADD COLUMN `remind` INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE `task` ADD COLUMN `remind_at` INTEGER",
+        "CREATE INDEX IF NOT EXISTS `index_record_topic` ON `record` (`topic`)",
+    )
+
+    val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            V5_TO_V6.forEach { db.execSQL(it) }
+        }
+    }
+
     /** A new version also needs its step in `backup/SnapshotUpgrades.kt`, so that older backups still restore. */
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 }

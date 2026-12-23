@@ -39,6 +39,8 @@ data class ProjectionContext(
     val zone: ZoneId,
     val now: Long,
     val newId: () -> String = Ids::new,
+    /** Card 45: label (`R1`) to the record id it was offered for. Empty until card 46. */
+    val related: Map<String, String> = emptyMap(),
 )
 
 data class ReturnedMark(val loanRecordId: String, val returnedAt: Long)
@@ -122,6 +124,7 @@ object Projector {
             }
 
             val attention = c.attention ?: sameAs?.let { Attention.SAME_AS_PREFIX + it }
+            val linkedTo = r.link?.let { ctx.related[it.to] }
             val record = RecordEntity(
                 id = recordId, captureId = capture.id, extractionId = extractionId, seq = seq, kind = r.kind,
                 title = r.title.trim().ifEmpty { r.quote }.take(80), quote = r.quote,
@@ -132,6 +135,8 @@ object Projector {
                 claimsToCloseRecordId = r.closes?.let { ctx.openTasks[it] },
                 aliases = SubjectResolver.aliasesJson(r.aliases), tags = SubjectResolver.aliasesJson(r.tags),
                 createdAt = ctx.now, updatedAt = ctx.now,
+                topic = r.topic, otherWords = SubjectResolver.aliasesJson(r.otherWords),
+                linkKind = r.link?.kind.takeIf { linkedTo != null }, linkRecordId = linkedTo,
             )
 
             val whereabouts = if (r.kind == RecordKind.PLACED || r.kind == RecordKind.LOAN) {
@@ -182,6 +187,7 @@ object Projector {
             recordId = recordId, dueKind = kind, dueFrom = from, dueTo = to, dueText = r.due?.said,
             atPlaceSubjectId = atPlace?.id, atPlaceText = r.atPlace, perishable = r.perishable == true,
             lastActiveAt = capture.createdAt, createdAt = ctx.now, updatedAt = ctx.now,
+            remind = r.remind == true, remindAt = if (r.remind == true) DateResolver.remindAt(r.due, capture.createdAt, ctx.zone) else null,
         )
         // Card 06 A1: when time first nudges this task (never, for some).
         return task.copy(nextNudgeOn = NudgePlan.firstNudgeOn(task, ctx.today)?.toString())

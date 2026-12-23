@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
  * Version 1 was the prototype (`note`, `vocab_word`, `correction`); its schema is frozen in
  * app/schemas/app.stash.data.StashDatabase/1.json. Version 2 is the two-layer model. Version 3 adds `attachment`
  * (card 16a). Version 4 adds `transcription` and two capture columns (card 26c). Version 5 adds `answer_trace`
- * (card 08). There is no destructive fallback anywhere: every change ships a hand-written migration and a test for it.
+ * (card 08). Version 6 adds columns to `record` and `task` (card 45). There is no destructive fallback anywhere: every change ships a hand-written migration and a test for it.
  */
 @Database(
     entities = [
@@ -17,7 +17,7 @@ import androidx.room.RoomDatabase
         MissLogEntity::class, AppEventEntity::class, WordEntity::class, CorrectionEntity::class,
         SearchDocEntity::class, AttachmentEntity::class, TranscriptionEntity::class, AnswerTraceEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class StashDatabase : RoomDatabase() {
