@@ -159,9 +159,11 @@ object Migrations {
     }
 
     /**
-     * Version 5 to 6 (docs/cards/45): five columns on `record`, two on `task` and one index, nothing else.
-     * `ALTER TABLE ... ADD COLUMN` changes no existing row: every record gets no topic, no other words and no link, and
-     * every task `remind` 0. Copied from the exported schema app/schemas/.../6.json (a test checks they are identical).
+     * Version 5 to 6 (docs/cards/45 and 51): eight columns on `record`, two on `task`, two on `subject`, one on
+     * `capture`, the `record_thing` table and three indexes, nothing else. `ALTER TABLE ... ADD COLUMN` changes no
+     * existing row: every record gets no topic, no other words, no link, no act and no day, every task `remind` 0, every
+     * name no kinds. Copied from the exported schema app/schemas/.../6.json (a test checks they are identical).
+     * **Frozen once version 6 is on any phone or emulator**: after that, a change is version 7.
      */
     val V5_TO_V6: List<String> = listOf(
         "ALTER TABLE `record` ADD COLUMN `topic` TEXT",
@@ -172,6 +174,15 @@ object Migrations {
         "ALTER TABLE `task` ADD COLUMN `remind` INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE `task` ADD COLUMN `remind_at` INTEGER",
         "CREATE INDEX IF NOT EXISTS `index_record_topic` ON `record` (`topic`)",
+        "ALTER TABLE `record` ADD COLUMN `act` TEXT",
+        "ALTER TABLE `record` ADD COLUMN `day` INTEGER",
+        "ALTER TABLE `record` ADD COLUMN `place_from` TEXT",
+        "ALTER TABLE `subject` ADD COLUMN `kinds` TEXT NOT NULL DEFAULT '[]'",
+        "ALTER TABLE `subject` ADD COLUMN `kinds_by` TEXT",
+        "ALTER TABLE `capture` ADD COLUMN `loc_at` INTEGER",
+        "CREATE TABLE IF NOT EXISTS `record_thing` (`record_id` TEXT NOT NULL, `seq` INTEGER NOT NULL, `subject_id` TEXT NOT NULL, PRIMARY KEY(`record_id`, `seq`))",
+        "CREATE INDEX IF NOT EXISTS `index_record_place_subject_id_day` ON `record` (`place_subject_id`, `day`)",
+        "CREATE INDEX IF NOT EXISTS `index_record_thing_subject_id` ON `record_thing` (`subject_id`)",
     )
 
     val MIGRATION_5_6: Migration = object : Migration(5, 6) {

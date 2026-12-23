@@ -8,9 +8,11 @@ import java.util.Random
 
 /** A real database file of an earlier version (4 or later), built from its committed schema and filled with invented notes. */
 object OldDatabase {
-    /** What version 6 appends to every row of [table], as text (card 45). */
+    /** What version 6 appends to every row of [table], as text (cards 45 and 51). */
     fun addedByV6(table: String): List<String?> = when (table) {
-        "record" -> listOf(null, "[]", null, null, null)
+        "record" -> listOf(null, "[]", null, null, null, null, null, null)
+        "subject" -> listOf("[]", null)
+        "capture" -> listOf(null)
         "task" -> listOf("0", null)
         else -> emptyList()
     }

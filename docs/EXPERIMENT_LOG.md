@@ -1268,3 +1268,7 @@ Cards designed by Fable (44 to 50); 44 to 47 built. 1323 tests, 0 failed, 2 skip
 
 ## 2026-12-23, spoken question on the phone (card 43)
 One spoken "what did I last buy at a named shop, and when" question, seen by screenshot at the owner's request. The words were heard correctly. The phone could not answer, so the hosted model was asked: 2 replies, 39 notes sent, about 7 s. Its answer was rejected by the word check (`ANSWER_WORD_NOT_FOUND`, D101), and the screen showed "I couldn't work that out" with the phone's own matches and, further down, why. The first matches visible were about buying things, not about that shop. Whether a note holds the answer was not checked.
+
+## 2026-12-23 · Card 51, kinds and events: lists and storage (PC only)
+
+Version 6 changed in place before any install: six columns, `record_thing`, two indexes. 1337 tests, 0 failed, 2 skipped; the scorecard gate was not run (no search or understanding code changed). Learned: every backed-up table had a one-column key, so backup and merge needed support for two; and a thing row has no time of its own, so a change to an item's things must stamp its record or a restore can undo it. Not installed, nothing sent.

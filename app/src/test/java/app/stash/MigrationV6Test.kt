@@ -19,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import java.io.File
 
 /**
- * Migration 5 to 6 (card 45: columns on `record` and `task`) with Room and real SQLite on the JVM. A real version-5
+ * Migration 5 to 6 (cards 45 and 51: columns on `record`, `task`, `subject` and `capture`, and `record_thing`) with Room and real SQLite on the JVM. A real version-5
  * file is built from the committed 5.json with [OldDatabase]'s invented notes and opened through Room with the
  * production migrations; Room checks every table against the version-6 entities on open.
  */
@@ -92,6 +92,10 @@ class MigrationV6Test {
         for (t in v5.keys) assertEquals("table $t changed", before.getValue(t), after.getValue(t))
         for (r in raw.rows("SELECT topic, other_words, link_kind, link_record_id, link_state FROM record")) assertEquals(listOf(null, "[]", null, null, null), r.values.toList())
         for (t in raw.rows("SELECT remind, remind_at FROM task")) assertEquals(listOf(0L, null), t.values.toList())
+        for (r in raw.rows("SELECT act, day, place_from FROM record")) assertEquals(listOf(null, null, null), r.values.toList())
+        for (s in raw.rows("SELECT kinds, kinds_by FROM subject")) assertEquals(listOf("[]", null), s.values.toList())
+        for (c in raw.rows("SELECT loc_at FROM capture")) assertEquals(listOf(null), c.values.toList())
+        assertEquals(0, raw.rows("SELECT * FROM record_thing").size)
         assertEquals("ok", raw.rows("PRAGMA integrity_check").single().values.single())
 
         // the app reads them: search (words and picture words), the entities, the files, a clean check
@@ -105,6 +109,8 @@ class MigrationV6Test {
         assertArrayEquals(plains.getValue("a-3"), repo.attachments.openRecording("a-3").use { it.readBytes() })
         assertTrue(repo.consistency.run().toString(), repo.consistency.run().isEmpty())
         assertTrue(repo.captures.toRead().isEmpty())
+        assertTrue(db.subjects().all().all { it.kinds == "[]" && it.kindsBy == null })
+        assertEquals(33.45, db.captures().get("c-1")!!.lat!!, 0.0) // a saved position stays, with no time, so it is never used
         db.close()
     }
 
@@ -125,8 +131,9 @@ class MigrationV6Test {
 
     @Test fun theStatementsAreTheExportedSchemasOwn() {
         assertEquals(6, TestSupport.v6Schema().getInt("version"))
-        assertEquals(v5.keys, v6.keys)
-        for (t in v5.keys - "record" - "task") assertEquals("table $t changed", v5.getValue(t).toString(), v6.getValue(t).toString())
+        assertEquals(v5.keys + "record_thing", v6.keys)
+        val changed = listOf("record", "task", "subject", "capture")
+        for (t in v5.keys - changed.toSet()) assertEquals("table $t changed", v5.getValue(t).toString(), v6.getValue(t).toString())
         fun added(t: String): List<String> {
             val prefix = v5.getValue(t).getString("createSql").substringBefore(", PRIMARY KEY")
             val sql = v6.getValue(t).getString("createSql")
@@ -135,9 +142,14 @@ class MigrationV6Test {
             return sql.removePrefix("$prefix, ").substringBefore(", PRIMARY KEY").split(", ").map { "ALTER TABLE `$t` ADD COLUMN $it" }
         }
         fun indices(e: JSONObject, t: String) = e.getJSONArray("indices").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("createSql").replace("\${TABLE_NAME}", t) } }
-        val newIndices = listOf("record", "task").flatMap { indices(v6.getValue(it), it) - indices(v5.getValue(it), it).toSet() }
-        assertEquals(added("record") + added("task") + newIndices, Migrations.V5_TO_V6)
-        assertEquals(8, Migrations.V5_TO_V6.size)
+        val newIndices = changed.flatMap { indices(v6.getValue(it), it) - indices(v5.getValue(it), it).toSet() }
+        val table = v6.getValue("record_thing").let { listOf(it.getString("createSql").replace("\${TABLE_NAME}", "record_thing")) + indices(it, "record_thing") }
+        val wanted = changed.flatMap(::added) + newIndices + table
+        assertEquals(wanted.toSet(), Migrations.V5_TO_V6.toSet())
+        assertEquals(17, wanted.size); assertEquals(17, Migrations.V5_TO_V6.size)
+        // An index comes after what it is on.
+        val at = Migrations.V5_TO_V6::indexOfFirst
+        assertTrue(at { "ADD COLUMN `day`" in it } < at { "place_subject_id_day" in it } && at { "CREATE TABLE" in it } < at { "index_record_thing" in it })
         assertFalse(Migrations.V5_TO_V6.any { Regex("\\b(UPDATE|DELETE|DROP|INSERT)\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) })
     }
 }

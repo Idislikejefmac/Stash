@@ -249,8 +249,8 @@ class MigrationTest {
         fun dump(sql: String) = raw.query(sql).use { c ->
             generateSequence { if (c.moveToNext()) (0 until c.columnCount).map { c.getString(it) } else null }.toList()
         }
-        // 2 to 3 to 4 to 5: every version-2 column unchanged; card 26c's two columns appended as null and 0
-        assertEquals(before.first.map { it + listOf(null, "0") }, dump("SELECT * FROM capture ORDER BY id"))
+        // 2 to 6: every version-2 column unchanged; later columns appended at their defaults
+        assertEquals(before.first.map { it + listOf(null, "0") + OldDatabase.addedByV6("capture") }, dump("SELECT * FROM capture ORDER BY id"))
         assertEquals(before.second.map { it + OldDatabase.addedByV6("record") }, dump("SELECT * FROM record ORDER BY id"))
         assertEquals(3, before.first.size); assertEquals(3, before.second.size)
         assertEquals(0, raw.rows("SELECT * FROM attachment").size)

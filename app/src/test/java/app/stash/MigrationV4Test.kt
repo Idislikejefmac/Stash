@@ -186,9 +186,9 @@ class MigrationV4Test {
         val raw = db.openHelper.writableDatabase
         assertEquals(6, raw.version) // 3 to 4, then card 08's 4 to 5 and card 45's 5 to 6
         val after = snapshot({ sql -> raw.query(sql).use { cells(it) } }, v3Tables)
-        // every table but capture byte-for-byte the same; capture the same with card 26c's two columns appended
+        // every table but capture byte-for-byte the same; capture the same with card 26c's two columns and card 51's one appended
         for (t in v3Tables - "capture") assertEquals("table $t changed", before.getValue(t).map { it + OldDatabase.addedByV6(t) }, after.getValue(t))
-        assertEquals(before.getValue("capture").map { it + listOf(null, "0") }, after.getValue("capture"))
+        assertEquals(before.getValue("capture").map { it + listOf(null, "0") + OldDatabase.addedByV6("capture") }, after.getValue("capture"))
         val caps = raw.rows("SELECT id, transcribe_state, transcribe_attempts FROM capture")
         assertTrue(caps.all { it["transcribe_state"] == null && it["transcribe_attempts"] == 0L })
         assertEquals(0, raw.rows("SELECT * FROM transcription").size)

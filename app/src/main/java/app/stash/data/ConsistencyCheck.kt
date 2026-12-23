@@ -28,6 +28,8 @@ enum class ViolationKind {
     TWO_CURRENT_TRANSCRIPTIONS,
     /** Card 45: a record whose link points at a record that is not there. Reported only: the note itself is whole. */
     LINK_WITHOUT_RECORD,
+    /** Card 51: a thing row whose record is gone. [Violation.rowId] is the record id. */
+    THING_WITHOUT_RECORD,
 }
 
 /** [rowId] is an opaque id, never any of the owner's words. */
@@ -48,6 +50,8 @@ data class ConsistencySnapshot(
     val files: Set<String> = emptySet(),
     /** Card 26c: writing-out rows (no words). */
     val transcriptions: List<TranscriptionRef> = emptyList(),
+    /** Card 51: the records that have thing rows. */
+    val thingRecordIds: Set<String> = emptySet(),
 )
 
 object ConsistencyCheck {
@@ -69,6 +73,7 @@ object ConsistencyCheck {
             if (r.linkRecordId != null && r.linkRecordId !in recordIds) out += Violation(ViolationKind.LINK_WITHOUT_RECORD, r.id)
         }
         for (rd in s.readings) if (rd.recordId !in recordIds) out += Violation(ViolationKind.READING_WITHOUT_RECORD, rd.id)
+        for (id in s.thingRecordIds) if (id !in recordIds) out += Violation(ViolationKind.THING_WITHOUT_RECORD, id)
 
         val docs = s.documents
         for (c in liveCaptureIds) if (DocKey(c, DocType.CAPTURE.name) !in docs) out += Violation(ViolationKind.CAPTURE_NOT_INDEXED, c)
@@ -124,6 +129,7 @@ class Consistency(
         attachments = db.attachments().refs(),
         files = files?.list().orEmpty(),
         transcriptions = db.transcriptions().refs(),
+        thingRecordIds = db.recordThings().recordIds().toSet(),
     )
 
     suspend fun run(): List<Violation> = ConsistencyCheck.run(snapshot())

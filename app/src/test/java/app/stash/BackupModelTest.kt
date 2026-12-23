@@ -68,7 +68,7 @@ class BackupModelTest {
             "whereabouts" to WhereaboutsEntity::class, "reading" to ReadingEntity::class, "metric" to MetricEntity::class, "subject" to SubjectEntity::class,
             "place_location" to PlaceLocationEntity::class, "revision" to RevisionEntity::class, "tombstone" to TombstoneEntity::class,
             "vocab_word" to WordEntity::class, "correction" to CorrectionEntity::class, "attachment" to AttachmentEntity::class,
-            "transcription" to TranscriptionEntity::class,
+            "transcription" to TranscriptionEntity::class, "record_thing" to RecordThingEntity::class,
         )
         assertEquals(BackupTables.BACKED_UP.keys, classes.keys)
         val columns = phone().snapshots.columns()
@@ -281,6 +281,126 @@ class BackupModelTest {
         assertEquals("r-k1", b.db.records().get("r-k3")!!.supersedesRecordId)
     }
 
+    // ------------------------------------------------------------------ kinds, acts and things (card 51)
+
+    private suspend fun Phone.name(id: String, name: String, type: SubjectType = SubjectType.THING, kinds: String = "[]", by: KindsBy? = null, at: Long = 1) =
+        db.subjects().insert(SubjectEntity(id, type, name, name.lowercase(), createdAt = at, updatedAt = at, kinds = kinds, kindsBy = by))
+
+    private suspend fun Phone.thingsOf(record: String) = db.recordThings().forRecord(record).map { it.subjectId }
+
+    /** One filed purchase, "[id]-r", of [things], made ready for [place]. */
+    private suspend fun Phone.purchase(id: String, place: String, vararg things: String) {
+        note(id, "note $id"); extraction("x-$id", id)
+        repo.records.replaceRecordsFor(id, ExtractionEntity("x2-$id", id, clock.now(), "model", 2, "h", "{}", ExtractionStatus.CURRENT), listOf(RecordBundle(
+            RecordEntity("$id-r", id, "", 0, RecordKind.EVENT, "t", "q", placeSubjectId = place, createdAt = 1, updatedAt = 1, act = Act.BOUGHT, day = 20_811, placeFrom = PlaceFrom.EARLIER_NOTE),
+            things = things.toList(),
+        )))
+    }
+
+    @Test fun kindsActsDaysThingsAndTheTimeOfAPositionTravel() = runBlocking {
+        val a = phone()
+        a.name("p", "Costco", SubjectType.PLACE, "[\"GROCERY_STORE\"]", KindsBy.OWNER); a.name("x", "coffee"); a.name("y", "syrup")
+        a.purchase("k", "p", "y", "x")
+        a.db.captures().update(a.db.captures().get("k")!!.copy(lat = 1.5, lon = 2.5, accuracyM = 9.0, locAt = 1_799_999_999_000))
+        val bytes = a.backup()
+        val b = phone()
+        assertEquals(0, b.restore(bytes).problems)
+        assertEquals(a.snapshots.read(), b.snapshots.read())
+        assertEquals(a.db.records().get("k-r"), b.db.records().get("k-r"))
+        assertEquals(20_811L, b.db.records().get("k-r")!!.day)
+        assertEquals(listOf("y", "x"), b.thingsOf("k-r"))
+        b.restore(bytes)
+        assertEquals("a second time changes nothing", a.snapshots.read(), b.snapshots.read())
+    }
+
+    @Test fun aRecordsThingsComeFromTheSideWhoseRecordIsNewer() = runBlocking {
+        val a = phone(); for (n in listOf("p", "x", "y", "z")) a.name(n, "name $n")
+        a.purchase("k", "p", "x", "y", "z")
+        val old = a.backup()
+        // The item's things are put right on this phone, and its record stamped, as RecordThingEntity asks.
+        suspend fun Phone.correct(vararg things: String) {
+            clock.advance()
+            db.recordThings().deleteForRecords(listOf("k-r"))
+            things.forEachIndexed { i, s -> db.recordThings().insert(RecordThingEntity("k-r", i, s)) }
+            db.records().update(db.records().get("k-r")!!.copy(updatedAt = clock.now()))
+        }
+        a.correct("z")
+        val later = a.backup()
+        a.restore(old)
+        assertEquals("an old backup brings back nothing", listOf("z"), a.thingsOf("k-r"))
+        val b = phone(); b.restore(old); b.restore(later)
+        assertEquals("rows are changed and removed", listOf("z"), b.thingsOf("k-r"))
+        a.correct("y", "x")
+        b.restore(a.backup())
+        assertEquals("and added", listOf("y", "x"), b.thingsOf("k-r"))
+        assertEquals(emptyList<Violation>(), b.repo.consistency.run())
+    }
+
+    @Test fun aNoteFiledAgainSinceTheBackupLeavesNoOldThingRows() = runBlocking {
+        val a = phone(); for (n in listOf("p", "x", "y")) a.name(n, "name $n")
+        a.purchase("k", "p", "x")
+        val old = a.backup()
+        a.clock.advance()
+        a.repo.records.replaceRecordsFor("k", ExtractionEntity("x3", "k", a.clock.now(), "model", 2, "h", "{}", ExtractionStatus.CURRENT),
+            listOf(RecordBundle(RecordEntity("k-new", "k", "", 0, RecordKind.EVENT, "t", "q", createdAt = 1, updatedAt = 1), things = listOf("y"))))
+        val before = a.snapshots.read()
+        a.restore(old)
+        assertEquals(before, a.snapshots.read())
+        val b = phone(); b.restore(old); b.restore(a.backup())
+        assertEquals(listOf(listOf("k-new", 0L, "y")), b.snapshots.read().getValue("record_thing").map { it.values.toList() })
+        assertEquals(emptyList<Violation>(), b.repo.consistency.run())
+    }
+
+    @Test fun aThingOfANoteDeletedHereDoesNotComeBackWithItsName() = runBlocking {
+        val a = phone(); a.name("p", "shop"); a.name("x", "secretthing"); a.purchase("k", "p", "x"); a.note("other", "stays")
+        val old = a.backup()
+        a.clock.advance(); a.repo.captures.purge("k")
+        assertEquals(emptyList<SubjectEntity>(), a.db.subjects().all())
+        a.restore(old)
+        assertFalse(json(a.snapshot()).contains("secretthing"))
+        assertEquals(emptyList<Row>(), a.snapshots.read().getValue("record_thing"))
+        // A note this phone still has goes to the bin and keeps its things there.
+        val b = phone(); b.restore(old); b.restore(a.backup())
+        assertNotNull(b.db.captures().get("k")!!.deletedAt)
+        assertEquals(listOf("x"), b.thingsOf("k-r"))
+    }
+
+    @Test fun theSameNameUnderTwoIdsIsOneAndTheOwnersKindsWin() = runBlocking {
+        val a = phone()
+        a.name("a1", "coffee", kinds = "[\"DRINK\"]", by = KindsBy.OWNER); a.name("a2", "syrup", kinds = "[\"FOOD\"]", by = KindsBy.MODEL)
+        a.name("a3", "ladder", kinds = "[\"TOOL\"]", by = KindsBy.MODEL); a.name("a4", "Costco", kinds = "[\"STORE\"]", by = KindsBy.MODEL)
+        a.purchase("k", "a4", "a1", "a2", "a3")
+        val b = phone()
+        b.name("b1", "coffee", kinds = "[\"FOOD\"]", by = KindsBy.MODEL); b.name("b2", "syrup"); b.name("b3", "ladder", by = KindsBy.OWNER)
+        b.name("b4", "Costco", kinds = "[\"GENERAL_STORE\"]", by = KindsBy.MODEL)
+        b.restore(a.backup())
+        assertEquals(listOf("b1", "b2", "b3"), b.thingsOf("k-r"))
+        assertEquals("b4", b.db.records().get("k-r")!!.placeSubjectId)
+        val names = b.db.subjects().all().associateBy { it.id }
+        assertEquals(setOf("b1", "b2", "b3", "b4"), names.keys)
+        assertEquals("[\"DRINK\"]" to KindsBy.OWNER, names.getValue("b1").let { it.kinds to it.kindsBy })
+        assertEquals("[\"FOOD\"]" to KindsBy.MODEL, names.getValue("b2").let { it.kinds to it.kindsBy })
+        assertEquals("he said none, and that stands", "[]" to KindsBy.OWNER, names.getValue("b3").let { it.kinds to it.kindsBy })
+        assertEquals("[\"GENERAL_STORE\"]" to KindsBy.MODEL, names.getValue("b4").let { it.kinds to it.kindsBy })
+    }
+
+    @Test fun badThingRowsAndUnknownActsAreRefusedAndALooseThingIsLeftOut() = runBlocking {
+        val a = phone(); a.name("p", "shop"); a.name("x", "coffee"); a.purchase("k", "p", "x")
+        val good = json(a.snapshot())
+        val row = "{\"record_id\":\"k-r\",\"seq\":0,\"subject_id\":\"x\"}"
+        fun changed(from: String, to: String) = good.replace(from, to).also { assertNotEquals(good, it) }
+        val bad = mapOf(
+            "the same place in the list twice" to changed(row, "$row,$row"), "no seq" to changed(row, row.replace("\"seq\":0,", "")),
+            "text for seq" to changed(row, row.replace(":0", ":\"0\"")), "no name" to changed(row, row.replace(",\"subject_id\":\"x\"", "")),
+            "unknown act" to changed("\"BOUGHT\"", "\"STOLE\""), "unknown origin" to changed("\"EARLIER_NOTE\"", "\"GUESS\""),
+        )
+        for ((name, text) in bad) try { a.reader().read(text.reader()); fail(name) } catch (e: app.stash.backup.BackupFailure) { assertEquals(name, Why.BAD_CONTENT, e.why) }
+        val loose = a.reader().read(changed(row, "$row,{\"record_id\":\"nowhere\",\"seq\":0,\"subject_id\":\"x\"}").reader())
+        val b = phone()
+        assertEquals(0, b.restore(b.backup(loose)).problems)
+        assertEquals(1, b.snapshots.read().getValue("record_thing").size)
+    }
+
     // ------------------------------------------------------------------ strict reading
 
     @Test fun aBackupFromBeforeATableOrColumnExistedIsRead() = runBlocking {
@@ -369,6 +489,11 @@ class BackupModelTest {
         val read = p.snapshots.read()
         for (r in read.getValue("record")) assertEquals(listOf(null, "[]", null, null, null), LINK_COLUMNS.map { r.getValue(it) })
         for (t in read.getValue("task")) { assertEquals(0L, t.getValue("remind")); assertNull(t.getValue("remind_at")) }
+        // Card 51's.
+        for (r in read.getValue("record")) assertEquals(listOf(null, null, null), listOf("act", "day", "place_from").map { r.getValue(it) })
+        for (r in read.getValue("subject")) assertEquals(listOf("[]", null), listOf("kinds", "kinds_by").map { r.getValue(it) })
+        for (r in read.getValue("capture")) assertNull(r.getValue("loc_at"))
+        assertEquals(emptyList<Row>(), read.getValue("record_thing"))
     }
 
     @Test fun version6sColumnsTravelAndAVersion5AppRefusesTheFileAsNewer() = runBlocking {
@@ -384,7 +509,7 @@ class BackupModelTest {
         val text = json(a.snapshot())
         val row = org.json.JSONObject(text).getJSONObject("tables").getJSONArray("record").let { l -> (0 until l.length()).map { l.getJSONObject(it) } }.single { it.getString("id") == "r5" }
         assertEquals("home", row.getString("topic")); assertEquals("[\"leash\"]", row.getString("other_words"))
-        val v5Columns = a.snapshots.columns().mapValues { (_, cols) -> cols.filter { it.name !in LINK_COLUMNS && it.name != "remind" && it.name != "remind_at" } }
+        val v5Columns = (a.snapshots.columns() - "record_thing").mapValues { (_, cols) -> cols.filter { it.name !in V6_COLUMNS } }
         failsWith(Why.NEWER_VERSION) { SnapshotReader(v5Columns, 5, SnapshotUpgrades.STEPS - 5).read(text.reader()) }
         failsWith(Why.BAD_CONTENT) { a.reader().read(text.replace("\"ADDS_TO\"", "\"REPLACES\"").reader()) }
     }
@@ -433,6 +558,7 @@ class BackupModelTest {
 
     private companion object {
         val LINK_COLUMNS = listOf("topic", "other_words", "link_kind", "link_record_id", "link_state")
+        val V6_COLUMNS = LINK_COLUMNS + listOf("remind", "remind_at", "act", "day", "place_from", "kinds", "kinds_by", "loc_at")
         val V5_TABLES = setOf(
             "capture", "extraction", "record", "task", "whereabouts", "reading", "metric", "subject", "place_location", "revision", "tombstone",
             "vocab_word", "correction", "attachment", "transcription",

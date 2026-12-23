@@ -44,8 +44,8 @@ class Merge(
     private val now: Long,
     private val newId: () -> String,
 ) {
-    private val l = BackupTables.BACKED_UP.mapValues { (t, pk) -> local[t].orEmpty().associateByTo(LinkedHashMap()) { it.str(pk)!! } }
-    private val s = BackupTables.BACKED_UP.mapValues { (t, pk) -> snap.rows(t).associateByTo(LinkedHashMap()) { it.str(pk)!! } }
+    private val l = BackupTables.BACKED_UP.mapValues { (t, _) -> local[t].orEmpty().associateByTo(LinkedHashMap()) { BackupTables.keyOf(t, it) } }
+    private val s = BackupTables.BACKED_UP.mapValues { (t, _) -> snap.rows(t).associateByTo(LinkedHashMap()) { BackupTables.keyOf(t, it) } }
     private val f = l.mapValues { (_, rows) -> LinkedHashMap(rows) }
 
     private fun l(t: String) = l.getValue(t)
@@ -55,6 +55,8 @@ class Merge(
     private enum class From { PHONE, BACKUP, NEW }
     private val from = HashMap<String, From>()
     private val binned = HashSet<String>()
+    /** Records whose row is the backup's. */
+    private val taken = HashSet<String>()
 
     fun plan(): MergePlan {
         val fresh = l("capture").isEmpty()
@@ -67,13 +69,14 @@ class Merge(
         addNamed("subject") { it.mapped("merged_into_id", subjects) }
         addNamed("metric") { it.mapped("subject_id", subjects) }
         addNamed("place_location") { it.mapped("subject_id", subjects) }
-        subjects.forEach { (theirs, ours) -> joinAliases("subject", theirs, ours) }
+        subjects.forEach { (theirs, ours) -> joinAliases("subject", theirs, ours); joinKinds(theirs, ours) }
         metrics.forEach { (theirs, ours) -> joinAliases("metric", theirs, ours) }
 
         records(subjects)
         sideTable("task") { it.mapped("at_place_subject_id", subjects) }
         sideTable("whereabouts") { it.mapped("item_subject_id", subjects).mapped("person_subject_id", subjects) }
         sideTable("reading") { it.mapped("subject_id", subjects).mapped("metric_id", metrics) }
+        things(subjects)
         history("extraction", setOf("CURRENT"))
         history("transcription", setOf("CURRENT", "OFFERED"))
         val files = attachments(goneHere, goneThere)
@@ -189,6 +192,14 @@ class Merge(
         if (both.size > a.size) f(table)[ours] = f(table).getValue(ours) + mapOf("aliases" to JSONArray(both).toString(), "updated_at" to now)
     }
 
+    /** Card 51: one name, two sets of kinds. What the owner set goes before what the model set, and any before none. */
+    private fun joinKinds(theirs: String, ours: String) {
+        fun rank(r: Row) = when (r.str("kinds_by")) { "OWNER" -> 2; "MODEL" -> 1; else -> 0 }
+        val a = f("subject").getValue(ours)
+        val b = s("subject").getValue(theirs)
+        if (rank(b) > rank(a)) f("subject")[ours] = a + mapOf("kinds" to b["kinds"], "kinds_by" to b["kinds_by"], "updated_at" to now)
+    }
+
     private fun list(json: String?): List<String> = try {
         JSONArray(json ?: "[]").let { a -> (0 until a.length()).map { a.getString(it) } }
     } catch (e: org.json.JSONException) {
@@ -202,6 +213,7 @@ class Merge(
             rows("task").forEach { add(it.str("at_place_subject_id")) }
             rows("whereabouts").forEach { add(it.str("item_subject_id")); add(it.str("person_subject_id")) }
             rows("reading").forEach { add(it.str("subject_id")) }
+            rows("record_thing").forEach { add(it.str("subject_id")) }
             rows("subject").forEach { add(it.str("merged_into_id")) }
         }.filterNotNull().toSet()
         val usedThere = subjectsIn { s(it).values }
@@ -226,9 +238,15 @@ class Merge(
             val theirs = theirs0.mapped("subject_id", subjects).mapped("place_subject_id", subjects)
             val ours = l("record")[id]
             when {
-                ours != null -> if (ours.str("capture_id") == capture && capture !in binned) f("record")[id] = newer(ours, theirs)
+                ours != null -> if (ours.str("capture_id") == capture && capture !in binned && theirs.updated() > ours.updated()) {
+                    f("record")[id] = theirs
+                    taken += id
+                }
                 side != From.PHONE || theirs["pinned"] == 1L ||
-                    s("capture").getValue(capture).updated() == l("capture").getValue(capture).updated() -> f("record")[id] = theirs
+                    s("capture").getValue(capture).updated() == l("capture").getValue(capture).updated() -> {
+                    f("record")[id] = theirs
+                    taken += id
+                }
             }
         }
         // The backup's note is newer: what the phone worked out from the older words goes, unless the owner acted on it.
@@ -251,6 +269,13 @@ class Merge(
         val records = f("record")
         f(table).values.removeAll { it.str("record_id") !in records && it.str("record_id") in l("record") }
         for ((id, theirs) in s(table)) if (theirs.str("record_id") in records && theirs.str("record_id") in s("record")) f(table)[id] = newer(l(table)[id], map(theirs))
+    }
+
+    /** Card 51: the things a record names go with the record, all of them from the side its row came from. */
+    private fun things(subjects: Map<String, String>) {
+        val rows = f("record_thing")
+        rows.values.removeAll { val r = it.str("record_id"); r in taken || r in l("record") && r !in f("record") }
+        for ((key, theirs) in s("record_thing")) if (theirs.str("record_id") in taken) rows[key] = theirs.mapped("subject_id", subjects)
     }
 
     /** Rows that are only ever added; just one per note is the current one, and it is the one the note's words go with. */

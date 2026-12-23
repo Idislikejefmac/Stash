@@ -78,6 +78,8 @@ class Phone(val clock: FakeClock = FakeClock(1_800_000_000_000)) {
         file("a3", "c3", AttachmentKind.AUDIO, ByteArray(500) { it.toByte() })
         db.attachments().updateOcr("a2", "PRINTED WORDS", "mlkit", clock.now())
         db.transcriptions().insert(TranscriptionEntity("w1", "c1", "a1", clock.now(), "moonshine", "moved it", TranscriptionStatus.CURRENT, audioMs = 900))
+        db.recordThings().insert(RecordThingEntity("r2", 0, "s2"))
+        db.recordThings().insert(RecordThingEntity("r2", 1, "s3"))
         repo.index.rebuild()
     }
 }

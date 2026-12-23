@@ -120,15 +120,14 @@ class SnapshotReader(private val columns: Map<String, List<ColumnSpec>>, private
 
     private fun checked(tables: RawTables): Map<String, List<Row>> = tables.mapValues { (table, rows) ->
         val cols = columns[table] ?: bad()
-        val pk = BackupTables.BACKED_UP.getValue(table)
         val names = cols.mapTo(HashSet()) { it.name }
         val enums = BackupTables.ENUMS[table].orEmpty()
-        val ids = HashSet<Any?>()
+        val ids = HashSet<String>()
         rows.map { row ->
             if (!names.containsAll(row.keys)) bad()
             if (row.values.sumOf { if (it is String) utf8Size(it) else 0L } > MAX_ROW_BYTES) bad()
             val good = cols.associateTo(LinkedHashMap(cols.size * 2)) { c -> c.name to value(row, c, enums[c.name]) }
-            if (!ids.add(good[pk])) bad()
+            if (!ids.add(BackupTables.keyOf(table, good))) bad()
             good
         }
     }

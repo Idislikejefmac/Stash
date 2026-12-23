@@ -24,7 +24,7 @@ object SnapshotUpgrades {
         2 to same, // attachment came
         3 to same, // transcription and two capture columns came
         4 to same, // answer_trace came; it is not backed up
-        5 to same, // columns on record and task came; each may be null or has a default
+        5 to same, // columns on record, task, subject and capture came, each null or with a default; so did record_thing
     )
 
     fun run(tables: RawTables, from: Int, to: Int, steps: Map<Int, (RawTables) -> RawTables>): RawTables =

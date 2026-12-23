@@ -77,8 +77,8 @@ def print_captures(captures, records_by_capture, extra_by_record):
         for r in records_by_capture.get(c["id"], []):
             print(f"    record {r['id']}  kind={r['kind']}  pinned={r['pinned']}  supersedes={r['supersedes_record_id']}")
             print(f"      title: {r['title']}")
-            # Version 6 (card 45); a file of an earlier version has none of these.
-            for k in ("topic", "other_words", "link_kind", "link_record_id", "link_state"):
+            # Version 6 (cards 45 and 51); a file of an earlier version has none of these.
+            for k in ("topic", "other_words", "link_kind", "link_record_id", "link_state", "act", "day", "place_from"):
                 if r.get(k) not in (None, "", "[]"):
                     print(f"      {k}: {r[k]}")
             for k, v in extra_by_record.get(r["id"], {}).items():

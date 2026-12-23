@@ -231,8 +231,11 @@ class CaptureRepository(
             val now = clock.now()
             // Records that superseded one of these now supersede whatever it superseded, so history chains stay whole.
             for (r in records) db.records().relink(r.id, r.supersedesRecordId, now)
+            val things = mutableListOf<String>() // the names its items list (card 51)
             if (recordIds.isNotEmpty()) {
                 RecordLinks(db, clock).drop(db.records().linkedTo(recordIds).filter { it.id !in recordIds })
+                things += db.recordThings().subjectsOf(recordIds)
+                db.recordThings().deleteForRecords(recordIds)
                 db.readings().deleteForRecords(recordIds)
                 db.tasks().deleteForRecords(recordIds)
                 db.whereabouts().deleteForRecords(recordIds)
@@ -254,7 +257,7 @@ class CaptureRepository(
             AnswerTraceRepository.blankFor(db, (listOf(captureId) + recordIds).toSet(), now)
             db.captures().delete(c.id)
             db.tombstones().insert(TombstoneEntity(Ids.new(), "capture", captureId, now))
-            removeOrphanSubjects(records)
+            removeOrphanSubjects(records, things)
             true
         }
         // Merge the index so deleted words do not linger in its internal tables.
@@ -270,11 +273,11 @@ class CaptureRepository(
         return ids.count { purge(it) }
     }
 
-    private suspend fun removeOrphanSubjects(removed: List<RecordEntity>) {
-        val candidates = removed.flatMap { listOfNotNull(it.subjectId, it.placeSubjectId) }.toSet()
+    private suspend fun removeOrphanSubjects(removed: List<RecordEntity>, things: List<String>) {
+        val candidates = removed.flatMap { listOfNotNull(it.subjectId, it.placeSubjectId) }.toSet() + things
         for (id in candidates) {
             val used = db.records().countForSubject(id) + db.subjects().whereaboutsUses(id) +
-                db.subjects().taskUses(id) + db.readings().countForSubject(id)
+                db.subjects().taskUses(id) + db.readings().countForSubject(id) + db.recordThings().countForSubject(id)
             if (used == 0) {
                 db.metrics().deleteUnusedForSubject(id)
                 db.placeLocations().deleteForSubject(id)
@@ -290,6 +293,8 @@ data class RecordBundle(
     val whereabouts: WhereaboutsEntity? = null,
     val task: TaskEntity? = null,
     val readings: List<ReadingEntity> = emptyList(),
+    /** Card 51: the names (subject ids) of the things it mentions, in the order said. */
+    val things: List<String> = emptyList(),
 )
 
 /** What the app worked out from a capture, and the owner's actions on it. */
@@ -328,6 +333,7 @@ class RecordRepository(
             val linked = if (doomedIds.isEmpty()) emptyList() else db.records().linkedTo(doomedIds).filter { it.id !in doomedIds }
             for (r in doomed) db.records().relink(r.id, r.supersedesRecordId, now)
             if (doomedIds.isNotEmpty()) {
+                db.recordThings().deleteForRecords(doomedIds)
                 db.readings().deleteForRecords(doomedIds)
                 db.tasks().deleteForRecords(doomedIds)
                 db.whereabouts().deleteForRecords(doomedIds)
@@ -347,6 +353,7 @@ class RecordRepository(
                 b.whereabouts?.let { db.whereabouts().insert(it.copy(recordId = rec.id).stamped(clock)) }
                 b.task?.let { db.tasks().insert(it.copy(recordId = rec.id).stamped(clock)) }
                 b.readings.forEach { db.readings().insert(it.copy(recordId = rec.id).stamped(clock)) }
+                b.things.distinct().forEachIndexed { i, subject -> db.recordThings().insert(RecordThingEntity(rec.id, i, subject)) }
                 if (capture.deletedAt == null) index.indexRecord(rec)
             }
             if (linked.isNotEmpty()) RecordLinks(db, clock).follow(linked, doomed, ids.mapNotNull { db.records().get(it) })

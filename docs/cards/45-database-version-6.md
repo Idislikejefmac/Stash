@@ -70,6 +70,8 @@ None. Wherever a kind's name is drawn today, the three new kinds use "Musing", "
 
 ## What was built, and what differs
 
+*2026-12-23: card [51](51-kinds-and-events-storage.md) added six columns, a table and two indexes to version 6 before it was installed, so "no new table" and the counts here describe this card alone.*
+
 Built 2026-12-23. Tests: `MigrationV6Test`, `FiledFieldsTest`, two additions to `BackupModelTest`; the old migration tests now end at version 6 and share one seeded file (`OldDatabase`). No filer output reaches these columns yet.
 
 - **`when` over `RecordKind`:** `RecordKind.toNoteKind()` and the missing-field check in `ExtractionChecks` now list every kind. Three places go by name and gained the new ones: `AskTools.KIND_NAMES`, `AnswerWriter.kindWord` and `BackupTables.ENUMS` (from the enum). Screens that print the kind's own name show "musing", "opinion", "someday" in lower case, like the others.

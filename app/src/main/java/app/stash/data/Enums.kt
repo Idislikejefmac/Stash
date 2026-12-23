@@ -39,6 +39,15 @@ enum class LinkKind { FINISHES, CORRECTS, ADDS_TO }
 /** Card 45: what became of a link. Written by card 47. */
 enum class LinkState { APPLIED, ASKED, UNDONE, DECLINED, KEPT }
 
+/** Card 51: what was done, on an `EVENT` ("bought") or to be done, on a `TASK` ("need to buy"). Null: not known. */
+enum class Act { BOUGHT, ATE_OR_DRANK, TOOK, VISITED, PAID }
+
+/** Card 51: where a record's place came from when this note did not say it. Null: he said it in this note. */
+enum class PlaceFrom { EARLIER_NOTE, NEARBY, CORRECTED, OWNER }
+
+/** Card 51: who set a name's kinds. What the owner set, an empty list too, the model never changes. */
+enum class KindsBy { MODEL, OWNER }
+
 /**
  * What an attachment holds (docs/cards/16a). `AUDIO` is a voice note's recording (D77, card 26c): at most one per
  * capture; everything that lists pictures leaves it out. `SCAN` is added by card 21.

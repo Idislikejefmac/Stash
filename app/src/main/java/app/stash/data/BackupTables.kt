@@ -5,6 +5,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.withTransaction
 import app.stash.domain.RecordKind
+import org.json.JSONArray
 
 /** One row as plain values: String, Long, Double or null. */
 typealias Row = Map<String, Any?>
@@ -18,12 +19,26 @@ data class ColumnSpec(val name: String, val type: String, val notNull: Boolean, 
  * not in [ENUMS].
  */
 object BackupTables {
-    /** Table name to its primary key, in the order they are written. */
+    /** Table name to its primary key (two columns, with a comma, for `record_thing`), in the order they are written. */
     val BACKED_UP: Map<String, String> = linkedMapOf(
         "capture" to "id", "extraction" to "id", "record" to "id", "task" to "record_id", "whereabouts" to "record_id",
         "reading" to "id", "metric" to "id", "subject" to "id", "place_location" to "id", "revision" to "id",
         "tombstone" to "id", "vocab_word" to "word", "correction" to "heard", "attachment" to "id", "transcription" to "id",
+        "record_thing" to "record_id,seq",
     )
+
+    /** What tells [row] from every other row of [table]: its key, or for a key of two columns both as a JSON list. */
+    fun keyOf(table: String, row: Row): String {
+        val cols = BACKED_UP.getValue(table).split(',')
+        return if (cols.size == 1) row.getValue(cols[0]) as String else JSONArray(cols.map { row.getValue(it) }).toString()
+    }
+
+    /** The WHERE clause that finds the row whose [keyOf] is [key], and its arguments. */
+    fun whereKey(table: String, key: String): Pair<String, Array<String>> {
+        val cols = BACKED_UP.getValue(table).split(',')
+        val args = if (cols.size == 1) arrayOf(key) else JSONArray(key).let { a -> Array(cols.size) { a.getString(it) } }
+        return cols.joinToString(" AND ") { "`$it` = ?" } to args
+    }
 
     /** History or rebuildable, not memory. */
     val NOT_BACKED_UP: Map<String, String> = mapOf(
@@ -46,10 +61,11 @@ object BackupTables {
         "extraction" to mapOf("status" to names<ExtractionStatus>()),
         "record" to mapOf(
             "kind" to names<RecordKind>(), "confidence" to names<Confidence>(), "link_kind" to names<LinkKind>(), "link_state" to names<LinkState>(),
+            "act" to names<Act>(), "place_from" to names<PlaceFrom>(),
         ),
         "task" to mapOf("state" to names<TaskState>(), "due_kind" to names<DueKind>(), "closed_how" to names<ClosedHow>()),
         "whereabouts" to mapOf("direction" to names<Direction>()),
-        "subject" to mapOf("type" to names<SubjectType>(), "volatility" to names<Volatility>()),
+        "subject" to mapOf("type" to names<SubjectType>(), "volatility" to names<Volatility>(), "kinds_by" to names<KindsBy>()),
         "revision" to mapOf("what" to names<RevisionKind>()),
         "attachment" to mapOf("kind" to names<AttachmentKind>(), "source" to names<AttachmentSource>()),
         "transcription" to mapOf("status" to names<TranscriptionStatus>()),
@@ -61,7 +77,7 @@ object BackupTables {
 /** A restored file already written to the store, waiting for its row. */
 class StagedFile(val fileName: String, val key: ByteArray, val byteSize: Long, val sha256: String)
 
-/** What to change so that the tables become the merged ones. Rows are whole for inserts, changed columns only for updates. */
+/** Rows are told apart by [BackupTables.keyOf]. What to change so that the tables become the merged ones. Rows are whole for inserts, changed columns only for updates. */
 class TableChange(val inserts: List<Row>, val updates: List<Pair<String, Row>>, val deletes: List<String>)
 
 /** Reads and writes the backed-up tables as plain rows (docs/cards/10). The only code that touches them by column name. */
@@ -122,9 +138,11 @@ class SnapshotStore(private val db: StashDatabase) {
     fun write(changes: Map<String, TableChange>, files: Map<String, StagedFile>, repaired: Set<String>, noFile: () -> StagedFile, formatVersion: Int) {
         val w = db.openHelper.writableDatabase
         for ((table, ch) in changes) {
-            val pk = BackupTables.BACKED_UP.getValue(table)
-            for (id in ch.deletes) w.delete(table, "`$pk` = ?", arrayOf(id))
-            for ((id, row) in ch.updates) if (row.isNotEmpty()) w.update(table, SQLiteDatabase.CONFLICT_ABORT, values(row), "`$pk` = ?", arrayOf(id))
+            for (id in ch.deletes) BackupTables.whereKey(table, id).let { (where, args) -> w.delete(table, where, args) }
+            for ((id, row) in ch.updates) if (row.isNotEmpty()) {
+                val (where, args) = BackupTables.whereKey(table, id)
+                w.update(table, SQLiteDatabase.CONFLICT_ABORT, values(row), where, args)
+            }
             for (row in ch.inserts) {
                 val v = values(row)
                 if (table == "attachment") v.putFile(files[row["id"]] ?: noFile(), formatVersion, known = row["id"] in files)

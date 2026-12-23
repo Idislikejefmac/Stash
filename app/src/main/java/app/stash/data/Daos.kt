@@ -250,6 +250,28 @@ interface RecordDao {
     suspend fun countForSubject(subjectId: String): Int
 }
 
+/** Card 51: the things a record names. */
+@Dao
+interface RecordThingDao {
+    @Insert
+    suspend fun insert(t: RecordThingEntity)
+
+    @Query("SELECT * FROM record_thing WHERE record_id = :recordId ORDER BY seq")
+    suspend fun forRecord(recordId: String): List<RecordThingEntity>
+
+    @Query("SELECT DISTINCT subject_id FROM record_thing WHERE record_id IN (:recordIds)")
+    suspend fun subjectsOf(recordIds: List<String>): List<String>
+
+    @Query("DELETE FROM record_thing WHERE record_id IN (:recordIds)")
+    suspend fun deleteForRecords(recordIds: List<String>)
+
+    @Query("SELECT DISTINCT record_id FROM record_thing")
+    suspend fun recordIds(): List<String>
+
+    @Query("SELECT COUNT(*) FROM record_thing WHERE subject_id = :subjectId")
+    suspend fun countForSubject(subjectId: String): Int
+}
+
 @Dao
 interface TaskDao {
     @Insert

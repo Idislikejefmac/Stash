@@ -17,7 +17,8 @@ import app.stash.domain.RecordKind
  * `attachment` (docs/cards/16a-attachment-store.md, Migrations.MIGRATION_2_3). Version 4 adds `transcription` and
  * `capture.transcribe_state`, `capture.transcribe_attempts` (docs/cards/26c-recording-store.md, MIGRATION_3_4).
  * Version 5 adds `answer_trace` (docs/cards/08-ask.md E2, MIGRATION_4_5). Version 6 adds five columns to `record` and
- * two to `task` for what the filer returns (docs/cards/45-database-version-6.md, MIGRATION_5_6).
+ * two to `task` for what the filer returns (docs/cards/45-database-version-6.md, MIGRATION_5_6), and, changed in place
+ * before it was ever installed, kinds on names, act, day and things on records (docs/cards/51-kinds-and-events-storage.md).
  */
 
 /** What he said. Never rewritten except by his own correction (which writes a revision). */
@@ -48,6 +49,8 @@ data class CaptureEntity(
     /** Card 26c (version 4): null unless the note has a recording; see [TranscribeState]. */
     @ColumnInfo(name = "transcribe_state") val transcribeState: TranscribeState? = null,
     @ColumnInfo(name = "transcribe_attempts", defaultValue = "0") val transcribeAttempts: Int = 0,
+    /** Card 51: when the position was measured. Null on every note saved before card 54a: such a position is never used. */
+    @ColumnInfo(name = "loc_at") val locAt: Long? = null,
 ) : Stamped<CaptureEntity> {
     override fun withUpdatedAt(t: Long) = copy(updatedAt = t)
 }
@@ -71,7 +74,7 @@ data class ExtractionEntity(
 /** One thing the app understood from a capture. Disposable and re-derivable unless [pinned]. */
 @Entity(
     tableName = "record",
-    indices = [Index("capture_id"), Index("kind"), Index("subject_id"), Index("topic")],
+    indices = [Index("capture_id"), Index("kind"), Index("subject_id"), Index("topic"), Index(value = ["place_subject_id", "day"])],
 )
 data class RecordEntity(
     @PrimaryKey val id: String,
@@ -108,9 +111,26 @@ data class RecordEntity(
     @ColumnInfo(name = "link_record_id") val linkRecordId: String? = null,
     /** What became of the link (card 47). Null: nothing has looked at it. */
     @ColumnInfo(name = "link_state") val linkState: LinkState? = null,
+    /** Card 51: what was done. */
+    val act: Act? = null,
+    /** Card 51: the day it happened (`LocalDate.toEpochDay`), in the note's zone. Null until the model files the note. */
+    val day: Long? = null,
+    /** Card 51: null when this note says the place. */
+    @ColumnInfo(name = "place_from") val placeFrom: PlaceFrom? = null,
 ) : Stamped<RecordEntity> {
     override fun withUpdatedAt(t: Long) = copy(updatedAt = t)
 }
+
+/**
+ * Card 51: one thing a record names, in the order said ([seq]). It has no time of its own: whatever changes a record's
+ * things must stamp the record too, because a restore takes them from the side whose record is newer.
+ */
+@Entity(tableName = "record_thing", primaryKeys = ["record_id", "seq"], indices = [Index("subject_id")])
+data class RecordThingEntity(
+    @ColumnInfo(name = "record_id") val recordId: String,
+    val seq: Int,
+    @ColumnInfo(name = "subject_id") val subjectId: String,
+)
 
 @Entity(tableName = "task", indices = [Index("state")])
 data class TaskEntity(
@@ -204,6 +224,9 @@ data class SubjectEntity(
     @ColumnInfo(name = "merged_into_id") val mergedIntoId: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") override val updatedAt: Long,
+    /** Card 51: JSON list of [app.stash.domain.NameKind] names, the main one first. */
+    @ColumnInfo(defaultValue = "[]") val kinds: String = "[]",
+    @ColumnInfo(name = "kinds_by") val kindsBy: KindsBy? = null,
 ) : Stamped<SubjectEntity> {
     override fun withUpdatedAt(t: Long) = copy(updatedAt = t)
 }

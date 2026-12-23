@@ -153,6 +153,7 @@ IDs are opaque strings (UUIDs for new rows); times are UTC epoch milliseconds; l
 | `checklist_item` | 18 | the leaving list |
 | `watch`, `watch_run`, `watch_seen` | 19 | watches, their runs, matches already seen |
 | `code_scan` | 21 | scanned codes |
+| `record_thing` | 51 | one row per thing a record names |
 
 A card adds only the tables it says it adds. Schema version numbers are taken in build order: use the next free one.
 
