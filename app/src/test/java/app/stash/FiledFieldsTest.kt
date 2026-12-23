@@ -127,6 +127,39 @@ class FiledFieldsTest {
         }
     }
 
+    @Test fun aroundMeansTheDayHeSaid() {
+        val wed = "2026-11-11T12:00:00Z"
+        assertEquals("2026-11-25T09:00:00Z", remindAt(DateExpr("in about two weeks at 9", n = 2, unit = "week", strictness = "around", time = "09:00"), wed))
+        assertEquals("2026-11-12T09:00:00Z", remindAt(DateExpr("in about a day at 9", n = 1, unit = "day", strictness = "around", time = "09:00"), wed))
+        assertEquals("2026-12-11T09:00:00Z", remindAt(DateExpr("in about a month at 9", n = 1, unit = "month", strictness = "around", time = "09:00"), wed))
+        assertEquals("2026-11-13T09:00:00Z", remindAt(DateExpr("around Friday at 9", weekday = "fri", strictness = "around", time = "09:00"), wed))
+    }
+
+    @Test fun aReminderIsNeverInThePast() {
+        val wed = "2026-11-11T12:00:00Z"
+        val nine = DateExpr("at 9", time = "09:00")
+        assertEquals("today", "2026-11-12T09:00:00Z", remindAt(nine.copy(named = "today"), wed))
+        assertEquals("this week", "2026-11-12T09:00:00Z", remindAt(nine.copy(named = "this_week"), wed))
+        assertEquals("yesterday", "2026-11-11T15:00:00Z", remindAt(nine.copy(named = "yesterday", time = "15:00"), wed))
+        assertEquals("this Wednesday", "2026-11-18T09:00:00Z", remindAt(nine.copy(weekday = "wed", which = "this"), wed))
+        assertEquals("last Monday", "2026-11-16T09:00:00Z", remindAt(nine.copy(weekday = "mon", which = "last"), wed))
+        assertEquals("in 0 days", "2026-11-12T09:00:00Z", remindAt(nine.copy(n = 0, unit = "day"), wed))
+        assertEquals("11 November", "2027-11-11T09:00:00Z", remindAt(nine.copy(month = 11, day = 11), wed))
+        assertEquals("the 11th", "2026-12-11T09:00:00Z", remindAt(nine.copy(day = 11), wed))
+        assertEquals("in November", "2026-11-12T09:00:00Z", remindAt(nine.copy(month = 11), wed))
+        assertNull("a year gone by", remindAt(nine.copy(month = 3, day = 1, year = 2026), wed))
+        // At that very minute it is already too late.
+        assertEquals("2026-11-12T09:00:00Z", remindAt(nine.copy(named = "today"), "2026-11-11T09:00:00Z"))
+    }
+
+    @Test fun theTopicOtherIsNotAWordToFindANoteBy() = runBlocking {
+        val r = file("the gate squeaks", ExtractedRecord(RecordKind.IDEA, "the gate squeaks", "the gate squeaks", topic = "other")).single()
+        assertEquals("other", r.topic)
+        assertTrue(repo.index.search("other").isEmpty())
+        assertEquals("3 things for someday", "3 " + app.stash.ask.AnswerWriter.kindWord("SOMEDAY", 3))
+        assertEquals("1 thing for someday", "1 " + app.stash.ask.AnswerWriter.kindWord("SOMEDAY", 1))
+    }
+
     @Test fun theReminderTimeIsInTheZoneTheNoteWasMadeIn() {
         // 02:00 UTC on Thursday is still Wednesday evening in Phoenix (UTC-7).
         val said = "2026-11-12T02:00:00Z"
@@ -185,12 +218,13 @@ class FiledFieldsTest {
         suspend fun link() = db.records().get(from.id)!!.let { listOf(it.linkKind, it.linkRecordId, it.linkState) }
         link(target.id)
         assertTrue(repo.consistency.run().isEmpty())
-        // Read again: the target gets a new row.
+        // Read again: the target gets a new row that says the same, and the link follows it (card 47).
         val again = file("a kite", idea, capture = db.captures().get(target.captureId)).single()
-        assertEquals(listOf(null, null, null), link())
-        link(again.id)
+        assertEquals(listOf(LinkKind.ADDS_TO, again.id, LinkState.KEPT), link())
         assertTrue(repo.captures.purge(target.captureId))
         assertEquals(listOf(null, null, null), link())
+        val left = db.revisions().forCapture(from.captureId).single { it.what == app.stash.data.RevisionKind.LINK_DROPPED }
+        assertEquals("ADDS_TO:KEPT", left.oldValue); assertEquals(from.id, left.recordId)
         link("gone")
         assertEquals(listOf(Violation(ViolationKind.LINK_WITHOUT_RECORD, from.id)), repo.consistency.run())
     }

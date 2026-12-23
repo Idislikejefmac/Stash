@@ -1,6 +1,6 @@
 # 47 · Links applied, and "What Stash changed" with Undo
 
-**Status: written 2026-12-23, not built.** Step 2, slice 4 (list in [44](44-filer-reply-shape.md)). Design sections 1 (promise 5), 4.3; D99. Absorbs the filing half of card 34.
+**Status: built 2026-12-23, tested on the PC only; not seen on the phone. The list stays empty until card 49.** Step 2, slice 4 (list in [44](44-filer-reply-shape.md)). Design sections 1 (promise 5), 4.3; D99. Absorbs the filing half of card 34.
 
 | | |
 | --- | --- |
@@ -75,9 +75,40 @@ Changes the owner asks the assistant to make (step 3). Listing closures made by 
 | A question | "Did this finish “*title*”?" with "Yes, it's done" / "No" · "Does this replace “*title*”?" with "Yes, replace it" / "No, keep both" |
 | After a tap | "Put back." · "Done." |
 | Foot | "Clear the list" · "Earlier" · "Nothing has been changed." |
+| Added while building: "Earlier" | "Put back: *title*" · "Not finished: *title*" · "Kept both: *title*" |
+| Added while building: words under a question, an undone or a declined change | "You said: “…” (2 Dec)" (a date in another year shows the year) |
+| Added while building: older note that was added to; leaving the list | "Added to by a later note" · "Close" |
+| Added while building: counting someday items in an answer (was "3 somedays") | "1 thing for someday" · "3 things for someday" |
 | On a note | "Finishes: *title*" · "Corrects: *title*" · "Adds to: *title*" · "Corrected by a later note" |
 
 ## Risks
 
 - A wrongly closed to-do is the worst case here; the bar is card 05's (the model named it and is sure), and the list with Undo is the net.
 - "Corrects" in this step only makes the older item history; it does not rewrite it. Whether answers treat every replaced item as history is checked by the builder (list which lookups honour `supersedes_record_id`) and reported, not changed here.
+
+## What was built, and what differs
+
+Built 2026-12-23 on the PC, with invented notes and a pretend filer. 1323 unit tests, 0 failed, 2 skipped; the scorecard gate passed. `FilerStaysOffTest` is unchanged; nothing was sent.
+
+| Part | Where |
+| --- | --- |
+| Rules | `domain/LinkRules.kt`; the claim on a to-do in `domain/Projector.kt` |
+| Hook, after `TaskHook` | `pipeline/FilingHook.kt` |
+| Apply, answers, list, lines on a note | `data/ChangesRepository.kt` |
+| Words, sections | `domain/ChangesWords.kt` |
+| Screen; row on the Ask tab; lines in "What you said" | `ui/ChangesScreen.kt`, `MainActivity`, `CaptureDetailDialog` |
+| Tests | `ChangesTest.kt`, additions to `FiledFieldsTest` and `BackupModelTest` |
+
+Cases the card left open:
+
+- **A settled link is never made twice.** Pinning was not enough: if the filer words the item differently on a re-read, it is stored again with its link. A link already listed on a pinned record of the note is now ignored.
+- **Folded to-dos.** "Ring the vet at 4", correcting "Ring the vet at 3", is folded into the old one by card 05. Without care, "Yes, replace it" would lose both. Either answer now makes the new one a to-do of its own again. Undo of a "Yes" also reopens the to-do it dropped.
+- A moved item, already replaced by the projector, is listed as a change (whatever the confidence), not asked. A record that already replaces a different one keeps its link and nothing is listed.
+- An unfinished to-do is asked about even when card 05 could not leave its mark because the record had another one.
+- Answered elsewhere: a to-do put back on "To handle" is listed under "Earlier" as put back; a question about a to-do no longer open is not shown.
+- "Private" here also covers a note naming a Private subject, as for answers.
+- **Re-reads and links (audit of card 45).** Applied and answered links have both records pinned, so a re-read cannot remove them. A stored link or open question follows the older note's new record of the same kind and title. If there is none, or the older note is really deleted, the link comes off, and one that had a state leaves a `LINK_DROPPED` revision (new kind; no database change). One `FiledFieldsTest` check that expected the link to vanish was changed.
+
+**Who honours `supersedes_record_id`:** where-is and loan answers, search ranking (current first, older still listed), the assistant's notes (marked as replaced), related items for the filer, and the loans in the weekly review. **Who does not:** "when did I last", "did I", notes on a date, "about …", readings, and the to-do list (a replaced open to-do is dropped instead). So after a correction, those can still quote the older note as if current.
+
+Not checked: the screen on the phone, largest text, TalkBack.

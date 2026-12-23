@@ -389,6 +389,19 @@ class BackupModelTest {
         failsWith(Why.BAD_CONTENT) { a.reader().read(text.replace("\"ADDS_TO\"", "\"REPLACES\"").reader()) }
     }
 
+    @Test fun appliedAndUndoneChangesComeBackAsTheyWere() = runBlocking {
+        val a = phone(); a.fill()
+        a.record("r5", "c2", RecordKind.EVENT); a.record("r6", "c2", RecordKind.EVENT)
+        for (id in listOf("r5", "r6")) a.db.records().update(a.db.records().get(id)!!.copy(linkKind = LinkKind.CORRECTS, linkRecordId = "r2"))
+        a.repo.changes.apply("r5"); a.repo.changes.apply("r6"); assertTrue(a.repo.changes.undo("r6"))
+        val b = phone()
+        assertEquals(0, b.restore(a.backup()).problems)
+        for (id in listOf("r2", "r5", "r6")) assertEquals(a.db.records().get(id), b.db.records().get(id))
+        assertEquals(LinkState.APPLIED, b.db.records().get("r5")!!.linkState); assertEquals("r2", b.db.records().get("r5")!!.supersedesRecordId)
+        assertEquals(LinkState.UNDONE, b.db.records().get("r6")!!.linkState); assertNull(b.db.records().get("r6")!!.supersedesRecordId)
+        assertEquals(a.db.revisions().forCapture("c2"), b.db.revisions().forCapture("c2"))
+    }
+
     @Test fun everyOlderVersionHasAnUpgradeStep() =
         assertEquals("a new database version needs a step in SnapshotUpgrades", (SnapshotUpgrades.FIRST until phone().snapshots.schemaVersion).toSet(), SnapshotUpgrades.STEPS.keys)
 

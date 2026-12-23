@@ -119,24 +119,43 @@ object DateResolver {
 
     /**
      * Card 45: the moment he asked to be reminded, in UTC milliseconds, or null when he said no time. The time is on the
-     * day he said (the first day of a span such as "this weekend"), in [zone], where the note was made. A time with no
-     * day is the next such time after [saidAt]. A day that cannot be worked out ("someday", 31 February) gives null.
+     * day he said (the first day of a span such as "this weekend"; for "around", the day itself), in [zone], where the
+     * note was made. A time with no day is the next such time after [saidAt]. A day that cannot be worked out
+     * ("someday", 31 February) gives null.
+     *
+     * Never a time already past when he said it: a weekday moves on by weeks, a date to its next occurrence, anything
+     * else to the next day with that time to come. A date in a year he named has no next occurrence: null.
      */
     fun remindAt(expr: DateExpr?, saidAt: Long, zone: ZoneId): Long? {
         val time = expr?.time?.takeIf { TIME.matches(it) }?.let(LocalTime::parse) ?: return null
         val said = Instant.ofEpochMilli(saidAt).atZone(zone).toLocalDateTime()
         val today = said.toLocalDate()
         val noDay = expr.named == null && expr.weekday == null && expr.n == null && expr.unit == null && expr.month == null && expr.day == null
-        val day = if (noDay) {
-            if (today.atTime(time).isAfter(said)) today else today.plusDays(1)
-        } else {
-            when (val due = resolveDue(expr, today)) {
-                Due.None, Due.Soon -> return null
-                is Due.On -> due.date
-                is Due.By -> due.date
-                is Due.Window -> due.from
+        fun toCome(d: LocalDate) = d.atTime(time).isAfter(said)
+        val nextDay = if (toCome(today)) today else today.plusDays(1)
+        if (noDay) return at(nextDay, time, zone)
+        // "Around" widens the span a to-do is shown in; the reminder itself is on the day he said.
+        val exact = if (expr.strictness == "around") expr.copy(strictness = null) else expr
+        fun dayFrom(from: LocalDate): LocalDate? = when (val due = resolveDue(exact, from)) {
+            Due.None, Due.Soon -> null
+            is Due.On -> due.date
+            is Due.By -> due.date
+            is Due.Window -> due.from
+        }
+        var day = dayFrom(today) ?: return null
+        if (!toCome(day)) {
+            day = when {
+                expr.named != null -> nextDay
+                expr.weekday != null -> generateSequence(day) { it.plusWeeks(1) }.first(::toCome)
+                expr.n != null -> nextDay
+                expr.year != null -> return null
+                else -> dayFrom(today.plusDays(1)) ?: return null
             }
         }
+        return at(day, time, zone)
+    }
+
+    private fun at(day: LocalDate, time: LocalTime, zone: ZoneId): Long {
         return day.atTime(time).atZone(zone).toInstant().toEpochMilli()
     }
 

@@ -6,7 +6,7 @@ package app.stash.domain
  * log: events are rows in `app_event`, read back with `tools/peek.py events`.
  */
 
-enum class DbgComponent { CAPTURE, EXTRACT, CHECKS, PROJECT, HOOK, WORKER, SPEECH, OUTBOUND, TASK, UPKEEP, REMINDER, PICTURE, SHARE, CAMERA, OFFER, AUDIO, TRANSCRIBE, READING, ASK, BACKUP }
+enum class DbgComponent { CAPTURE, EXTRACT, CHECKS, PROJECT, HOOK, WORKER, SPEECH, OUTBOUND, TASK, UPKEEP, REMINDER, PICTURE, SHARE, CAMERA, OFFER, AUDIO, TRANSCRIBE, READING, ASK, BACKUP, LINK }
 
 enum class DbgCode {
     SAVED, UNDONE, STARTED, OK, FAILED, GAVE_UP, SKIPPED, DOWNGRADED, WRITTEN, THREW, RESCHEDULED, STORE_UNAVAILABLE,
@@ -77,6 +77,13 @@ enum class DbgCode {
      * consistency check after a restore still found n1 things. Never the recovery code, the folder or a file name.
      */
     RESTORED, REPAIR_LEFT,
+
+    /**
+     * Card 47 (component LINK, refId = the record that carries the link, n1 = the LinkKind ordinal): a link was carried
+     * out, or its earlier record was Private or gone and the link was taken off. A link that became a question is ASKED;
+     * an answer of the owner's is ANSWERED (n2 = the LinkState ordinal it went to).
+     */
+    APPLIED, UNLINKED, ANSWERED,
 }
 
 /** Where events go. The phone's implementation writes `app_event`; tests use a list. */

@@ -42,6 +42,7 @@ import app.stash.model.hosted.GatedPoster
 import app.stash.model.hosted.UrlConnectionPoster
 import app.stash.model.rules.RulesExtractor
 import app.stash.pipeline.AfterProjection
+import app.stash.pipeline.FilingHook
 import app.stash.pipeline.ExtractionPipeline
 import app.stash.pipeline.ExtractionScheduler
 import app.stash.pipeline.ForceList
@@ -286,6 +287,9 @@ class Repository(
         )
     }
     val tasks = TaskRepository(db, clock, { settings?.lifetimes ?: app.stash.domain.TaskLifetimes() }, changed = onTasksChanged)
+
+    /** Card 47: what a note did to an earlier one, and the owner's answers to it. */
+    val changes = ChangesRepository(db, clock, { settings?.lifetimes ?: app.stash.domain.TaskLifetimes() }, changed = onTasksChanged)
 
     /** Card 07: read-only queries over readings. Card 08's tools call these. */
     val readings = ReadingRepository(db)
@@ -555,6 +559,8 @@ class Container(private val app: Application) {
         afterProjection.add(
             TaskHook(::store, { settings.closeSetting }, lifetimes = { settings.lifetimes }, changed = { reminders.replanSoon() }),
         )
+        // Card 47: what a filed note's link did, or a question about it. After TaskHook, which closes the to-do.
+        afterProjection.add(FilingHook(::store, lifetimes = { settings.lifetimes }, changed = { reminders.replanSoon() }))
         // Card 07: a reading far from the usual, or in another unit than before, is flagged (never changed).
         afterProjection.add(ReadingHook(::store))
         // Card 06: a new task has a first nudge; plan the reminders again.

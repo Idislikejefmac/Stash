@@ -232,7 +232,7 @@ class CaptureRepository(
             // Records that superseded one of these now supersede whatever it superseded, so history chains stay whole.
             for (r in records) db.records().relink(r.id, r.supersedesRecordId, now)
             if (recordIds.isNotEmpty()) {
-                db.records().dropLinksTo(recordIds, now)
+                RecordLinks(db, clock).drop(db.records().linkedTo(recordIds).filter { it.id !in recordIds })
                 db.readings().deleteForRecords(recordIds)
                 db.tasks().deleteForRecords(recordIds)
                 db.whereabouts().deleteForRecords(recordIds)
@@ -325,9 +325,9 @@ class RecordRepository(
             val existing = db.records().forCapture(captureId)
             val doomed = existing.filter { !it.pinned }
             val doomedIds = doomed.map { it.id }
+            val linked = if (doomedIds.isEmpty()) emptyList() else db.records().linkedTo(doomedIds).filter { it.id !in doomedIds }
             for (r in doomed) db.records().relink(r.id, r.supersedesRecordId, now)
             if (doomedIds.isNotEmpty()) {
-                db.records().dropLinksTo(doomedIds, now)
                 db.readings().deleteForRecords(doomedIds)
                 db.tasks().deleteForRecords(doomedIds)
                 db.whereabouts().deleteForRecords(doomedIds)
@@ -349,6 +349,7 @@ class RecordRepository(
                 b.readings.forEach { db.readings().insert(it.copy(recordId = rec.id).stamped(clock)) }
                 if (capture.deletedAt == null) index.indexRecord(rec)
             }
+            if (linked.isNotEmpty()) RecordLinks(db, clock).follow(linked, doomed, ids.mapNotNull { db.records().get(it) })
             db.captures().update(
                 capture.copy(extractState = finalState, extractAttempts = attempts ?: capture.extractAttempts).stamped(clock),
             )

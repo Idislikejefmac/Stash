@@ -85,7 +85,7 @@ fun TasksScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
     detail?.let { id ->
         val n = notes.firstOrNull { it.capture.id == id }
         if (n == null) detail = null
-        else CaptureDetailDialog(n, onReadAgain = { vm.readAgain(n) }, onClose = { detail = null })
+        else CaptureDetailDialog(n, onReadAgain = { vm.readAgain(n) }, onClose = { detail = null }, links = linesOnNote(vm, n))
     }
 }
 
@@ -205,6 +205,8 @@ internal fun CaptureDetailDialog(
     n: CaptureWithRecords,
     onReadAgain: () -> Unit,
     onClose: () -> Unit,
+    /** Card 47: lines under an item, by record id. */
+    links: Map<String, List<String>> = emptyMap(),
     /** Something to offer under the words (card 30), when there is anything. */
     offer: @Composable () -> Unit = {},
 ) {
@@ -220,6 +222,7 @@ internal fun CaptureDetailDialog(
                 parts.forEach { r ->
                     val state = r.task?.let { " (" + TaskLabels.stateLabel(it.state, it.snoozedUntil) + ")" }.orEmpty()
                     Text(r.record.kind.name.lowercase().replace('_', ' ') + ": " + r.record.title + state, style = MaterialTheme.typography.bodyMedium)
+                    links[r.record.id].orEmpty().forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
             }
         },

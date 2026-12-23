@@ -32,6 +32,8 @@ import app.stash.ui.pictures.RepositoryPictureHost
 import app.stash.ui.pictures.StoredPictureLoader
 import app.stash.data.TaskEntity
 import app.stash.data.TaskItems
+import app.stash.domain.Change
+import app.stash.domain.ChangeSections
 import app.stash.domain.CloseSetting
 import app.stash.domain.SnoozePreset
 import app.stash.domain.TaskSections
@@ -114,6 +116,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val readingSummaries: StateFlow<List<app.stash.data.MetricSummary>> =
         notes.mapLatest { withContext(Dispatchers.IO) { repo.readings.summaries(includeSensitive = false) } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** "What Stash changed" (card 47). Private notes are neither listed nor counted, as above. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val changes: StateFlow<ChangeSections> =
+        notes.mapLatest { withContext(Dispatchers.IO) { ChangeSections.build(repo.changes.changes(includeSensitive = false), System.currentTimeMillis()) } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, ChangeSections())
+
+    suspend fun undoChange(c: Change): Boolean = withContext(Dispatchers.IO) { repo.changes.undo(c.record.id) }
+    suspend fun answerChange(c: Change, yes: Boolean): Boolean =
+        withContext(Dispatchers.IO) { if (yes) repo.changes.yes(c.record.id) else repo.changes.no(c.record.id) }
+    suspend fun keepChanges(all: List<Change>): Boolean = withContext(Dispatchers.IO) { repo.changes.keep(all.map { it.record.id }) > 0 }
+    suspend fun linesOnNote(captureId: String): Map<String, List<String>> =
+        withContext(Dispatchers.IO) { repo.changes.linesOnNote(captureId, includeSensitive = false) }
 
     /** Every value of one metric, newest first (the plain list, card 07 pass 1). */
     suspend fun metricValues(metricId: String): List<app.stash.domain.ReadingFact> =

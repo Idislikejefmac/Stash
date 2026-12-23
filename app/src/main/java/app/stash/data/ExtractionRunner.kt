@@ -186,6 +186,9 @@ class ExtractionRunner(
                     ),
                 )
             }
+            // Card 47: a link the owner has seen or settled is on a pinned record; reading again never makes it twice.
+            val settled = db.records().forCapture(capture.id).filter { it.pinned && it.linkState != null }.mapNotNull { it.linkRecordId }
+            val related = relatedIds.filterValues { it !in settled }
             val projection = Projector.project(
                 capture, extractionId, checked,
                 ProjectionContext(
@@ -195,7 +198,8 @@ class ExtractionRunner(
                         ItemRecordRef(it.recordId, it.captureId, it.itemSubjectId, it.kind, it.direction, it.copyLabel, it.returnedAt, it.capturedAt)
                     },
                     openTasks = openTaskIds,
-                    today = today, zone = zone, now = now, related = relatedIds,
+                    today = today, zone = zone, now = now, related = related,
+                    relatedTasks = related.values.filter { db.tasks().get(it) != null }.toSet(),
                 ),
             )
             projection.newSubjects.forEach { db.subjects().insert(it) }

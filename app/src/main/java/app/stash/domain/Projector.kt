@@ -4,6 +4,7 @@ import app.stash.data.CaptureEntity
 import app.stash.data.Direction
 import app.stash.data.DueKind
 import app.stash.data.Ids
+import app.stash.data.LinkKind
 import app.stash.data.MetricEntity
 import app.stash.data.ReadingEntity
 import app.stash.data.RecordBundle
@@ -41,6 +42,8 @@ data class ProjectionContext(
     val newId: () -> String = Ids::new,
     /** Card 45: label (`R1`) to the record id it was offered for. Empty until card 46. */
     val related: Map<String, String> = emptyMap(),
+    /** Card 47: the record ids in [related] that are to-dos. */
+    val relatedTasks: Set<String> = emptySet(),
 )
 
 data class ReturnedMark(val loanRecordId: String, val returnedAt: Long)
@@ -132,7 +135,9 @@ object Projector {
                 happenedOn = happened?.toString(), happenedText = r.whenExpr?.said,
                 confidence = r.sure, attention = attention, pinned = false,
                 supersedesRecordId = supersedes,
-                claimsToCloseRecordId = r.closes?.let { ctx.openTasks[it] },
+                claimsToCloseRecordId = r.closes?.let { ctx.openTasks[it] }
+                    // Card 47: finishing an earlier to-do is decided by card 05's rules, as any other claim.
+                    ?: linkedTo?.takeIf { r.link?.kind == LinkKind.FINISHES && it in ctx.relatedTasks },
                 aliases = SubjectResolver.aliasesJson(r.aliases), tags = SubjectResolver.aliasesJson(r.tags),
                 createdAt = ctx.now, updatedAt = ctx.now,
                 topic = r.topic, otherWords = SubjectResolver.aliasesJson(r.otherWords),

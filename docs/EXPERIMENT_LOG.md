@@ -1261,3 +1261,7 @@ Two questions by the owner (content not recorded). First: route LOOP, one model 
 ## 2026-12-23 · Card 43, spoken questions go to the assistant (PC only)
 
 D102. 1245 tests, 0 failed, 2 skipped; scorecard gate passes. The screen now also says when the phone answered by itself and the model was not asked. Installed over the top (`7477857`) after a safety copy (`stash-safety-43`): no crash, integrity ok, version 5, counts unchanged (136, 130, 107). The phone was locked, so the screen was not looked at. Not yet spoken on the phone.
+
+## 2026-12-23 · Filer cards 44 to 47 (PC only)
+
+Cards designed by Fable (44 to 50); 44 to 47 built. 1323 tests, 0 failed, 2 skipped; scorecard gate passes (lead rerun after each card). Database version 6 audited by Fable, reading only: no fault that loses, changes or leaks data; four minor points fixed with card 47. Nothing can send a note for filing (`FilerStaysOffTest`). **Not installed:** the phone has card 43 on database version 5. Nothing sent to the model, no cost.

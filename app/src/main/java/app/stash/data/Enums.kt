@@ -29,6 +29,8 @@ enum class RevisionKind {
     AUDIO_REMOVED, TEXT_REWRITTEN,
     /** Cards 45 and 47: a link to an earlier record was acted on, undone, answered by the owner, or kept as it is. */
     LINK_APPLIED, LINK_UNDONE, LINK_ANSWERED, LINK_KEPT,
+    /** Card 47: the earlier record of a link that had been acted on or asked about is gone (`old` = kind and state). */
+    LINK_DROPPED,
 }
 
 /** Card 45: what a record does to the earlier one it points at. */

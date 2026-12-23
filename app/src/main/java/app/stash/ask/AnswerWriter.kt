@@ -253,9 +253,10 @@ object AnswerWriter {
     }
 
     fun kindWord(kind: String, n: Int): String {
+        if (kind == "SOMEDAY") return if (n == 1) "thing for someday" else "things for someday"
         val one = when (kind) {
             "PLACED" -> "placement"; "LOAN" -> "loan"; "TASK" -> "task"; "READING" -> "reading"; "EVENT" -> "event"
-            "REFERENCE" -> "fact"; "IDEA" -> "idea"; "MUSING" -> "musing"; "OPINION" -> "opinion"; "SOMEDAY" -> "someday"; else -> "other note"
+            "REFERENCE" -> "fact"; "IDEA" -> "idea"; "MUSING" -> "musing"; "OPINION" -> "opinion"; else -> "other note"
         }
         return if (n == 1) one else one + "s"
     }

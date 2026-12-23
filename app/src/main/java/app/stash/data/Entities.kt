@@ -17,7 +17,7 @@ import app.stash.domain.RecordKind
  * `attachment` (docs/cards/16a-attachment-store.md, Migrations.MIGRATION_2_3). Version 4 adds `transcription` and
  * `capture.transcribe_state`, `capture.transcribe_attempts` (docs/cards/26c-recording-store.md, MIGRATION_3_4).
  * Version 5 adds `answer_trace` (docs/cards/08-ask.md E2, MIGRATION_4_5). Version 6 adds five columns to `record` and
- * two to `task` for what the filer returns (docs/cards/45-database-6-and-new-kinds.md, MIGRATION_5_6).
+ * two to `task` for what the filer returns (docs/cards/45-database-version-6.md, MIGRATION_5_6).
  */
 
 /** What he said. Never rewritten except by his own correction (which writes a revision). */

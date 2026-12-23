@@ -228,9 +228,9 @@ interface RecordDao {
     @Query("UPDATE record SET supersedes_record_id = :newId, updated_at = :now WHERE supersedes_record_id = :oldId")
     suspend fun relink(oldId: String, newId: String?, now: Long)
 
-    /** Card 45: records that point at one of [ids] point at nothing (used when those go away). */
-    @Query("UPDATE record SET link_kind = NULL, link_record_id = NULL, link_state = NULL, updated_at = :now WHERE link_record_id IN (:ids)")
-    suspend fun dropLinksTo(ids: List<String>, now: Long)
+    /** Cards 45 and 47: records whose link points at one of [ids] (looked at when those go away). */
+    @Query("SELECT * FROM record WHERE link_record_id IN (:ids)")
+    suspend fun linkedTo(ids: List<String>): List<RecordEntity>
 
     @Query("SELECT supersedes_record_id FROM record WHERE id = :id")
     suspend fun supersedesOf(id: String): String?

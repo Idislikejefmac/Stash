@@ -3,19 +3,19 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-23 13:34, while card 45 was being built (owner away about an hour, asked to carry on).
-2. **Running:** an Opus agent building card 45 (database version 6), uncommitted when it ends. Do not install it without the owner.
-3. **Held for the owner:** push the branch; approve card 10 and card 43 wording; speak the Costco question and the first backup on the phone; a "Copy code" button; a separate switch for filing (card 49).
-4. **Committed since the last handoff:** card 43 (installed), filer cards 44 to 50, card 44.
-5. **Next action:** check card 45 (rerun tests), commit, then card 46.
+1. **Written:** 2026-12-23 14:03, after cards 43 to 47 (owner away about an hour).
+2. **Running:** nothing. Daemons ended; phone disconnected.
+3. **Held for the owner:** install cards 44 to 47 (database version 6; safety copy `stash-safety-45` first); push; approve wording of cards 10, 43 and 47; a separate off-by-default switch for filing (card 49); speak the Costco question; first backup; a "Copy code" button.
+4. **Committed since the last handoff:** cards 43 (installed), 44, 45, 46, 47 and the filer cards.
+5. **Next action:** owner phone checks and the version 6 install; then cards 48 to 50.
 6. **Only this session knows:** nothing.
 
 ## Where things stand
 
 | | State on 2026-12-23 |
 | --- | --- |
-| Branch | `card-26h`; newest code is card 42 (the assistant, reading only). Nothing has been pushed. |
-| Unit tests | 1245 run, 0 failed, 2 skipped (lead rerun); scorecard gate passes, marks unchanged. |
+| Branch | `card-26h`; newest code is card 47 (filer, not installed; the phone has card 43). Nothing has been pushed. |
+| Unit tests | 1323 run, 0 failed, 2 skipped (lead rerun); scorecard gate passes, marks unchanged. |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
 | On the phone | `fc8a584` (card 42 and card 10 pass 1), installed over the top 2026-12-23: opens, no crash, integrity ok, version 5, same counts before and after (136, 130, 107). Key `Stash phone` saved by the owner, expires 2027-01-22. Latest safety copy: `C:\jeffsource\stash-safety-10` |
 | Checked on the phone | Cards 28, 29 and 31 with typed notes and questions, 2026-11-24: they behave as built; three noise problems found (`EXPERIMENT_LOG.md`, "Cards 28, 29 and 31: phone check"). Not checked: spoken questions, source-line tap, largest text, card 30's offer |
@@ -31,10 +31,15 @@ Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replac
 4. Step 2, the filer (database version 6): card to be written. Then actions, then one-button capture.
 5. Still unchecked: the three noise fixes installed 2026-11-25.
 
+## Filer (cards 44 to 50)
+- 44 to 47 built, 48 to 50 not. Card 49 (switch and wording) must not be installed before the owner reads its wording; nothing sends notes for filing until then.
+- Before card 49 goes on: run the scorecard with topics filled (the topic names "home" and "work" may match ordinary words); `PRIVACY.md` must list topics as sent; a reminder time with no day is never nudged.
+- "When did I last", "did I", notes on a date, "about" and readings can still quote a corrected note as current (card 47).
+
 ## Open questions and reviews for the owner
 - Card 42 wording "your chat subscription does not cover this" is out of date: Max and Ultra plans include monthly API credit.
 - Card 10: approve its wording; whether to add a "Copy code" button.
-- Card 42: spoken questions are answered by the phone alone until card 43 (D102). Dates written in digits inside a note are blanked as long numbers.
+- Card 42: dates written in digits inside a note are blanked as long numbers.
 - Card 42's new wording: listed in its "What was built" section.
 - New wording to approve, listed in each card's "What was built, and what differs": cards 29, 30 and 31; the OWNER REVIEW sentences of cards 23 and 26k.
 - Card 31 blanks **prices** of six or more digits too, following D90 where the card text kept an exception. Allowing prices is a small change.

@@ -30,7 +30,7 @@ object SearchDocs {
         topic: String? = null,
     ): String = (
         listOf(title, quote) + jsonList(aliasesJson) + jsonList(tagsJson) + listOfNotNull(subjectName) + metricLabels +
-            jsonList(otherWordsJson) + listOfNotNull(Topics.plainName(topic))
+            jsonList(otherWordsJson) + listOfNotNull(Topics.indexName(topic))
         )
         .filter { it.isNotBlank() }
         .joinToString(" ")
