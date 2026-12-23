@@ -1,6 +1,7 @@
 package app.stash.model
 
 import app.stash.domain.FilerShape
+import app.stash.domain.NameKind
 import app.stash.domain.Topics
 
 /**
@@ -8,7 +9,7 @@ import app.stash.domain.Topics
  * it when the text changes.
  */
 object FilerScript {
-    const val VERSION = "f1"
+    const val VERSION = "f2"
 
     val INSTRUCTION: String = """
         You file one note that the user of a personal voice-notes app has just said to their phone. You are given JSON:
@@ -33,15 +34,31 @@ object FilerScript {
         - tags: a few short lower-case labels.
         - people: the people named in the note that this item is about. place, thing and where: as said in the note.
           thing is the object or subject; where is the spot it was put, with its preposition. Leave each "" when the
-          note does not say it. Never add a name or place that the note does not say.
+          note does not say it. Never add a name or place that the note does not say, not even one a related item says.
+          When they correct a place, place is the right one, not the one they take back.
+        - things: every thing the item names (goods, food, tools, papers), in the order said, thing included, at most
+          ${FilerShape.MAX_THINGS}. Speech has no commas: "milk eggs and dog food" is three things. name is as said in the
+          note, without "some" or "a". Not people, not places, and not words like "it" or "stuff". An empty list when
+          there are none.
+        - kinds: what a thing is, at most ${NameKind.MAX}, the main one first. Only when you know what it is: an empty list
+          rather than a guess.
+        - place_kinds: what the place is, in the same way; an empty list when place is "" or you do not know it. store is
+          for a shop whose sort you do not know; general_store sells everything, online too; restaurant is also a cafe,
+          bar or takeaway; service is a bank, post office, garage or gym; travel is a hotel, airport or station.
+        - act: what was done: bought, ate_or_drank, took (a medicine), visited or paid. Only on happened, for something
+          that was done, or on to_do and reminder, for something that is to be done. Otherwise none; and always none for
+          something that was not done ("I didn't get the milk").
+        - now: true only on happened, when they speak as being there or as having just done it ("I am at", "just picked
+          up", "I'm getting"). false for anything earlier, for a plan, and when they say when it was.
         - direction: for a loan, lent, borrowed or returned; otherwise null.
         - readings: for a measurement, one entry for each value: metric, value as said, number when it is one, unit.
           Otherwise an empty list.
-        - when: what they said about time, never a date you worked out; null when they said nothing. said is their words.
-          named is one of today, tonight, tomorrow, yesterday, this_weekend, next_weekend, this_week, next_week,
-          end_of_month, soon, someday, or "". weekday is mon to sun or "". which is this, next, last or "". n and unit
-          (day, week, month) are for "in 3 days". month, day and year only when they said them, else null. strictness is
-          on, by, around or "". time is HH:mm on a 24-hour clock when they said a time of day, else "".
+        - when: what they said about time, never a date you worked out; null when they said nothing, or
+          only a word such as "now" or "just". said is their words. named is one of today, tonight, tomorrow, yesterday,
+          this_weekend, next_weekend, this_week, next_week, end_of_month, soon, someday, or "". weekday is mon to sun or
+          "". which is this, next, last or "". n and unit (day, week, month) are for "in 3 days" or "3 days ago"; "last
+          week" is which last and unit week, with n null. month, day and year only when they said them, else null.
+          strictness is on, by, around or "". time is HH:mm on a 24-hour clock when they said a time of day, else "".
         - other_words: up to 8 words they might search with later that the note does not use.
         - link: only to a numbered related item that this item is clearly about, else null. to is its n. kind is
           finishes only when the note says the thing was done; corrects when it replaces what the earlier item said;

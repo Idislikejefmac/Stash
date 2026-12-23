@@ -1,5 +1,6 @@
 package app.stash.domain
 
+import app.stash.data.Act
 import app.stash.data.Confidence
 import app.stash.data.Direction
 import app.stash.data.LinkKind
@@ -10,7 +11,7 @@ import org.json.JSONObject
 
 /*
  * Extraction schema version 2 (docs/cards/03-extraction-core.md; card 45 added topic, other_words, remind and link, all
- * of which may be absent, so version 1 reads as it did). The rules extractor and (card 04) the hosted
+ * of which may be absent, so version 1 reads as it did; card 52 added act, things, place_kinds and now the same way). The rules extractor and (card 04) the hosted
  * model both produce this shape. Pure Kotlin plus org.json; no Android classes.
  */
 
@@ -47,6 +48,9 @@ data class ExtractedReading(
 
 /** Card 45: what a record does to an earlier one. [to] is the label it was offered under, `R1` to `R10`. */
 data class ExtractedLink(val kind: LinkKind, val to: String)
+
+/** Card 52: a thing an item names, as said, and what it is (kinds of things only, the main one first). */
+data class ExtractedThing(val name: String, val kinds: List<NameKind> = emptyList())
 
 data class ExtractedRecord(
     val kind: RecordKind,
@@ -85,6 +89,14 @@ data class ExtractedRecord(
     /** Card 45. Task: he asked to be reminded. */
     val remind: Boolean? = null,
     val link: ExtractedLink? = null,
+    /** Card 52: what was done (or, on a task, is to be done). */
+    val act: Act? = null,
+    /** Card 52: every thing it names, in the order said. */
+    val things: List<ExtractedThing> = emptyList(),
+    /** Card 52: what [place] or [atPlace] is. */
+    val placeKinds: List<NameKind> = emptyList(),
+    /** Card 52: he spoke as being there or having just done it. Null: the extractor does not say, so nobody has filed this fully. */
+    val now: Boolean? = null,
 )
 
 /** A record after [ExtractionChecks]: the same record or its downgrade, and why. */
@@ -152,7 +164,13 @@ object ExtractionJson {
         put("other_words", JSONArray(r.otherWords))
         put("remind", r.remind ?: JSONObject.NULL)
         put("link", r.link?.let { JSONObject().put("kind", it.kind.name.lowercase()).put("to", it.to) } ?: JSONObject.NULL)
+        put("act", r.act?.name?.lowercase() ?: JSONObject.NULL)
+        put("things", JSONArray().also { a -> for (t in r.things) a.put(JSONObject().put("name", t.name).put("kinds", kinds(t.kinds))) })
+        put("place_kinds", kinds(r.placeKinds))
+        put("now", r.now ?: JSONObject.NULL)
     }
+
+    private fun kinds(list: List<NameKind>) = JSONArray(list.map { it.replyName })
 
     private fun dateExpr(d: DateExpr): JSONObject = JSONObject().apply {
         put("said", d.said)
@@ -184,6 +202,15 @@ object ExtractionJson {
                 val metric = str(ro, "metric") ?: return null
                 val value = str(ro, "value") ?: return null
                 readings += ExtractedReading(metric, value, num(ro, "number"), str(ro, "unit"))
+            }
+        }
+        val things = mutableListOf<ExtractedThing>()
+        val thingsArr = o.opt("things")
+        if (thingsArr != null && thingsArr != JSONObject.NULL) {
+            val a = thingsArr as? JSONArray ?: return null
+            for (i in 0 until a.length()) {
+                val t = a.optJSONObject(i) ?: return null
+                things += ExtractedThing(str(t, "name") ?: return null, NameKind.ofReply(strings(t, "kinds") ?: return null))
             }
         }
         val when_ = o.opt("when")
@@ -220,6 +247,10 @@ object ExtractionJson {
             otherWords = strings(o, "other_words") ?: return null,
             remind = bool(o, "remind"),
             link = (o.opt("link") as? JSONObject)?.let(::linkOf),
+            act = str(o, "act")?.let { a -> Act.entries.firstOrNull { it.name.equals(a, true) } },
+            things = things,
+            placeKinds = NameKind.ofReply(strings(o, "place_kinds") ?: return null),
+            now = bool(o, "now"),
         )
     }
 

@@ -11,7 +11,7 @@ import app.stash.domain.SearchDocs
  * What card 08's lookups read, over the database (docs/STORAGE.md rule 1: the lookups never touch a DAO). Read-only.
  *
  * Privacy: with `includeSensitive = false` a row is left out when its capture is Private or when any subject it names
- * (its subject, item, person or place) is Private. No app gate exists yet (card 02), so the app passes false
+ * (its subject, item, person, place or things) is Private. No app gate exists yet (card 02), so the app passes false
  * everywhere; [privateNotesForCounting] is the one door to Private rows, and its callers only count them or leave them out by id.
  */
 class AskRepository(
@@ -32,6 +32,7 @@ class AskRepository(
     private suspend fun rows(): List<Pair<NoteRow, Boolean>> {
         val captures = db.captures().live()
         val subjects = db.subjects().all().associateBy { it.id }
+        val rule = PrivateRule.load(db)
         val pictures = db.attachments().pictureCounts().associate { it.captureId to it.count }
         val pictureWords = db.attachments().allOcrTexts().groupBy({ it.captureId }, { it.text })
         // A live record that another live record supersedes is history.
@@ -56,13 +57,12 @@ class AskRepository(
                 val item = w?.itemSubjectId?.let { subjects[it] }
                 val person = w?.personSubjectId?.let { subjects[it] }
                 val place = rec.placeSubjectId?.let { subjects[it] }
-                val atPlace = r.task?.atPlaceSubjectId?.let { subjects[it] }
-                val private = cap.sensitive || listOf(subject, item, person, place, atPlace).any { it?.sensitive == true }
+                val private = cap.sensitive || rule.names(r)
                 out += NoteRow(
                     recordId = rec.id, captureId = cap.id, kind = rec.kind, title = rec.title, quote = rec.quote,
                     captureText = cap.text, capturedAt = cap.createdAt,
                     subjectId = rec.subjectId, subjectName = subject?.name, subjectAliases = SearchDocs.jsonList(subject?.aliases),
-                    place = rec.placeText?.takeIf { it.isNotBlank() } ?: place?.name,
+                    place = rec.placeText?.takeIf { it.isNotBlank() } ?: place?.name?.takeUnless { rec.placeFrom?.guessed == true },
                     itemSubjectId = w?.itemSubjectId, itemText = w?.itemText,
                     itemNames = listOfNotNull(item?.name) + SearchDocs.jsonList(item?.aliases),
                     whereText = w?.whereText, personText = w?.personText ?: person?.name, direction = w?.direction,
@@ -82,10 +82,8 @@ class AskRepository(
         index.search(words).flatMap { listOf(it.docId, it.captureId) }.toSet()
 
     override suspend fun tasks(includeSensitive: Boolean): List<TaskItem> {
-        val subjects = db.subjects().all().filter { it.sensitive }.map { it.id }.toSet()
-        return TaskItems.from(db.captures().live(), includeSensitive).filter { i ->
-            includeSensitive || (i.record.subjectId !in subjects && i.task.atPlaceSubjectId !in subjects && i.record.placeSubjectId !in subjects)
-        }
+        val rule = PrivateRule.load(db)
+        return TaskItems.from(db.captures().live(), includeSensitive).filter { includeSensitive || !rule.names(it.record, it.task, null) }
     }
 
     override suspend fun readingCatalog(includeSensitive: Boolean): ReadingCatalog = readings.catalog(includeSensitive)
@@ -95,4 +93,18 @@ class AskRepository(
 
     override suspend fun latestSession(subjectId: String, includeSensitive: Boolean): ReadingSession? =
         readings.latestSession(subjectId, includeSensitive)
+}
+
+/** Whether a record names a Private subject in any of its parts, its things (card 52) included. One rule for whatever hides them. */
+internal class PrivateRule private constructor(private val subjects: Set<String>, private val byThing: Set<String>) {
+    fun names(r: RecordWithParts): Boolean = names(r.record, r.task, r.whereabouts)
+
+    fun names(r: RecordEntity, task: TaskEntity?, w: WhereaboutsEntity?): Boolean =
+        r.id in byThing || listOf(r.subjectId, r.placeSubjectId, task?.atPlaceSubjectId, w?.itemSubjectId, w?.personSubjectId).any { it in subjects }
+
+    companion object {
+        suspend fun load(db: StashDatabase) = PrivateRule(
+            db.subjects().all().filter { it.sensitive }.map { it.id }.toSet(), db.recordThings().recordIdsNamingPrivate().toSet(),
+        )
+    }
 }

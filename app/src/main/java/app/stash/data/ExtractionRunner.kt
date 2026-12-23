@@ -203,6 +203,7 @@ class ExtractionRunner(
                 ),
             )
             projection.newSubjects.forEach { db.subjects().insert(it) }
+            projection.changedSubjects.forEach { db.subjects().update(it) }
             projection.newMetrics.forEach { db.metrics().insert(it) }
             val written = records.replaceRecordsFor(capture.id, extraction, projection.bundles, finalState, attemptsAfter)
             projection.olderToPin.forEach { db.records().pinBySystem(it, now) }
@@ -288,11 +289,11 @@ class ExtractionRunner(
             val openTasks = note.tasks.filter { it.task.state == TaskState.OPEN || it.task.state == TaskState.SNOOZED }
                 .map { it.record.id }.toSet()
             note.rows.filter { it.recordId != null && it.kind != null && !it.superseded }.map { r ->
-                RelatedCandidate(r.recordId!!, note.captureId, r.kind!!, note.day, note.at, r.recordId in openTasks, r.title, r.quote)
+                RelatedCandidate(r.recordId!!, note.captureId, r.kind!!, note.day, note.at, r.recordId in openTasks, r.title, r.quote, hasPlace = r.place != null)
             }
         }
         val picked = if (candidates.isEmpty()) emptyList()
-        else RelatedPicker.pick(capture.text, candidates, lookups.matching(capture.text))
+        else RelatedPicker.pick(capture.text, candidates, lookups.matching(capture.text), capture.createdAt)
         val labelled = picked.mapIndexed { i, c -> "R${i + 1}" to c }
         val context = base.copy(
             // A word of the list that is a Private subject's name stays on the phone too.

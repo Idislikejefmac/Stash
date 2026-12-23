@@ -9,6 +9,8 @@ import app.stash.domain.DbgCode
 import app.stash.domain.DbgComponent
 import app.stash.domain.LinkRules
 import app.stash.domain.LinkTarget
+import app.stash.domain.RecordKind
+import app.stash.domain.RelatedPicker
 import app.stash.domain.TaskLifetimes
 import app.stash.domain.TaskRules
 import app.stash.domain.Titles
@@ -28,6 +30,7 @@ class ChangesRepository(
     private val changed: () -> Unit = {},
 ) {
     private val revisions = RevisionWriter(db, clock)
+    private val links = RecordLinks(db, clock)
 
     /** Without its own `changed`: it works inside a transaction here, and [changed] is called after that. */
     private val tasks = TaskRepository(db, clock, lifetimes, zone)
@@ -49,13 +52,17 @@ class ChangesRepository(
         val target = r.linkRecordId ?: return@withTransaction
         edit(recordId) { it.copy(linkState = LinkState.APPLIED, pinned = true, supersedesRecordId = if (r.linkKind == LinkKind.CORRECTS) target else it.supersedesRecordId) }
         edit(target) { it.copy(pinned = true) }
+        if (r.linkKind == LinkKind.CORRECTS) links.takeUnsaid(recordId, target)
         revisions.write(RevisionKind.LINK_APPLIED, captureId = r.captureId, recordId = target, new = recordId)
     }
 
     /** An unclear case: nothing changes but that it is listed. */
     suspend fun ask(recordId: String) = db.withTransaction { edit(recordId) { it.copy(linkState = LinkState.ASKED) } }
 
-    suspend fun unlink(recordId: String) = db.withTransaction { edit(recordId) { it.copy(linkKind = null, linkRecordId = null, linkState = null) } }
+    /** Card 52: an item that adds to one of the last hours, and names no place, was probably where that one was. */
+    suspend fun carryPlace(recordId: String) = db.withTransaction { links.carryPlace(recordId) }
+
+    suspend fun unlink(recordId: String) = db.withTransaction { links.putBack(recordId); edit(recordId) { it.copy(linkKind = null, linkRecordId = null, linkState = null) } }
 
     // ---------------------------------------------------------------- what the owner does
 
@@ -66,6 +73,7 @@ class ChangesRepository(
             LinkKind.FINISHES -> if (LinkRules.closedBy(task, r.id)) tasks.reopen(target.id)
             else -> {
                 if (r.supersedesRecordId == target.id) edit(r.id) { it.copy(supersedesRecordId = null) }
+                links.putBack(r.id)
                 if (task?.state == TaskState.DROPPED && droppedByAnswer(r, target)) tasks.reopen(target.id)
             }
         }
@@ -78,6 +86,7 @@ class ChangesRepository(
             LinkState.ASKED.name
         } else {
             edit(r.id) { it.copy(supersedesRecordId = target.id) }
+            links.takeUnsaid(r.id, target.id)
             unfold(r, target)
             if (db.tasks().get(target.id)?.let(TaskRules::isOpenOrSnoozed) == true) {
                 tasks.drop(target.id)
@@ -198,8 +207,80 @@ class ChangesRepository(
     }
 }
 
-/** Keeping links whole when the record they point at goes away. Call inside the transaction that removes it. */
+/**
+ * What a record has from the one it points at (card 52), and keeping links whole when that one goes away. Call inside the
+ * transaction that makes or removes the link.
+ */
 internal class RecordLinks(private val db: StashDatabase, private val clock: Clock) {
+    private val things = RecordThings(db, clock)
+
+    /**
+     * `ADDS_TO`: the earlier record's place, marked `EARLIER_NOTE`, when [recordId] names none. Only a place he said
+     * himself is carried (never a carried one), only for [CARRY_MS] (D103), and neither to nor from a to-do: where he
+     * means to do something is not where he was. The words stay empty, since this note does not say it.
+     */
+    suspend fun carryPlace(recordId: String) {
+        val r = db.records().get(recordId)?.takeIf { it.linkKind == LinkKind.ADDS_TO && it.kind != RecordKind.TASK } ?: return
+        if (r.placeSubjectId != null || r.placeText != null || r.placeFrom != null) return
+        val place = r.linkRecordId?.let { db.records().get(it) }?.let { from ->
+            val gap = (db.captures().get(r.captureId)?.createdAt ?: return) - (db.captures().get(from.captureId)?.createdAt ?: return)
+            saidPlace(from).takeIf { gap in 0..CARRY_MS }
+        } ?: return
+        db.records().update(r.copy(placeSubjectId = place, placeFrom = PlaceFrom.EARLIER_NOTE).stamped(clock))
+    }
+
+    private fun saidPlace(r: RecordEntity): String? = r.placeSubjectId.takeIf { r.kind != RecordKind.TASK && r.placeFrom?.guessed != true }
+
+    /**
+     * `CORRECTS`, once carried out: the things and the act of [targetId] when [recordId] names no thing ("No, that was
+     * Sprouts"), and its day when the correction says no time, since it may be made days later. An act belongs to its
+     * kind (bought, or to buy), so it is taken only from the same one. A revision says what was taken.
+     */
+    suspend fun takeUnsaid(recordId: String, targetId: String) {
+        val r = db.records().get(recordId) ?: return
+        val from = db.records().get(targetId) ?: return
+        val theirs = things.of(targetId)
+        val namesNone = things.of(recordId).isEmpty()
+        val takeThings = namesNone && theirs.isNotEmpty()
+        val takeAct = namesNone && r.act == null && from.act != null && r.kind == from.kind
+        val takeDay = r.day != null && from.day != null && r.day != from.day && r.happenedText == null && r.saidNow != true
+        val taken = listOfNotNull(THINGS.takeIf { takeThings }, ACT.takeIf { takeAct }, "$DAY${r.day}".takeIf { takeDay })
+        if (taken.isEmpty()) return
+        if (takeThings) things.replace(recordId, theirs)
+        db.records().update(
+            r.copy(
+                act = if (takeAct) from.act else r.act,
+                day = if (takeDay) from.day else r.day,
+                placeFrom = if (takeThings || takeAct) r.placeFrom ?: PlaceFrom.CORRECTED else r.placeFrom,
+            ).stamped(clock),
+        )
+        RevisionWriter(db, clock).write(RevisionKind.LINK_COPIED, captureId = r.captureId, recordId = recordId, old = taken.joinToString(" "), new = targetId)
+    }
+
+    /** The link is undone or comes off: what [carryPlace] or [takeUnsaid] gave the record goes with it. */
+    suspend fun putBack(recordId: String) {
+        val r = db.records().get(recordId) ?: return
+        when (r.linkKind) {
+            LinkKind.ADDS_TO -> if (r.placeFrom == PlaceFrom.EARLIER_NOTE) {
+                db.records().update(r.copy(placeSubjectId = null, placeFrom = null).stamped(clock))
+            }
+            LinkKind.CORRECTS -> {
+                val taken = db.revisions().forCapture(r.captureId)
+                    .lastOrNull { it.what == RevisionKind.LINK_COPIED && it.recordId == r.id && it.newValue == r.linkRecordId }
+                    ?.oldValue?.split(' ') ?: return
+                if (THINGS in taken) things.replace(r.id, emptyList())
+                val day = taken.firstOrNull { it.startsWith(DAY) }?.removePrefix(DAY)?.toLongOrNull()
+                db.records().update(
+                    r.copy(
+                        act = r.act.takeUnless { ACT in taken }, day = day ?: r.day,
+                        placeFrom = r.placeFrom.takeUnless { it == PlaceFrom.CORRECTED },
+                    ).stamped(clock),
+                )
+            }
+            else -> Unit
+        }
+    }
+
     /**
      * The older note was read again: [gone] are its records that were removed, [new] those written instead. A link follows
      * to the one new record of the same kind and title; without one it is dropped. (What was carried out or answered is
@@ -212,8 +293,12 @@ internal class RecordLinks(private val db: StashDatabase, private val clock: Clo
             val old = gone.first { it.id == r.linkRecordId }
             val now = new.filter { it.kind == old.kind && Titles.norm(it.title) == Titles.norm(old.title) }.singleOrNull()
             if (now == null) { lost += r; continue }
+            // The earlier note may name another place now, or none.
+            val carried = r.linkKind == LinkKind.ADDS_TO && r.placeFrom == PlaceFrom.EARLIER_NOTE
+            val place = if (carried) saidPlace(now) else r.placeSubjectId
             db.records().update(
                 r.copy(
+                    placeSubjectId = place, placeFrom = r.placeFrom.takeUnless { carried && place == null },
                     linkRecordId = now.id,
                     claimsToCloseRecordId = if (r.claimsToCloseRecordId == old.id) now.id else r.claimsToCloseRecordId,
                     attention = r.attention?.let { a -> MARKS.firstOrNull { a == it + old.id }?.plus(now.id) ?: a },
@@ -225,7 +310,9 @@ internal class RecordLinks(private val db: StashDatabase, private val clock: Clo
 
     /** The link comes off, with card 05's mark for the same record. One that had been acted on or asked leaves a revision. */
     suspend fun drop(linked: List<RecordEntity>) {
-        for (r in linked.mapNotNull { db.records().get(it.id) }) {
+        for (id in linked.map { it.id }) {
+            putBack(id)
+            val r = db.records().get(id) ?: continue
             val state = r.linkState
             if (state != null) {
                 RevisionWriter(db, clock).write(RevisionKind.LINK_DROPPED, captureId = r.captureId, recordId = r.id, old = "${r.linkKind}:$state")
@@ -240,7 +327,12 @@ internal class RecordLinks(private val db: StashDatabase, private val clock: Clo
         }
     }
 
-    private companion object {
-        val MARKS = listOf(Attention.DID_THIS_FINISH_PREFIX, Attention.DUPLICATE_OF_PREFIX, Attention.SAME_AS_TASK_PREFIX)
+    companion object {
+        /** How long after a note its place may still be where he is (D103). */
+        const val CARRY_MS = RelatedPicker.RECENT_MS
+        private const val THINGS = "THINGS"
+        private const val ACT = "ACT"
+        private const val DAY = "DAY:"
+        private val MARKS = listOf(Attention.DID_THIS_FINISH_PREFIX, Attention.DUPLICATE_OF_PREFIX, Attention.SAME_AS_TASK_PREFIX)
     }
 }

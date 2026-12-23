@@ -55,7 +55,7 @@ class AnthropicFilerTest {
     private fun item(quote: String, type: String = "to_do", link: String = "null", extra: JSONObject.() -> Unit = {}) = JSONObject(
         """{"type":"$type","title":"Return the ladder","quote":${JSONObject.quote(quote)},"topic":"home","tags":[],"people":["Priya"],
            "place":"","thing":"ladder","where":"","direction":null,"when":null,"readings":[],"other_words":["steps"],
-           "link":$link,"sure":"high"}""",
+           "link":$link,"sure":"high","act":"none","things":[],"place_kinds":[],"now":false}""",
     ).apply(extra)
 
     private fun message(stop: String, text: String) = HttpReply(

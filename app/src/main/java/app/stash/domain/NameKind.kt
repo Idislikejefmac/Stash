@@ -49,8 +49,15 @@ enum class NameKind(val of: Of, val parent: NameKind? = null) {
     /** This kind and those under it: a question about a store counts every sort of store. */
     fun withChildren(): Set<NameKind> = entries.filterTo(linkedSetOf(this)) { it.parent == this }
 
+    /** How a reply of the filer writes it (card 52). */
+    val replyName: String get() = name.lowercase()
+
     companion object {
         const val MAX = 3
+
+        /** Kinds as a reply writes them. One this app does not know is left out. */
+        fun ofReply(names: List<String>): List<NameKind> =
+            names.mapNotNull { n -> entries.firstOrNull { it.replyName.equals(n.trim(), true) } }
 
         /** The stored form: no repeats, at most [MAX], the order kept. */
         fun toJson(kinds: List<NameKind>): String = JSONArray(kinds.distinct().take(MAX).map { it.name }).toString()

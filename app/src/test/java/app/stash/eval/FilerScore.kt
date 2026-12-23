@@ -6,6 +6,7 @@ import app.stash.TestSupport
 import app.stash.data.CaptureSource
 import app.stash.data.ExtractionStatus
 import app.stash.data.Store
+import app.stash.domain.CloseSetting
 import app.stash.domain.MemorySpendStore
 import app.stash.domain.ModelUsage
 import app.stash.domain.OutboundGate
@@ -17,6 +18,8 @@ import app.stash.model.hosted.anthropic.AnthropicApi
 import app.stash.model.hosted.anthropic.AnthropicFiler
 import app.stash.model.rules.RulesExtractor
 import app.stash.pipeline.ExtractionPipeline
+import app.stash.pipeline.FilingHook
+import app.stash.pipeline.TaskHook
 import app.stash.capture.Inbound
 import app.stash.capture.InboundSink
 import kotlinx.coroutines.runBlocking
@@ -35,14 +38,18 @@ import kotlin.system.exitProcess
  * corpus's invented notes to Anthropic and costs money. No question is read, and no held-out or Private note.
  */
 object FilerScore {
-    data class Options(val cases: Int = 20, val maxCents: Int = 10, val replay: File? = null) {
+    /** [set]: `corpus`, or `kinds` for card 52's sentences with their expected results ([KindsScore]), all of them unless [cases] says. */
+    data class Options(val cases: Int = 20, val maxCents: Int = 10, val replay: File? = null, val set: String = "corpus") {
         companion object {
             fun parse(args: Array<String>): Options {
                 val m = args.associate { a -> a.substringBefore('=') to a.substringAfter('=', "") }
-                val unknown = m.keys - setOf("cases", "maxCents", "replay")
+                val unknown = m.keys - setOf("cases", "maxCents", "replay", "set")
                 require(unknown.isEmpty()) { "unknown option $unknown" }
                 val d = Options()
-                return Options(m["cases"]?.toInt() ?: d.cases, m["maxCents"]?.toInt() ?: d.maxCents, m["replay"]?.let(::File))
+                val set = m["set"] ?: d.set
+                require(set in setOf("corpus", "kinds")) { "unknown set $set" }
+                val cases = m["cases"]?.toInt() ?: if (set == "kinds") Int.MAX_VALUE else d.cases
+                return Options(cases, m["maxCents"]?.toInt() ?: d.maxCents, m["replay"]?.let(::File), set)
             }
         }
     }
@@ -50,7 +57,7 @@ object FilerScore {
     private const val DAY_MS = 86_400_000.0
 
     /** Files the first [Options.cases] notes and stops early at [Options.maxCents]. Returns how many were filed by the model. */
-    fun run(notes: List<EvalCorpus.Note>, o: Options, poster: HttpPoster, key: String, asking: (String) -> Unit, say: (String) -> Unit): Int = runBlocking {
+    fun run(notes: List<EvalCorpus.Note>, o: Options, poster: HttpPoster, key: String, asking: (String) -> Unit, filedAs: (KindsScore.Filed) -> Unit = {}, say: (String) -> Unit): Int = runBlocking {
         val db = TestSupport.memoryDb()
         try {
             val clock = FakeClock()
@@ -62,6 +69,13 @@ object FilerScore {
             val pipeline = ExtractionPipeline(
                 store = { Store.Ready(db) }, rules = RulesExtractor(), hostedExtractor = { filer }, hostedOn = { true },
                 hasKey = { true }, networkAvailable = { true }, clock = clock, zone = { ZoneOffset.UTC }, canSpend = { !spend.atLimit() },
+                // As the app does it, so that a place is carried and a correction carried out.
+                hooks = {
+                    listOf(
+                        TaskHook({ Store.Ready(db) }, { CloseSetting.WHEN_SURE }, clock, zone = { ZoneOffset.UTC }),
+                        FilingHook({ Store.Ready(db) }, clock, zone = { ZoneOffset.UTC }),
+                    )
+                },
             )
             fun dollars(nanos: Long) = "$" + "%.5f".format(java.util.Locale.ROOT, nanos / 1e9)
             val chosen = notes.filter { !it.heldOut && it.privacy == "no" }.take(o.cases).sortedByDescending { it.daysAgo }
@@ -83,8 +97,12 @@ object FilerScore {
                 val who = if (filed) "model" else "phone" + runs.firstOrNull { it.status == ExtractionStatus.FAILED }?.error?.let { ", after the model: $it" }.orEmpty()
                 say("${n.id} ($who; ${here.prompt} in, ${here.output} out, ${dollars(AnthropicApi.PRICES.cost(here))}) ${n.text}")
                 for (r in db.records().forCapture(c.id)) {
+                    val things = db.recordThings().forRecord(r.id).mapNotNull { db.subjects().nameOf(it.subjectId) }
+                    val place = (r.placeSubjectId ?: db.tasks().get(r.id)?.atPlaceSubjectId)?.let { db.subjects().nameOf(it) }
                     say("    ${r.kind.name.lowercase()} | ${r.title} | topic ${r.topic ?: "-"} | ${r.linkKind?.let { "link " + it.name.lowercase() } ?: "no link"} | ${r.confidence.name.lowercase()}")
+                    say("        act ${r.act?.name?.lowercase() ?: "-"} | place ${place ?: "-"}${r.placeFrom?.let { " (" + it.name.lowercase() + ")" }.orEmpty()} | things ${things.joinToString()} | day ${r.day?.let { java.time.LocalDate.ofEpochDay(it) } ?: "-"} | now ${r.saidNow ?: "-"}")
                 }
+                filedAs(KindsScore.filed(db, n.id, c.id, filed))
             }
             say("filed $asked of ${chosen.size} notes, $byModel by the model")
             if (spend.atLimit()) say("stopped at the limit of ${o.maxCents} cents")
@@ -114,7 +132,13 @@ class FilerScoreRun {
         val recorder = AssistantScore.Recorder(UrlConnectionPoster())
         val key = if (replay != null) "replay" else checkNotNull(System.getenv(KEY)?.takeIf { it.isNotBlank() }) { "$KEY is not set" }
         try {
-            FilerScore.run(EvalCorpus.notes(), o, replay?.poster ?: recorder.poster, key, asking = { recorder.question = it; replay?.question = it }, say = say)
+            val cases = if (o.set == "kinds") KindsScore.load() else emptyList()
+            val filed = mutableListOf<KindsScore.Filed>()
+            FilerScore.run(
+                if (o.set == "kinds") KindsScore.notes(cases) else EvalCorpus.notes(), o, replay?.poster ?: recorder.poster, key,
+                asking = { recorder.question = it; replay?.question = it }, filedAs = { filed += it }, say = say,
+            )
+            if (o.set == "kinds") KindsScore.grade(cases, filed).lines.forEach(say)
         } finally {
             if (replay == null) File(dir, "replies-$stamp.json").also { it.writeText(recorder.json()); println("replies recorded in $it") }
             File(dir, "report-$stamp.txt").writeText(lines.joinToString("\n"))

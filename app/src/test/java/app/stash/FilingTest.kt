@@ -1,9 +1,11 @@
 package app.stash
 
+import app.stash.data.Act
 import app.stash.data.Confidence
 import app.stash.data.Direction
 import app.stash.domain.DateExpr
 import app.stash.domain.ExtractedReading
+import app.stash.domain.ExtractedThing
 import app.stash.domain.FiledItem
 import app.stash.domain.FiledLink
 import app.stash.domain.FiledLinkKind
@@ -12,6 +14,7 @@ import app.stash.domain.FilerShape
 import app.stash.domain.FilingChecks
 import app.stash.domain.FilingCode
 import app.stash.domain.FilingJson
+import app.stash.domain.NameKind
 import app.stash.domain.NumberBlanking
 import app.stash.domain.Topics
 import org.json.JSONArray
@@ -30,6 +33,7 @@ class FilingTest {
         .put("place", JSONObject.NULL).put("thing", JSONObject.NULL).put("where", JSONObject.NULL)
         .put("direction", JSONObject.NULL).put("when", JSONObject.NULL).put("readings", JSONArray())
         .put("other_words", JSONArray()).put("link", JSONObject.NULL).put("sure", "high")
+        .put("act", "none").put("things", JSONArray()).put("place_kinds", JSONArray()).put("now", false)
 
     private fun reply(vararg items: JSONObject) = JSONObject().put("items", JSONArray(items.toList())).toString()
 
@@ -195,6 +199,69 @@ class FilingTest {
         for (bad in listOf("24:00", "12:60", "3pm", "9:00")) assertNull(time(bad))
     }
 
+    private fun thing(name: String, vararg kinds: String) = JSONObject().put("name", name).put("kinds", JSONArray(kinds.toList()))
+
+    @Test fun actThingsKindsAndNowAreRead() {
+        val i = FilingJson.parse(
+            reply(json("happened").put("act", "Bought").put("things", JSONArray(listOf(thing("blue tent", "tool", "spaceship"), thing("pot"))))
+                .put("place_kinds", JSONArray(listOf("general_store", "store"))).put("now", true)),
+        )!!.single()
+        assertEquals(Act.BOUGHT, i.act)
+        assertEquals(listOf(ExtractedThing("blue tent", listOf(NameKind.TOOL)), ExtractedThing("pot")), i.things)
+        assertEquals(listOf(NameKind.GENERAL_STORE, NameKind.STORE), i.placeKinds)
+        assertTrue(i.now)
+        val none = FilingJson.parse(reply(json()))!!.single()
+        assertNull(none.act); assertTrue(none.things.isEmpty() && none.placeKinds.isEmpty() && !none.now)
+        assertNull(FilingJson.parse(reply(json().put("act", "stole")))!!.single().act)
+        for (bad in listOf(
+            json().put("now", "yes"), json().put("now", JSONObject.NULL), json().put("act", JSONObject.NULL), json().put("things", "tent"),
+            json().put("things", JSONArray(listOf("tent"))), json().put("things", JSONArray(listOf(thing("tent").put("extra", 1)))),
+            json().put("place_kinds", "store"), json().apply { remove("things") }, json().apply { remove("now") },
+        )) assertNull(bad.toString(), FilingJson.parse(reply(bad)))
+    }
+
+    @Test fun kindsBelongToTheirOwnSortOfNameThreeAtMost() {
+        val places = listOf(NameKind.FOOD, NameKind.STORE, NameKind.STORE, NameKind.PHARMACY, NameKind.MEDICAL, NameKind.SERVICE)
+        val things = listOf(NameKind.STORE, NameKind.TOOL, NameKind.TOOL, NameKind.MEDIA, NameKind.FOOD, NameKind.DRINK)
+        val i = item().copy(place = "shed", placeKinds = places, things = listOf(ExtractedThing("tent", things)))
+        val f = check(i)
+        assertEquals(listOf(NameKind.STORE, NameKind.PHARMACY, NameKind.MEDICAL), f.items.single().placeKinds)
+        assertEquals(listOf(NameKind.TOOL, NameKind.MEDIA, NameKind.FOOD), f.items.single().things.single().kinds)
+        assertTrue(f.codes.isEmpty())
+        assertTrue("no place, no kinds of it", check(i.copy(place = null)).items.single().placeKinds.isEmpty())
+        val unsaid = check(i.copy(place = "Costco"))
+        assertNull(unsaid.items.single().place); assertTrue(unsaid.items.single().placeKinds.isEmpty())
+    }
+
+    @Test fun aThingMustBeSaidIsKeptOnceAndEightAtMost() {
+        val f = check(item().copy(things = listOf("the blue tent", "kayak", "Tents", "blue tent", "spare key", "").map { ExtractedThing(it) }))
+        assertEquals(listOf("the blue tent", "spare key"), f.items.single().things.map { it.name })
+        assertEquals("the kayak, the plural and the empty one", List(3) { FilingCode.NOT_SAID }, f.codes)
+        val nine = (1..9).map { "thing$it" }
+        val g = check(item(quote = "thing1").copy(things = nine.map { ExtractedThing(it) }), nine.joinToString(" "))
+        assertEquals(nine.take(8), g.items.single().things.map { it.name })
+    }
+
+    @Test fun anActIsOnlyOnWhatHappenedOrIsToBeDone() {
+        for (t in FiledType.entries) {
+            val i = item(t).copy(act = Act.BOUGHT, thing = "blue tent", where = "in the shed", people = listOf("Priya"), readings = listOf(ExtractedReading("pH", "7")))
+            val kept = t in setOf(FiledType.HAPPENED, FiledType.TO_DO, FiledType.REMINDER)
+            assertEquals(t.name, if (kept) Act.BOUGHT else null, check(i).items.single().act)
+        }
+    }
+
+    @Test fun nowIsOnlyOnWhatHappenedWithNoOtherTimeSaid() {
+        for (t in FiledType.entries) assertEquals(t.name, t == FiledType.HAPPENED, check(item(t).copy(now = true)).items.single().now)
+        assertEquals(false, check(item(FiledType.HAPPENED)).items.single().now)
+        assertEquals(false, check(item(FiledType.HAPPENED).copy(now = true, whenExpr = DateExpr("yesterday", named = "yesterday"))).items.single().now)
+    }
+
+    @Test fun theNewFieldsAddNoFieldOfTwoTypes() {
+        // The service takes 16. topic, direction, when, link; n, month, day, year; number.
+        assertEquals(9, Regex("anyOf").findAll(FilerShape.REPLY_SCHEMA).count())
+        assertTrue("\"enum\":[\"none\",\"bought\",\"ate_or_drank\",\"took\",\"visited\",\"paid\"]" in FilerShape.REPLY_SCHEMA)
+    }
+
     @Test fun theSchemaRequiresEveryFieldAndAllowsNoOther() {
         var objects = 0
         fun walk(v: Any?) {
@@ -216,7 +283,7 @@ class FilingTest {
         }
         val schema = JSONObject(FilerShape.REPLY_SCHEMA)
         walk(schema)
-        assertEquals(5, objects) // reply, item, when, reading, link
+        assertEquals(6, objects) // reply, item, when, reading, link, thing
         val fields = schema.getJSONObject("properties").getJSONObject("items").getJSONObject("items")
             .getJSONObject("properties")
         assertEquals(json().keys().asSequence().toSet(), fields.keys().asSequence().toSet())

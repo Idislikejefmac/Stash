@@ -71,7 +71,7 @@ class FilerPipelineTest {
 
     private fun item(quote: String, type: String = "fact", link: Int? = null) = JSONObject(
         """{"type":"$type","title":"Filed","quote":${JSONObject.quote(quote)},"topic":null,"tags":[],"people":[],"place":"","thing":"",
-           "where":"","direction":null,"when":null,"readings":[],"other_words":["gadget"],"link":null,"sure":"high"}""",
+           "where":"","direction":null,"when":null,"readings":[],"other_words":["gadget"],"link":null,"sure":"high","act":"none","things":[],"place_kinds":[],"now":false}""",
     ).apply { if (link != null) put("link", JSONObject().put("kind", "finishes").put("to", link)) }
 
     private suspend fun say(text: String, private: Boolean = false): CaptureEntity {
@@ -96,7 +96,7 @@ class FilerPipelineTest {
         val r = db.records().forCapture(c.id).single()
         assertEquals("The plumber's name is Rick and his number is 555 0142", r.quote)
         assertTrue(r.otherWords, r.otherWords.contains("gadget"))
-        assertEquals("anthropic-filer-f1", current(c).extractor)
+        assertEquals("anthropic-filer-f2", current(c).extractor)
         assertEquals(ExtractState.DONE, state(c).extractState)
     }
 

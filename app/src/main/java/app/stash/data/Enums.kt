@@ -31,6 +31,11 @@ enum class RevisionKind {
     LINK_APPLIED, LINK_UNDONE, LINK_ANSWERED, LINK_KEPT,
     /** Card 47: the earlier record of a link that had been acted on or asked about is gone (`old` = kind and state). */
     LINK_DROPPED,
+    /**
+     * Card 52: a correction that was carried out took what it did not say from the record it corrects (`record_id` the
+     * correction, `new` the earlier record, `old` what was taken: `THINGS`, `ACT`, `DAY:` and the day it had). For Undo.
+     */
+    LINK_COPIED,
 }
 
 /** Card 45: what a record does to the earlier one it points at. */
@@ -43,7 +48,14 @@ enum class LinkState { APPLIED, ASKED, UNDONE, DECLINED, KEPT }
 enum class Act { BOUGHT, ATE_OR_DRANK, TOOK, VISITED, PAID }
 
 /** Card 51: where a record's place came from when this note did not say it. Null: he said it in this note. */
-enum class PlaceFrom { EARLIER_NOTE, NEARBY, CORRECTED, OWNER }
+enum class PlaceFrom {
+    EARLIER_NOTE, NEARBY,
+    /** Card 52: he said the place, in a correction, and the things or act came from the note it corrects. */
+    CORRECTED, OWNER;
+
+    /** He never named the place for this record: it may not be shown, sent or answered with as if he had. */
+    val guessed: Boolean get() = this == EARLIER_NOTE || this == NEARBY
+}
 
 /** Card 51: who set a name's kinds. What the owner set, an empty list too, the model never changes. */
 enum class KindsBy { MODEL, OWNER }

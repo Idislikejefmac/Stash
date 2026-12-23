@@ -6,6 +6,7 @@ import app.stash.data.Ids
 import app.stash.data.NudgeLogEntity
 import app.stash.data.NudgeOutcome
 import app.stash.data.NudgeType
+import app.stash.data.PrivateRule
 import app.stash.data.StashDatabase
 import app.stash.data.Store
 import app.stash.data.TaskItems
@@ -157,9 +158,10 @@ class ReminderEngine(
         }
     }
 
-    /** The weekly review as it stands now (the screen reads this too). Private rows are never part of it. */
+    /** The weekly review as it stands now (the screen reads this too). Private rows, and those that name a Private subject, are never part of it. */
     suspend fun review(db: StashDatabase, today: LocalDate, now: Long, s: NudgeSettings): WeeklyReview {
-        val captures = db.captures().live().filter { !it.capture.sensitive }
+        val private = PrivateRule.load(db)
+        val captures = db.captures().live().filter { !it.capture.sensitive }.map { c -> c.copy(records = c.records.filterNot(private::names)) }
         val superseded = captures.flatMap { it.records }.mapNotNull { it.record.supersedesRecordId }.toSet()
         val loans = captures.flatMap { c ->
             c.records.filter { it.record.deletedAt == null && it.record.id !in superseded }.mapNotNull { r ->

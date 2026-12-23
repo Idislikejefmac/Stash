@@ -1,6 +1,7 @@
 package app.stash.domain
 
 import app.stash.data.Ids
+import app.stash.data.KindsBy
 import app.stash.data.MetricEntity
 import app.stash.data.SubjectEntity
 import app.stash.data.SubjectType
@@ -58,6 +59,24 @@ class SubjectResolver(
         byId[s.id] = s
         created += s
         return ResolvedSubject(s, created = true, sameAsId = near?.id)
+    }
+
+    /** Names that were there before and were given kinds, as they are now. The caller writes them. */
+    val changedSubjects: List<SubjectEntity> get() = given.values.toList()
+    private val given = linkedMapOf<String, SubjectEntity>()
+
+    /**
+     * Card 52: what the model says the name [id] is. The first answer is kept, so that a name does not change from note
+     * to note; what the owner set, nothing included, is never changed; a Private name is never sent, so never told by it.
+     */
+    fun giveKinds(id: String, kinds: List<NameKind>) {
+        val s = byId[id] ?: return
+        if (kinds.isEmpty() || s.sensitive || s.kindsBy != null || s.kinds != "[]") return
+        val now = s.copy(kinds = NameKind.toJson(kinds), kindsBy = KindsBy.MODEL, updatedAt = now)
+        byId[id] = now
+        all[all.indexOfFirst { it.id == id }] = now
+        val mine = created.indexOfFirst { it.id == id }
+        if (mine >= 0) created[mine] = now else given[id] = now
     }
 
     private fun matches(s: SubjectEntity, norm: String): Boolean =

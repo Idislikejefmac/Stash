@@ -1,6 +1,7 @@
 package app.stash.domain
 
 import app.stash.data.CaptureEntity
+import app.stash.data.Confidence
 import app.stash.data.Direction
 import app.stash.data.DueKind
 import app.stash.data.Ids
@@ -59,6 +60,8 @@ data class Projection(
     val returned: List<ReturnedMark>,
     /** Some record describes a physical thing a picture would help find again. */
     val photoHint: Boolean,
+    /** Card 52: names that were there before and were given kinds. */
+    val changedSubjects: List<SubjectEntity> = emptyList(),
 )
 
 /** Turns checked extractor output into rows (docs/cards/03 section E). Pure: returns rows, writes nothing. */
@@ -94,6 +97,13 @@ object Projector {
             val placeSubject = link(r.place, SubjectType.PLACE)
             val atPlaceSubject = link(r.atPlace, SubjectType.PLACE)
             val personSubject = link(r.person, SubjectType.PERSON)
+
+            // Card 52. A thing that is spelled much like another is not put on the attention list, as a main name is: a
+            // shopping note names many. An unsure item gives no name a kind.
+            val things = r.things.mapNotNull { t ->
+                subjects.resolve(t.name, SubjectType.THING, capture.sensitive)?.subject?.also { if (r.sure != Confidence.LOW) subjects.giveKinds(it.id, t.kinds) }
+            }
+            (placeSubject ?: atPlaceSubject)?.let { if (r.sure != Confidence.LOW) subjects.giveKinds(it.id, r.placeKinds) }
 
             val happened = DateResolver.resolveHappened(r.whenExpr, ctx.today)
             var supersedes: String? = null
@@ -142,6 +152,9 @@ object Projector {
                 createdAt = ctx.now, updatedAt = ctx.now,
                 topic = r.topic, otherWords = SubjectResolver.aliasesJson(r.otherWords),
                 linkKind = r.link?.kind.takeIf { linkedTo != null }, linkRecordId = linkedTo,
+                act = r.act, saidNow = r.now,
+                // Only an item the filer filed has one. Null too when he said a time that is no past day ("ages ago").
+                day = if (r.now == null) null else (if (r.whenExpr == null) ctx.today else DateResolver.resolveDay(r.whenExpr, ctx.today))?.toEpochDay(),
             )
 
             val whereabouts = if (r.kind == RecordKind.PLACED || r.kind == RecordKind.LOAN) {
@@ -168,9 +181,9 @@ object Projector {
             } else emptyList()
 
             if (r.photoHint == true) photoHint = true
-            bundles += RecordBundle(record, whereabouts, task, readings)
+            bundles += RecordBundle(record, whereabouts, task, readings, things.map { it.id })
         }
-        return Projection(subjects.newSubjects, metrics.newMetrics, bundles, toPin.toList(), returned, photoHint)
+        return Projection(subjects.newSubjects, metrics.newMetrics, bundles, toPin.toList(), returned, photoHint, subjects.changedSubjects)
     }
 
     private fun taskRow(

@@ -1,14 +1,17 @@
 package app.stash
 
+import app.stash.data.Act
 import app.stash.data.Confidence
 import app.stash.data.Direction
 import app.stash.data.LinkKind
 import app.stash.domain.DateExpr
 import app.stash.domain.ExtractedReading
+import app.stash.domain.ExtractedThing
 import app.stash.domain.FiledItem
 import app.stash.domain.FiledLink
 import app.stash.domain.FiledLinkKind
 import app.stash.domain.FiledType
+import app.stash.domain.NameKind
 import app.stash.domain.RecordKind
 import app.stash.domain.RelatedCandidate
 import app.stash.domain.RelatedPicker
@@ -69,8 +72,14 @@ class FilerMappingTest {
 
         val event = item(FiledType.HAPPENED).toRecord()
         assertEquals(day, event.whenExpr); assertNull(event.due); assertEquals("the shop", event.place)
+        val bought = item(FiledType.HAPPENED).copy(act = Act.BOUGHT, things = listOf(ExtractedThing("ladder", listOf(NameKind.TOOL))), placeKinds = listOf(NameKind.STORE), now = true).toRecord()
+        assertEquals(Act.BOUGHT, bought.act); assertEquals(listOf(ExtractedThing("ladder", listOf(NameKind.TOOL))), bought.things)
+        assertEquals(listOf(NameKind.STORE), bought.placeKinds); assertEquals(true, bought.now); assertEquals("filed, so no and not unknown", false, event.now)
         assertTrue(event.readings.isEmpty()); assertNull(event.direction); assertNull(event.where)
     }
+
+    /** No candidate is of the last three hours. */
+    private val LONG_AFTER = 1_000_000_000L
 
     private fun candidate(id: String, title: String, open: Boolean = false, at: Long = 0, capture: String = "c$id") = RelatedCandidate(
         id, capture, RecordKind.TASK, LocalDate.of(2026, 12, 1), at, open, title, title,
@@ -79,16 +88,32 @@ class FilerMappingTest {
     @Test fun sixMatchesInTheSearchsOrderThenOpenToDosNewestFirstUpToTen() {
         val matched = (1..8).map { candidate("m$it", "ladder $it") }
         val open = (1..8).map { candidate("o$it", "other $it", open = true, at = it.toLong()) }
-        val picked = RelatedPicker.pick("the ladder", matched + open, matched.reversed().map { it.captureId })
+        val picked = RelatedPicker.pick("the ladder", matched + open, matched.reversed().map { it.captureId }, LONG_AFTER)
         assertEquals(listOf("m8", "m7", "m6", "m5", "m4", "m3", "o8", "o7", "o6", "o5"), picked.map { it.recordId })
+    }
+
+    @Test fun upToThreeOfTheTenAreOfTheLastThreeHours() {
+        val now = 100 * 3_600_000L
+        fun ago(minutes: Int) = now - minutes * 60_000L
+        val matched = (1..8).map { candidate("m$it", "ladder $it") }
+        val open = (1..8).map { candidate("o$it", "other $it", open = true, at = it.toLong()) }
+        val recent = listOf(candidate("r1", "a", at = ago(1)), candidate("r2", "b", at = ago(20)), candidate("r3", "c", at = ago(180)), candidate("late", "d", at = ago(181)))
+        fun pick(all: List<RelatedCandidate>, matches: List<RelatedCandidate>) = RelatedPicker.pick("the ladder", all, matches.map { it.captureId }, now).map { it.recordId }
+        assertEquals(listOf("m1", "m2", "m3", "m4", "m5", "m6", "r1", "r2", "r3", "o8"), pick(matched + open + recent, matched))
+        assertEquals("only the three newest", listOf("r1", "r2", "r2b"), pick(recent + candidate("r2b", "e", at = ago(30)), emptyList()))
+        // One already matched keeps its one place and does not make room for a fourth.
+        assertEquals(listOf("r2", "r1", "r3"), pick(recent + candidate("r4", "e", at = ago(181)), listOf(recent[1])))
+        // Of a note with several items, the one that says a place.
+        val two = listOf(candidate("x", "the ladder", at = ago(5), capture = "n"), candidate("y", "I am here", at = ago(5), capture = "n").copy(hasPlace = true))
+        assertEquals(listOf("y"), pick(two, emptyList()))
     }
 
     @Test fun oneItemANoteAndFewerOrNoneIsFine() {
         val two = listOf(candidate("a", "buy paint", capture = "n"), candidate("b", "return the ladder", capture = "n"))
-        assertEquals(listOf("b"), RelatedPicker.pick("I returned the ladder", two, listOf("n", "n")).map { it.recordId })
-        assertEquals(emptyList<String>(), RelatedPicker.pick("anything", emptyList(), listOf("x")).map { it.recordId })
+        assertEquals(listOf("b"), RelatedPicker.pick("I returned the ladder", two, listOf("n", "n"), LONG_AFTER).map { it.recordId })
+        assertEquals(emptyList<String>(), RelatedPicker.pick("anything", emptyList(), listOf("x"), LONG_AFTER).map { it.recordId })
         // A to-do already taken as a match is not taken again.
         val one = listOf(candidate("a", "fix the gate", open = true))
-        assertEquals(listOf("a"), RelatedPicker.pick("gate", one, listOf("ca")).map { it.recordId })
+        assertEquals(listOf("a"), RelatedPicker.pick("gate", one, listOf("ca"), LONG_AFTER).map { it.recordId })
     }
 }

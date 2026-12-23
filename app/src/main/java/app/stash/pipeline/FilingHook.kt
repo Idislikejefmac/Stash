@@ -2,6 +2,7 @@ package app.stash.pipeline
 
 import app.stash.data.ChangesRepository
 import app.stash.data.Clock
+import app.stash.data.LinkKind
 import app.stash.data.Store
 import app.stash.domain.Dbg
 import app.stash.domain.DbgCode
@@ -34,7 +35,10 @@ class FilingHook(
                 LinkDecision.APPLY -> { changes.apply(id); DbgCode.APPLIED }
                 LinkDecision.ASK -> { changes.ask(id); DbgCode.ASKED }
                 LinkDecision.CLEAR -> { changes.unlink(id); DbgCode.UNLINKED }
-                LinkDecision.STORE -> continue
+                LinkDecision.STORE -> {
+                    if (kind == LinkKind.ADDS_TO) changes.carryPlace(id)
+                    continue
+                }
             }
             Dbg.event(DbgComponent.LINK, code, n1 = kind.ordinal, refId = id)
         }

@@ -95,9 +95,13 @@ object ExtractionChecks {
         return CheckedRecord(r, null)
     }
 
-    /** The same title and quote as a plain reference: nothing is lost and nothing is trusted. */
+    /**
+     * The same title and quote as a plain reference: nothing is lost and nothing is trusted. Of a filed item (card 52) it
+     * stays known that it was filed, and the time he said, or its day would be taken for the note's.
+     */
     private fun downgrade(r: ExtractedRecord) = ExtractedRecord(
         kind = RecordKind.REFERENCE, title = r.title, quote = r.quote, sure = Confidence.LOW,
+        now = r.now?.let { false }, whenExpr = r.whenExpr.takeIf { r.now != null },
     )
 
     private fun normalise(s: String): String =

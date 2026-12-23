@@ -1,5 +1,6 @@
 package app.stash.domain
 
+import app.stash.data.Act
 import app.stash.data.Confidence
 import app.stash.data.Direction
 import app.stash.data.LinkKind
@@ -40,6 +41,10 @@ data class FiledItem(
     val otherWords: List<String> = emptyList(),
     val link: FiledLink? = null,
     val sure: Confidence = Confidence.MEDIUM,
+    val act: Act? = null,
+    val things: List<ExtractedThing> = emptyList(),
+    val placeKinds: List<NameKind> = emptyList(),
+    val now: Boolean = false,
 )
 
 /** Why the checks changed or dropped something. Names only. */
@@ -51,6 +56,10 @@ data class Filing(val items: List<FiledItem>, val codes: List<FilingCode>)
 object FilerShape {
     const val MAX_ITEMS = 8
     const val MAX_RELATED = 10
+    const val MAX_THINGS = 8
+
+    /** How a reply says there is no act: a fixed value, not a null, because of the limit below. */
+    const val NO_ACT = "none"
 
     private const val STR = """{"type":"string"}"""
     private const val OPT_INT = """{"anyOf":[{"type":"integer"},{"type":"null"}]}"""
@@ -83,6 +92,8 @@ object FilerShape {
         "kind" to enumOf(FiledLinkKind.entries.map { it.name.lowercase() }),
         "to" to """{"type":"integer"}""",
     )
+    private fun kindsOf(of: NameKind.Of) = array(enumOf(NameKind.entries.filter { it.of == of }.map { it.replyName }))
+    private val THING = obj("name" to STR, "kinds" to kindsOf(NameKind.Of.THING))
     private val ITEM = obj(
         "type" to enumOf(FiledType.entries.map { it.replyName }),
         "title" to STR,
@@ -99,6 +110,10 @@ object FilerShape {
         "other_words" to STRINGS,
         "link" to nullable(LINK),
         "sure" to enumOf(Confidence.entries.map { it.name.lowercase() }),
+        "act" to enumOf(listOf(NO_ACT) + Act.entries.map { it.name.lowercase() }),
+        "things" to array(THING),
+        "place_kinds" to kindsOf(NameKind.Of.PLACE),
+        "now" to """{"type":"boolean"}""",
     )
 
     /** The JSON schema of a reply. */
@@ -114,8 +129,9 @@ object FilingJson {
 
     private val ITEM_KEYS = setOf(
         "type", "title", "quote", "topic", "tags", "people", "place", "thing", "where", "direction", "when",
-        "readings", "other_words", "link", "sure",
+        "readings", "other_words", "link", "sure", "act", "things", "place_kinds", "now",
     )
+    private val THING_KEYS = setOf("name", "kinds")
     private val WHEN_KEYS = setOf(
         "said", "named", "weekday", "which", "n", "unit", "month", "day", "year", "strictness", "time",
     )
@@ -140,6 +156,7 @@ object FilingJson {
         val type = o.string("type").trim()
         val direction = o.optional("direction")
         val sure = o.string("sure").trim()
+        val act = o.string("act").trim()
         return FiledItem(
             type = FiledType.entries.firstOrNull { it.replyName.equals(type, true) } ?: FiledType.UNSURE,
             title = o.string("title").trim(),
@@ -157,6 +174,13 @@ object FilingJson {
             otherWords = o.strings("other_words"),
             link = o.objectOrNull("link")?.let(::link),
             sure = Confidence.entries.firstOrNull { it.name.equals(sure, true) } ?: Confidence.LOW,
+            act = Act.entries.firstOrNull { it.name.equals(act, true) },
+            things = o.objects("things").map { t ->
+                t.only(THING_KEYS)
+                ExtractedThing(t.string("name").trim(), NameKind.ofReply(t.strings("kinds")))
+            },
+            placeKinds = NameKind.ofReply(o.strings("place_kinds")),
+            now = o.opt("now") as? Boolean ?: throw NotTheShape(),
         )
     }
 
@@ -277,10 +301,14 @@ fun FiledItem.toRecord(): ExtractedRecord {
         otherWords = otherWords.filterNot(NumberBlanking::holdsPlaceholder),
         remind = true.takeIf { type == FiledType.REMINDER },
         link = link?.let { ExtractedLink(LinkKind.valueOf(it.kind.name), "R${it.to}") },
+        act = act,
+        things = things,
+        placeKinds = placeKinds,
+        now = now,
     )
 }
 
-/** The checks of card 44, in the card's order. Pure. */
+/** The checks of card 44, in the card's order, and those of card 52 (docs/KINDS_DESIGN.md section 5). Pure. */
 object FilingChecks {
     const val MAX_TITLE = 80
     const val MAX_TAGS = 5
@@ -339,8 +367,15 @@ object FilingChecks {
         }
         if (missing) codes += FilingCode.MISSING_FIELD
 
+        val type = if (missing) FiledType.FACT else item.type
+
+        fun kinds(list: List<NameKind>, of: NameKind.Of) = list.filter { it.of == of }.distinct().take(NameKind.MAX)
+        val things = item.things.map { it.copy(name = it.name.trim()) }.filter { said(it.name) }
+            .distinctBy { SubjectResolver.normalise(it.name) }.take(FilerShape.MAX_THINGS)
+            .map { it.copy(kinds = kinds(it.kinds, NameKind.Of.THING)) }
+
         return item.copy(
-            type = if (missing) FiledType.FACT else item.type,
+            type = type,
             title = title,
             tags = tags,
             people = people,
@@ -350,6 +385,10 @@ object FilingChecks {
             whenExpr = item.whenExpr?.let { w -> w.copy(time = w.time?.takeIf(TIME::matches)) },
             otherWords = otherWords,
             link = link,
+            act = item.act?.takeIf { type == FiledType.HAPPENED || type == FiledType.TO_DO || type == FiledType.REMINDER },
+            things = things,
+            placeKinds = if (place == null) emptyList() else kinds(item.placeKinds, NameKind.Of.PLACE),
+            now = item.now && type == FiledType.HAPPENED && item.whenExpr == null,
         )
     }
 

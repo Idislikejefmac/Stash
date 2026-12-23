@@ -91,7 +91,7 @@ object DateResolver {
                 else -> return Due.None
             }
             if (around) {
-                val slack = when (expr.unit) { "day" -> 1L; "week" -> 3L; else -> 7L }
+                val slack = slack(expr.unit)
                 return Due.Window(d.minusDays(slack), d.plusDays(slack))
             }
             return date(d)
@@ -190,6 +190,49 @@ object DateResolver {
         }
         return null
     }
+
+    /**
+     * Card 52: the day a past thing is put on, never one to come. As [resolveHappened], and for a loose time the first day
+     * of what he said: "last week" is that week's Monday, "in March" the 1st, "about three days ago" the first day it
+     * could be. Null when it is no past day ("ages ago", "next Friday").
+     */
+    fun resolveDay(expr: DateExpr, today: LocalDate): LocalDate? = (looseDay(expr, today) ?: resolveHappened(expr, today))
+        ?.takeUnless { it.isAfter(today) || expr.which == "next" }
+
+    private fun looseDay(e: DateExpr, today: LocalDate): LocalDate? {
+        val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        when (e.named) {
+            "this_week" -> return if (e.which == "last") monday.minusWeeks(1) else monday
+            "this_weekend" -> {
+                val saturday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.SATURDAY))
+                // Said during a weekend, "last weekend" is the one before.
+                return if (e.which == "last" && today.dayOfWeek >= DayOfWeek.SATURDAY) saturday.minusWeeks(1) else saturday
+            }
+            null -> {}
+            else -> return null
+        }
+        if (e.weekday != null) return null
+        if (e.which != null && e.unit == "week") return if (e.which == "last") monday.minusWeeks(1) else monday
+        if (e.which != null && e.unit == "month") return today.withDayOfMonth(1).minusMonths(if (e.which == "last") 1 else 0)
+        if (e.n != null && e.unit != null) {
+            return if (e.strictness == "around") resolveHappened(e, today)?.minusDays(slack(e.unit)) else null
+        }
+        val year = e.year
+        if (year != null && year !in 1900..today.year) return null
+        val month = e.month
+        val day = e.day
+        return when {
+            month != null && month !in 1..12 -> null
+            month != null && day == null -> LocalDate.of(year ?: if (month <= today.monthValue) today.year else today.year - 1, month, 1)
+            month == null && day == null && year != null -> LocalDate.of(year, 1, 1)
+            month == null && day != null && day in 1..31 ->
+                generateSequence(YearMonth.from(today)) { it.minusMonths(1) }.first { day <= it.lengthOfMonth() && !it.atDay(day).isAfter(today) }.atDay(day)
+            else -> null
+        }
+    }
+
+    /** How many days "around" adds on each side. */
+    private fun slack(unit: String) = when (unit) { "day" -> 1L; "week" -> 3L; else -> 7L }
 
     private fun nextMonthOccurrence(month: Int, today: LocalDate): YearMonth {
         val this_ = YearMonth.of(today.year, month)

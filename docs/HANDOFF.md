@@ -3,14 +3,12 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-23 15:15, after card 51 (commit `74dafea`).
-2. **Running:** nothing. Daemons ended; phone disconnected.
-3. **Held for the owner:** `add the retry` or `leave it` (ask the model once more after a failed word check); push; wording of cards 10, 43, 47, the filing switch and precise location; install (database version 6, safety copy `stash-safety-45` first); first backup.
-4. **Committed since the last handoff:** D103 (kinds design accepted), card 51, cards 52 to 54.
-5. **Next action:** a Fable audit of card 51 (design section 13), then build card 52.
+1. **Written:** 2026-12-23, during card 52.
+2. **Running:** an Opus agent building card 52 (not committed). Phone disconnected.
+3. **Held for the owner:** push; wording of cards 10, 43, 47, the filing switch and precise location; install (database version 6, safety copy `stash-safety-45` first); first backup.
+4. **Committed since the last handoff:** card 51 audit fixes (`6aad800`).
+5. **Next action:** check and commit card 52, then build the retry: the owner typed `add the retry` on 2026-12-23 (ask the hosted model once more after its answer fails the word check; the check itself stays strict, D101; card 42).
 6. **Only this session knows:** nothing.
-
-Settle before version 6 is installed (card 51 report): the filer's `now` has no column (54b needs one if it is to guess places for notes filed earlier), and "No, don't guess again" may need storage. Card 52 must add thing rows to the Private-subject rule before writing any. Possible old gap, unchecked: purging a loan note may leave the person's name.
 
 ## Where things stand
 

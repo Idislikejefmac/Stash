@@ -68,7 +68,7 @@ object BlankedRecords {
                 val number = x.number ?: if (NumberBlanking.holdsPlaceholder(x.value)) NumberWords.parse(value) else null
                 x.copy(metric = s(x.metric), value = value, number = number, unit = n(x.unit))
             },
-            aliases = r.aliases.map(::s), tags = r.tags.map(::s),
+            aliases = r.aliases.map(::s), tags = r.tags.map(::s), things = r.things.map { it.copy(name = s(it.name)) },
         )
     }
 }

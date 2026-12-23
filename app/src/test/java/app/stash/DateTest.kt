@@ -17,6 +17,30 @@ class DateResolverTest {
     private fun due(e: DateExpr?, today: LocalDate = wed) = DateResolver.resolveDue(e, today)
     private fun named(n: String, s: String? = null) = DateExpr(n, named = n, strictness = s)
 
+    @Test fun theDayOfAPastThingIsTheFirstOfALooseSpanAndNeverToCome() {
+        fun day(e: DateExpr, today: LocalDate = wed) = DateResolver.resolveDay(e, today)
+        assertEquals(wed, day(named("today"))); assertEquals(d(2026, 11, 10), day(named("yesterday")))
+        assertEquals(d(2026, 11, 9), day(DateExpr("on Monday", weekday = "mon")))
+        assertEquals(d(2026, 11, 8), day(DateExpr("three days ago", n = 3, unit = "day")))
+        assertEquals(d(2026, 11, 7), day(DateExpr("about three days ago", n = 3, unit = "day", strictness = "around")))
+        assertEquals("Monday of last week", d(2026, 11, 2), day(DateExpr("last week", which = "last", unit = "week")))
+        assertEquals(d(2026, 11, 2), day(DateExpr("last week", which = "last", n = 1, unit = "week")))
+        assertEquals(d(2026, 11, 9), day(named("this_week"))); assertEquals(d(2026, 11, 9), day(named("this_week"), sun))
+        assertEquals(d(2026, 10, 1), day(DateExpr("last month", which = "last", unit = "month")))
+        assertEquals(d(2026, 11, 7), day(named("this_weekend"))); assertEquals(sat, day(named("this_weekend"), sun))
+        assertEquals(d(2026, 11, 7), day(DateExpr("last weekend", named = "this_weekend", which = "last"), sun))
+        assertEquals(d(2026, 11, 7), day(DateExpr("last weekend", named = "this_weekend", which = "last")))
+        assertEquals(d(2026, 3, 1), day(DateExpr("in March", month = 3))); assertEquals(d(2025, 12, 1), day(DateExpr("in December", month = 12)))
+        assertEquals(d(2024, 12, 1), day(DateExpr("in December 2024", month = 12, year = 2024))); assertEquals(d(2019, 1, 1), day(DateExpr("in 2019", year = 2019)))
+        assertEquals(d(2026, 11, 3), day(DateExpr("on the 3rd", day = 3))); assertEquals(d(2026, 10, 14), day(DateExpr("on the 14th", day = 14)))
+        assertEquals("not every month has one", d(2026, 1, 31), day(DateExpr("the 31st", day = 31), d(2026, 3, 5)))
+        for (no in listOf(
+            DateExpr("ages ago"), named("tomorrow"), named("soon"), named("next_week"), DateExpr("next Friday", weekday = "fri", which = "next"),
+            DateExpr("in 2030", year = 2030), DateExpr("5 May 2030", month = 5, day = 5, year = 2030), DateExpr("x", month = 13), DateExpr("x", day = 45),
+            DateExpr("x", year = Int.MAX_VALUE),
+        )) assertEquals(no.toString(), null, day(no))
+    }
+
     @Test fun nothingSaidIsNone() {
         assertEquals(Due.None, due(null))
         assertEquals(Due.None, due(DateExpr("sometime-ish")))

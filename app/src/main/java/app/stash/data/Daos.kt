@@ -253,6 +253,7 @@ interface RecordDao {
 /** Card 51: the things a record names. */
 @Dao
 interface RecordThingDao {
+    /** Called by [RecordThings] only (card 52), which stamps the record too. */
     @Insert
     suspend fun insert(t: RecordThingEntity)
 
@@ -271,6 +272,10 @@ interface RecordThingDao {
     /** Records that list a thing whose name does not exist. */
     @Query("SELECT DISTINCT record_id FROM record_thing WHERE subject_id NOT IN (SELECT id FROM subject)")
     suspend fun recordIdsWithoutName(): List<String>
+
+    /** Card 52: records one of whose things is a Private name. */
+    @Query("SELECT DISTINCT t.record_id FROM record_thing t JOIN subject s ON s.id = t.subject_id WHERE s.sensitive = 1")
+    suspend fun recordIdsNamingPrivate(): List<String>
 
     @Query("SELECT COUNT(*) FROM record_thing WHERE subject_id = :subjectId")
     suspend fun countForSubject(subjectId: String): Int
@@ -364,10 +369,11 @@ interface ReadingDao {
     @Query(
         "SELECT r.id AS reading_id, r.record_id AS record_id, rec.capture_id AS capture_id, r.subject_id AS subject_id, s.name AS subject_name, " +
             "r.metric_id AS metric_id, m.label AS metric_label, r.value_text AS value_text, r.value_num AS value_num, r.unit AS unit, " +
-            "r.measured_at AS measured_at, COALESCE(rec.place_text, ps.name) AS place_text, rec.attention AS attention, rec.quote AS quote " +
+            "r.measured_at AS measured_at, COALESCE(rec.place_text, CASE WHEN rec.place_from IN ('EARLIER_NOTE', 'NEARBY') THEN NULL ELSE ps.name END) AS place_text, rec.attention AS attention, rec.quote AS quote " +
             "FROM reading r JOIN metric m ON m.id = r.metric_id JOIN record rec ON rec.id = r.record_id JOIN capture c ON c.id = rec.capture_id " +
             "LEFT JOIN subject s ON s.id = r.subject_id LEFT JOIN subject ps ON ps.id = rec.place_subject_id " +
-            "WHERE rec.deleted_at IS NULL AND c.deleted_at IS NULL AND (:includeSensitive = 1 OR (c.sensitive = 0 AND COALESCE(s.sensitive, 0) = 0)) " +
+            "WHERE rec.deleted_at IS NULL AND c.deleted_at IS NULL AND (:includeSensitive = 1 OR (c.sensitive = 0 AND COALESCE(s.sensitive, 0) = 0 AND COALESCE(ps.sensitive, 0) = 0 AND " +
+            "rec.id NOT IN (SELECT t.record_id FROM record_thing t JOIN subject x ON x.id = t.subject_id WHERE x.sensitive = 1))) " +
             "ORDER BY r.measured_at DESC, c.created_at DESC, rec.seq ASC, r.rowid ASC"
     )
     suspend fun visible(includeSensitive: Int): List<ReadingRow>
@@ -375,10 +381,11 @@ interface ReadingDao {
     @Query(
         "SELECT r.id AS reading_id, r.record_id AS record_id, rec.capture_id AS capture_id, r.subject_id AS subject_id, s.name AS subject_name, " +
             "r.metric_id AS metric_id, m.label AS metric_label, r.value_text AS value_text, r.value_num AS value_num, r.unit AS unit, " +
-            "r.measured_at AS measured_at, COALESCE(rec.place_text, ps.name) AS place_text, rec.attention AS attention, rec.quote AS quote " +
+            "r.measured_at AS measured_at, COALESCE(rec.place_text, CASE WHEN rec.place_from IN ('EARLIER_NOTE', 'NEARBY') THEN NULL ELSE ps.name END) AS place_text, rec.attention AS attention, rec.quote AS quote " +
             "FROM reading r JOIN metric m ON m.id = r.metric_id JOIN record rec ON rec.id = r.record_id JOIN capture c ON c.id = rec.capture_id " +
             "LEFT JOIN subject s ON s.id = r.subject_id LEFT JOIN subject ps ON ps.id = rec.place_subject_id " +
-            "WHERE rec.deleted_at IS NULL AND c.deleted_at IS NULL AND (:includeSensitive = 1 OR (c.sensitive = 0 AND COALESCE(s.sensitive, 0) = 0)) AND r.metric_id = :metricId " +
+            "WHERE rec.deleted_at IS NULL AND c.deleted_at IS NULL AND (:includeSensitive = 1 OR (c.sensitive = 0 AND COALESCE(s.sensitive, 0) = 0 AND COALESCE(ps.sensitive, 0) = 0 AND " +
+            "rec.id NOT IN (SELECT t.record_id FROM record_thing t JOIN subject x ON x.id = t.subject_id WHERE x.sensitive = 1))) AND r.metric_id = :metricId " +
             "ORDER BY r.measured_at DESC, c.created_at DESC, rec.seq ASC, r.rowid ASC"
     )
     suspend fun forMetric(metricId: String, includeSensitive: Int): List<ReadingRow>
@@ -413,6 +420,9 @@ interface MetricDao {
 interface SubjectDao {
     @Insert
     suspend fun insert(s: SubjectEntity)
+
+    @Update
+    suspend fun update(s: SubjectEntity)
 
     @Query("SELECT * FROM subject")
     suspend fun all(): List<SubjectEntity>

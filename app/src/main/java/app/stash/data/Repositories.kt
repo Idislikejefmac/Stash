@@ -302,6 +302,24 @@ data class RecordBundle(
     val things: List<String> = emptyList(),
 )
 
+/**
+ * Card 52: the one way a record's things are written (filing, a correction, its undo). They have no time of their own, so
+ * the record is stamped with them; without that a restore could bring the old ones back.
+ */
+internal class RecordThings(private val db: StashDatabase, private val clock: Clock) {
+    suspend fun of(recordId: String): List<String> = db.recordThings().forRecord(recordId).map { it.subjectId }
+
+    /** [subjects] in the order said, each once. Writes nothing when they are what is stored. */
+    suspend fun replace(recordId: String, subjects: List<String>) = db.withTransaction {
+        val new = subjects.distinct()
+        if (new == of(recordId)) return@withTransaction
+        val record = db.records().get(recordId) ?: return@withTransaction
+        db.recordThings().deleteForRecords(listOf(recordId))
+        new.forEachIndexed { i, subject -> db.recordThings().insert(RecordThingEntity(recordId, i, subject)) }
+        db.records().update(record.stamped(clock))
+    }
+}
+
 /** What the app worked out from a capture, and the owner's actions on it. */
 class RecordRepository(
     private val db: StashDatabase,
@@ -358,7 +376,7 @@ class RecordRepository(
                 b.whereabouts?.let { db.whereabouts().insert(it.copy(recordId = rec.id).stamped(clock)) }
                 b.task?.let { db.tasks().insert(it.copy(recordId = rec.id).stamped(clock)) }
                 b.readings.forEach { db.readings().insert(it.copy(recordId = rec.id).stamped(clock)) }
-                b.things.distinct().forEachIndexed { i, subject -> db.recordThings().insert(RecordThingEntity(rec.id, i, subject)) }
+                RecordThings(db, clock).replace(rec.id, b.things)
                 if (capture.deletedAt == null) index.indexRecord(rec)
             }
             if (linked.isNotEmpty()) RecordLinks(db, clock).follow(linked, doomed, ids.mapNotNull { db.records().get(it) })

@@ -1,6 +1,6 @@
 # 52 · The filer fills kinds, acts, days and things
 
-**Status: written 2026-12-23, not built.** [KINDS_DESIGN.md](../KINDS_DESIGN.md) sections 5, 9 and 12.
+**Status: built 2026-12-23, tested on the PC only; not installed, not measured, nothing sent.** [KINDS_DESIGN.md](../KINDS_DESIGN.md) sections 5, 9 and 12.
 
 | | |
 | --- | --- |
@@ -55,3 +55,37 @@ None on screen. Instruction `f2` goes in the hand-back.
 
 - The service may refuse the larger shape; only a real request shows it. Fallback in section 12: plain strings, checked by code.
 - Settled 2026-12-23: `now` has a column, `record.said_now` (card 51), so card 54b can guess for notes filed before it.
+
+## What was built, and what differs
+
+Built 2026-12-23. 1381 unit tests, 0 failed, 2 skipped; the scorecard gate passes with the same totals. The database is unchanged (version 6 as card 51 left it). `FilerStaysOffTest` is unchanged.
+
+| Part | Where |
+| --- | --- |
+| Reply shape, checks | `domain/Filing.kt`, `domain/Extraction.kt`, `model/FilerScript.kt` (`f2`), `filer/request.json` |
+| Storing | `domain/Projector.kt`, `SubjectResolver.giveKinds`, `DateResolver.resolveDay` |
+| One writer of things | `RecordThings` in `data/Repositories.kt` |
+| Carried place, correction, undo | `RecordLinks` (`carryPlace`, `takeUnsaid`, `putBack`) in `data/ChangesRepository.kt`, called by `FilingHook` |
+| Private rule | `PrivateRule` in `data/AskRepository.kt`, also used by `ReminderEngine.review` |
+| Measurement, not run | `eval/KindsScore.kt`, `filer/kinds.jsonl` (60 sentences), `:app:scoreFiler -Pset=kinds` |
+
+Tests added: `PrivateThingsTest` (7, written first; all seen to fail), `FilerFillsTest`, and more in `FilingTest`, `FilerMappingTest`, `DateTest`, `FilerScoreTest`.
+
+**Decided here, beyond the card**
+
+- **No act is the fixed value `none`** in a reply, not a null, so the number of two-type fields stays 9 of 16.
+- **The day is left empty when he said a time that is no past day** ("ages ago"). The note's own day would put an old purchase first in a "last bought" answer. A to-do's day is the day it was noted.
+- **A correction also takes the earlier day** when it says no time: "No, that was Sprouts", said two days later, is not a purchase of that day. An act is taken only from an item of the same kind. What was taken is written as a revision (`LINK_COPIED`, a new value, no change to the tables), so that undo removes exactly that. Purging the corrected note removes it too.
+- **A place is carried** only within three hours (D103), only from a place he said (never one that was itself carried), and neither to nor from a to-do.
+- **A carried place is not shown, searched or offered as a place he said** (`NoteRow.place`, a reading's place) until card 53 can label it.
+- **Readings** now follow the Private rule for things, and for the note's place, which was an older gap.
+- **Things do not raise the "same as?" mark**: a shopping note names many.
+- A filed item that fails a later check and becomes a plain fact keeps its time and `said_now` 0. A part of a filed note that the phone's own rules had to supply (a blanked number) has neither `day` nor `said_now`, since the model did not file it.
+
+**Limits and open points**
+
+- **A correction that names no place does not take the earlier one** ("No, it was turkey"), because "it wasn't Costco" would then keep Costco. That purchase is then under no shop. To settle before card 53.
+- If the note a place was carried from is itself corrected, the carried place stays as it was (still marked as not said).
+- **Not covered: the daily and due-today reminders** and the To handle list look only at whether the note is Private, not at the names in it (item 11 covers the review). Changing the reminders would stop some without the owner being told, so it is left to the lead.
+- `scoreFiler` cannot count things the model named that were not said: the check removes them before anything is stored.
+- Whether the service accepts the larger reply shape is known only from a real request. Its documentation (read 2026-12-23) allows everything used here.
