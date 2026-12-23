@@ -136,6 +136,7 @@ afterEvaluate {
     // Card 46: has the real model file invented notes. It SENDS them to Anthropic and COSTS money, as above.
     //   gradlew :app:scoreFiler -Pcases=20 [-PmaxCents=10]              files, and records the replies
     //   gradlew :app:scoreFiler -Pcases=20 -Preplay=<recorded file>     files from recorded replies; sends nothing
+    //   gradlew :app:scoreFiler -Pset=kinds [-Preplay=<recorded file>]  card 52's 60 sentences, marked against its floors
     tasks.register<JavaExec>("scoreFiler") {
         group = "verification"
         description = "SENDS invented notes to the model and costs money: files them (app/build/reports/filer/)."
@@ -147,7 +148,7 @@ afterEvaluate {
         systemProperties = base.systemProperties
         workingDir = projectDir
         mainClass.set("app.stash.eval.FilerScoreKt")
-        args = listOf("cases", "maxCents", "replay").mapNotNull { k -> (project.findProperty(k) as String?)?.let { "$k=$it" } }
+        args = listOf("cases", "maxCents", "replay", "set").mapNotNull { k -> (project.findProperty(k) as String?)?.let { "$k=$it" } }
         outputs.upToDateWhen { false }
     }
 }
