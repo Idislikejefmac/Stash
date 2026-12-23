@@ -1265,3 +1265,6 @@ D102. 1245 tests, 0 failed, 2 skipped; scorecard gate passes. The screen now als
 ## 2026-12-23 · Filer cards 44 to 47 (PC only)
 
 Cards designed by Fable (44 to 50); 44 to 47 built. 1323 tests, 0 failed, 2 skipped; scorecard gate passes (lead rerun after each card). Database version 6 audited by Fable, reading only: no fault that loses, changes or leaks data; four minor points fixed with card 47. Nothing can send a note for filing (`FilerStaysOffTest`). **Not installed:** the phone has card 43 on database version 5. Nothing sent to the model, no cost.
+
+## 2026-12-23, spoken question on the phone (card 43)
+One spoken "what did I last buy at a named shop, and when" question, seen by screenshot at the owner's request. The words were heard correctly. The phone could not answer, so the hosted model was asked: 2 replies, 39 notes sent, about 7 s. Its answer was rejected by the word check (`ANSWER_WORD_NOT_FOUND`, D101), and the screen showed "I couldn't work that out" with the phone's own matches and, further down, why. The first matches visible were about buying things, not about that shop. Whether a note holds the answer was not checked.
