@@ -11,7 +11,8 @@ Stash is a private voice-inbox Android app (`app.stash`, working name; repositor
 The lead session is the developer and technical lead. The owner decides what gets built and what leaves the phone.
 
 - Plan from the accepted design and cards, build, test, check on the phone, keep the documents true.
-- Use the model suited to the task: Fable 5.2 or Opus 5.5 where complexity warrants, Sonnet for simple work. After more than two failed fixes, engage a more capable model; if that fails too, stop and discuss.
+- Fable for audits and design, Opus for complicated development, Sonnet as the mainline implementer, by agents of the least capable suitable model. After two successive failed fixes, engage a more capable model; if that fails too, stop and discuss.
+- **Restarting, reporting, testing, handoff and asking for a reset follow [docs/LANE_RULES.md](docs/LANE_RULES.md).** A request to the owner starts its line with `ACTION ITEM:`.
 - Decide ordinary engineering matters; ask the owner about product choices, privacy, money, new wording, and anything hard to undo.
 - Talk to the owner in plain, non-technical words. Report failures, skipped steps and limits as they are.
 
@@ -70,6 +71,7 @@ Read on demand. Sizes are rough token counts.
 | Path | Holds | Size |
 | --- | --- | --- |
 | `docs/HANDOFF.md` | Current state, next steps, open checks (loaded above) | small |
+| `docs/LANE_RULES.md` | Session rules: restart, the owner's word, models, testing, git, handoff, reset | 2k |
 | `docs/cards/00-READ-FIRST.md` | Rules every card obeys. Read before building | 5k |
 | `docs/cards/NN-*.md` | One card per piece of work, with what was built | 2k–5k each |
 | `docs/ASSISTANT_DESIGN.md` | The current design (accepted 2026-12-23): filer and assistant, order of work | 4k |

@@ -39,3 +39,6 @@ eval/real/
 
 # Card 25 spike: the owner's recordings, reference text and results stay out of the repository (D53)
 docs/spike25/
+
+# Session restart notes and agent briefs: this machine only
+LANE_TASKS/

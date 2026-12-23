@@ -1,6 +1,14 @@
 # Handoff (updated 2026-12-23)
 
-Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
+Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
+
+## Restart block (LANE_RULES section 8)
+1. **Written:** 2026-12-23, by the session that set up the rules; code at `c726e35`.
+2. **Running:** a Fable audit of card 42's code (agent, read-only; its report returns to this session only).
+3. **Held for the owner:** push the branch (no line given yet); the answer word check, as built or narrowed; a window colour for `/back`.
+4. **Committed since the last handoff:** the session rules (`docs/LANE_RULES.md`, `/back`).
+5. **Next action:** act on the audit's findings, before card 42 is installed.
+6. **Only this session knows:** nothing.
 
 ## Where things stand
 
