@@ -342,11 +342,11 @@ class AssistantLoopTest {
             assertTrue(m.messages.isEmpty())
             assertEquals(ModelNote.of(o), r.model); assertTrue(r.sources.isNotEmpty())
         }
-        // A question the phone answers itself is not the model's business, so nothing is said about it.
+        // A question the phone answers itself never reaches the model, and the screen says that (card 43).
         seed.note("Glasses are in the drawer", RecordKind.PLACED, daysAgo = 1.0, item = "glasses", where = "in the drawer", direction = Direction.PLACED)
         val m = scripted()
-        assertNull(engine(m, off = { ModelOff.NO_KEY }).ask("Where are my glasses?").model)
-        assertNull(engine(m).ask("Where are my glasses?").model)
+        assertEquals(ModelNote.PHONE_ANSWERED, engine(m, off = { ModelOff.NO_KEY }).ask("Where are my glasses?").model)
+        assertEquals(ModelNote.PHONE_ANSWERED, engine(m).ask("Where are my glasses?").model)
         assertTrue(m.messages.isEmpty())
         // The limit is reached between two turns.
         var turns = 0

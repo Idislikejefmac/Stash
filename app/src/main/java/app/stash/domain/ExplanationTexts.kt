@@ -137,7 +137,8 @@ object ExplanationTexts {
             youGet = "When the phone cannot answer a question by itself, a model reads your notes and answers in a few sentences, with your " +
                 "own words and their dates underneath. It only reads: it cannot change a note. It does not sort your notes yet.",
             sends = "For each question the phone cannot answer: the question, today's date, your notes of the last 30 days, your open to-dos, and any " +
-                "older notes the model searches for, each with its date. They go to ${live.provider}, under that company's terms" +
+                "older notes the model searches for, each with its date. A spoken question is sent as the phone heard it, before you " +
+                "have seen it. They go to ${live.provider}, under that company's terms" +
                 "${if (live.termsLink.isBlank()) "" else " (${live.termsLink})"}. It deletes them within 30 days, or keeps them for up to 2 years if it " +
                 "flags them as breaking its rules. Notes about health and money are sent like any other unless you mark them " +
                 "Private. Numbers of six or more digits are taken out first. Never your voice, your location, pictures or the words " +
@@ -228,13 +229,13 @@ object ExplanationTexts {
         Outbound.EXTRACT_NOTE -> RowText("Sorting a note", "nothing yet: this version does not sort notes with the model")
         Outbound.ANSWER_QUESTION -> RowText(
             "Answering a question",
-            "your question, today's date, your notes of the last 30 days, your open to-dos, and older notes the model searches for, with their dates",
+            "your question (typed, or spoken as the phone heard it), today's date, your notes of the last 30 days, your open to-dos, and older notes the model searches for, with their dates",
         )
     }
 
     /** Beside the key and the switch in Settings (card 42). OWNER REVIEW. */
     const val HOSTED_SETTINGS =
-        "With an Anthropic API key, a question the phone cannot answer goes to a model, with your notes of the last 30 days, your open to-dos " +
+        "With an Anthropic API key, a question the phone cannot answer, typed or spoken, goes to a model, with your notes of the last 30 days, your open to-dos " +
             "and any older notes it searches for. Never audio, location, pictures or Private notes. Without a key everything stays on the phone."
 
     /** Where a kind goes: the hosted model's company for a hosted kind, otherwise the register's own words. */

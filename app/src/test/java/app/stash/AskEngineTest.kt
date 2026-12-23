@@ -7,6 +7,7 @@ import app.stash.ask.AskResult
 import app.stash.ask.LookupSource
 import app.stash.ask.Lookups
 import app.stash.ask.LoopOutcome
+import app.stash.ask.ModelNote
 import app.stash.ask.TraceJson
 import app.stash.ask.TraceStep
 import app.stash.data.AnswerTraceEntity
@@ -113,16 +114,13 @@ class AskEngineTest {
         assertEquals(listOf("where_is", "model"), TraceJson.parseSteps(t.stepsJson).map { it.lookup })
     }
 
-    @Test fun aSpokenQuestionIsAnsweredByThePhoneAloneAndATypedOneGoesToTheModel() = runBlocking {
+    @Test fun anAnswerFromThePhonesRecordsSaysTheModelWasNotAsked() = runBlocking {
         glasses()
         val loop = FakeLoop(true) { LoopOutcome.NoNote(emptyList(), emptyList(), "a1") }
-        val e = engine(loop)
-        var told = false
-        val spoken = e.ask("Where is my kayak?", useModel = false) { told = true }
-        assertTrue(loop.asked.isEmpty()); assertFalse(told); assertNull(spoken.model)
-        assertEquals(WrittenBy.CODE, spoken.writtenBy)
-        e.ask("Where is my kayak?")
-        assertEquals(listOf("Where is my kayak?"), loop.asked)
+        val r = engine(loop).ask("Where are my reading glasses?")
+        assertTrue(loop.asked.isEmpty())
+        assertEquals(ModelNote.PHONE_ANSWERED, r.model)
+        assertNull(engine(null).ask("Where are my reading glasses?").model)
     }
 
     @Test fun noLoopFallsToPlainSearchWithTheCardsHeading() = runBlocking {
@@ -304,9 +302,8 @@ class AskEngineTest {
     @Test fun theViewModelNoLongerAnswersQuestionsItself() {
         val vm = File("src/main/java/app/stash/ui/MainViewModel.kt").readText()
         for (gone in listOf("HostedAnswerer", "TaskQuestions.parse", "readings.answer(", "AnswerComposer", "Searcher.search(")) assertFalse(gone, vm.contains(gone))
-        assertTrue(vm.contains("askEngine.ask(q, useModel = !spoken,"))
-        // Speech alone asks as spoken; the button and the keyboard's key, which come after any editing, do not.
-        assertEquals(1, Regex("submitQuestion\\(spoken = true\\)").findAll(vm.substringAfter("fun onFinal(")).count())
-        assertFalse(File("src/main/java/app/stash/ui/MainActivity.kt").readText().contains("spoken = true"))
+        assertTrue(vm.contains("askEngine.ask(q, onModel"))
+        // Card 43: speech goes the same way as the button.
+        assertEquals(1, Regex("submitQuestion\\(\\)").findAll(vm.substringAfter("fun onFinal(").substringBefore("override fun onFailure")).count())
     }
 }

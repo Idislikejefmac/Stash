@@ -65,12 +65,12 @@ On the phone, in one encrypted database in the app's private storage:
 
 ## What does leave, and when
 
-*Rewritten 2026-12-23 with card 42 (decisions D95 to D98). It describes what the app does.*
+*Rewritten 2026-12-23 with card 42 (decisions D95 to D98) and card 43 (D102). It describes what the app does.*
 
 Only if you have entered an API key **and** left the hosted model switched on:
 
 1. **When you ask a question the app cannot answer from its own records:**
-   - the question, today's date and the day of the week;
+   - the question, today's date and the day of the week. A spoken question is sent like a typed one (D102): as the phone heard it, before you have seen it. If a Private name is heard wrongly it may not be recognised, so the question naming it would be sent (Private notes are still never sent);
    - your notes of the last 30 days (up to 60, each cut at 500 characters) and your open to-dos (up to 40);
    - any older notes the model then searches for: up to 15 for each search, 40 for a list, 20 for the history of one thing, or one note in full. It can make up to 10 such lookups for one question.
 

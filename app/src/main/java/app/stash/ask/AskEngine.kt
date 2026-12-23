@@ -59,6 +59,7 @@ sealed interface LoopOutcome {
 
 /** What the screen says about the model when it did not write the answer (card 42 item 9). OWNER REVIEW: the sentences. */
 enum class ModelNote(val line: String) {
+    PHONE_ANSWERED("The model was not asked: the phone answered this from your records."),
     SWITCHED_OFF("The model was not used: it is switched off in Settings."),
     NO_KEY("The model was not used: no API key is saved in Settings."),
     SPEND_LIMIT("The model was not used: this month's $2 limit has been reached."),
@@ -165,15 +166,15 @@ class AskEngine(
     }
 
     /**
-     * [onModel] is called when the question goes to the model, which takes a while: the screen then says so. With
-     * [useModel] false (a spoken question) the model is not asked and nothing is said about it.
+     * [onModel] is called when the question goes to the model, which takes a while: the screen then says so. A spoken
+     * question comes here like a typed one (card 43, D102).
      */
-    suspend fun ask(question: String, useModel: Boolean = true, onModel: () -> Unit = {}): AskResult {
+    suspend fun ask(question: String, onModel: () -> Unit = {}): AskResult {
         val start = ticker()
         val run = Run()
         val id = Ids.new()
         return try {
-            answer(question, run, id, start, useModel, onModel)
+            answer(question, run, id, start, onModel)
         } catch (e: CancellationException) {
             // Stopped by the owner, perhaps after something was sent: the trace says what (card 42).
             val stopped = e as? LoopStopped
@@ -200,7 +201,7 @@ class AskEngine(
 
     private fun wordHits(run: Run): WordHits = run.words ?: lookups.wordHits().also { run.words = it }
 
-    private suspend fun answer(question: String, run: Run, id: String, start: Long, useModel: Boolean, onModel: () -> Unit): AskResult {
+    private suspend fun answer(question: String, run: Run, id: String, start: Long, onModel: () -> Unit): AskResult {
         val t = now()
         val today = Instant.ofEpochMilli(t).atZone(zone()).toLocalDate()
         val route = Router.route(question, lookups.catalog(includeSensitive = false), today)
@@ -209,6 +210,7 @@ class AskEngine(
             run.reached = TraceRoute.ROUTER
             val coded = runRoute(route, question, run, t, today)
             if (coded != null) {
+                if (loop != null) run.model = ModelNote.PHONE_ANSWERED
                 return finish(question, question, run, id, start, TraceRoute.ROUTER, coded.text, AskResult.Kind.ANSWER, coded.sources, WrittenBy.CODE,
                     TraceOutcome.ANSWERED, extras = coded.extras)
             }
@@ -216,7 +218,7 @@ class AskEngine(
 
         var gaveUp: LoopOutcome.GaveUp? = null
         var noNote: LoopOutcome.NoNote? = null
-        val l = loop.takeIf { useModel }
+        val l = loop
         if (l != null && l.usable()) {
             run.reached = TraceRoute.LOOP
             onModel()

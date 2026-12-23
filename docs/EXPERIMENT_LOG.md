@@ -1257,3 +1257,7 @@ Fixed, each with a test that failed first: poorer backups could push out a full 
 ## 2026-12-23 · First questions to the assistant on the phone
 
 Two questions by the owner (content not recorded). First: route LOOP, one model turn (6228 tokens in, 392 out, 2.9 s), the owner thinks the answer was right. Second, 21 s later: route SEARCH in 233 ms with no model turn and no error code; the phone's search listed notes that had nothing to do with the shop asked about. From the code the likely cause is that it was spoken (spoken questions stay on the phone); not yet confirmed by the owner.
+
+## 2026-12-23 · Card 43, spoken questions go to the assistant (PC only)
+
+D102. 1245 tests, 0 failed, 2 skipped; scorecard gate passes. The screen now also says when the phone answered by itself and the model was not asked. Not yet spoken on the phone.
