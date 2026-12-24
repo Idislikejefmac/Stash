@@ -3,19 +3,21 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-23, during card 52.
-2. **Running:** an Opus agent building card 52 (not committed). Phone disconnected.
-3. **Held for the owner:** push; wording of cards 10, 43, 47, the filing switch and precise location; install (database version 6, safety copy `stash-safety-45` first); first backup.
-4. **Committed since the last handoff:** card 51 audit fixes (`6aad800`).
-5. **Next action:** check and commit card 52, then build the retry: the owner typed `add the retry` on 2026-12-23 (ask the hosted model once more after its answer fails the word check; the check itself stays strict, D101; card 42).
+1. **Written:** 2026-12-23, after card 52 and the retry.
+2. **Running:** nothing. Daemons ended; phone disconnected (an adb server is up).
+3. **Held for the owner:** `run the test` (card 52 measurement, `:app:scoreFiler -Pset=kinds`, 60 invented sentences, a few cents, capped at 10); push; wording of cards 10, 43, 47, the filing switch, precise location and the new retry sentence in `PRIVACY.md`; install (database version 6, safety copy `stash-safety-45` first); first backup.
+4. **Committed since the last handoff:** card 51 audit fixes (`6aad800`), card 52 (`03dd777`, `e1d66db`), retry D104 (`7c846e3`).
+5. **Next action:** on `run the test`, run the measurement and record it; then card 54a, then install.
 6. **Only this session knows:** nothing.
+
+Open from card 52, to settle before card 53: "No, it was turkey" does not take the earlier shop. Ask the owner later: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)?
 
 ## Where things stand
 
 | | State on 2026-12-23 |
 | --- | --- |
-| Branch | `card-26h`; newest code is card 51 (not installed; the phone has card 43). Nothing has been pushed. |
-| Unit tests | 1337 run, 0 failed, 2 skipped (lead rerun); scorecard not rerun for card 51 (no search or understanding code changed). |
+| Branch | `card-26h`; newest code is card 52 and the retry (not installed; the phone has card 43). Nothing has been pushed. |
+| Unit tests | 1389 run, 0 failed, 2 skipped (lead rerun); scorecard gate passes, totals unchanged. |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
 | On the phone | `fc8a584` (card 42 and card 10 pass 1), installed over the top 2026-12-23: opens, no crash, integrity ok, version 5, same counts before and after (136, 130, 107). Key `Stash phone` saved by the owner, expires 2027-01-22. Latest safety copy: `C:\jeffsource\stash-safety-10` |
 | Checked on the phone | Cards 28, 29 and 31 with typed notes and questions, 2026-11-24: they behave as built; three noise problems found (`EXPERIMENT_LOG.md`, "Cards 28, 29 and 31: phone check"). Not checked: spoken questions, source-line tap, largest text, card 30's offer |
