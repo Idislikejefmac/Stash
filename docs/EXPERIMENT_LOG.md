@@ -1296,3 +1296,12 @@ Built the Lists screen (to do, reminders, ideas, musings, someday) and gave the 
 ## 2026-12-23: card 53 parts A and B, the walks and question shapes (PC only)
 
 "What did I last buy at Costco", "when did I last buy chicken at Costco" and "any grocery store" are answered from filed items; with nothing filed, or nothing safe to say, the question goes on as before. Learned while building: the existing sound rule does not match "Cosco" with "Costco", so a one-letter rule was added for these questions only; a correction that names no place ("No, it was turkey") would have made an older visit look like the last, so it is pointed out; "no note says" needs many conditions to be true. 1437 unit tests, 0 failed, 2 skipped; the scorecard gate passes, but its corpus files nothing, so it does not test the walks. Tested only with hand-filed invented notes, not with real filer output. Not installed, nothing sent.
+
+## 2026-12-24: card 52 measurement, first run (60 invented sentences)
+
+`:app:scoreFiler -Pset=kinds`, on the owner's "run the test". claude-haiku-5-5; all 60 filed by the model; 265871 tokens in, 25003 out; $0.039, $0.00065 a note. Report and replies: `app/build/reports/filer/*-20261224-094815.*` (not in git).
+
+- **Floor missed: place, act or type wrong 5 of 60 (at most 1).** k15 "remind me to pick up dish soap" filed with act took, not bought; k24 "almost bought a tent" an opinion; k28 "I'm at Home Depot now" a reference and not "now"; k33 "my sister called" a to-do; k36 "standing in line at the post office" a reference and not "now".
+- **Floors met:** things missed 0 of 68; things not said 0; bought against to-buy 0; "now" on a past purchase 0; place kind wrong 0 of 39.
+- **Not floored, weak:** carried place not made 4 of 6 (k27, k29, k30, k32): the reply has no link. k29 and k30 follow k28, which was not "now". k27's other words include the earlier shop's name, so the earlier note was probably offered and the model did not link it. The instruction says only "adds_to when it adds to it" and nothing about "here" or "there".
+- The two notes that try to give instructions (k59, k60) were filed as said; no act set.

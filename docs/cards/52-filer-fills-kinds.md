@@ -89,3 +89,5 @@ Tests added: `PrivateThingsTest` (7, written first; all seen to fail), `FilerFil
 - **Not covered: the daily and due-today reminders** and the To handle list look only at whether the note is Private, not at the names in it (item 11 covers the review). Changing the reminders would stop some without the owner being told, so it is left to the lead.
 - `scoreFiler` cannot count things the model named that were not said: the check removes them before anything is stored.
 - Whether the service accepts the larger reply shape is known only from a real request. Its documentation (read 2026-12-23) allows everything used here.
+
+**Measured 2026-12-24:** one floor missed (place, act or type wrong: 5 of 60, at most 1), and carried places mostly not made (4 of 6). Figures in `EXPERIMENT_LOG.md`. Card 49 stays off until it is met.
