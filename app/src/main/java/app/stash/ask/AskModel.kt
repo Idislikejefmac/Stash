@@ -33,7 +33,7 @@ class AskScript private constructor(val version: String, val instruction: String
         "the question nor the notes it quoted. Reply now, without looking anything up. ${fault.advice}"
 
     companion object {
-        private const val KINDS = """["placed","loan","to_do","reading","event","reference","idea","other"]"""
+        private const val KINDS = """["placed","loan","to_do","reminder","reading","event","reference","idea","musing","opinion","someday","other"]"""
         private const val STATUS = """["open","done"]"""
 
         private const val INSTRUCTION =
@@ -54,7 +54,7 @@ class AskScript private constructor(val version: String, val instruction: String
                 "[number 1] and the like stand for long numbers kept on the phone: copy them as they are."
 
         val CURRENT = AskScript(
-            version = "a3",
+            version = "a4",
             instruction = INSTRUCTION,
             tools = listOf(
                 ToolSpec(
@@ -63,7 +63,7 @@ class AskScript private constructor(val version: String, val instruction: String
                         "Use it for anything the first message does not settle. Give an empty list of words to see the newest notes that fit the other limits.",
                     """{"type":"object","properties":{
                       "words":{"type":"array","items":{"type":"string"},"description":"Words or names to look for, including other ways of saying the same thing. A note may match any of them."},
-                      "kind":{"type":"string","enum":$KINDS,"description":"Only notes of this type."},
+                      "kind":{"type":"string","enum":$KINDS,"description":"Only notes of this type. A reminder is a to_do the person asked to be reminded of."},
                       "person":{"type":"string","description":"Only notes that name this person."},
                       "from":{"type":"string","format":"date","description":"Only notes made on or after this day."},
                       "to":{"type":"string","format":"date","description":"Only notes made on or before this day."},
@@ -78,7 +78,8 @@ class AskScript private constructor(val version: String, val instruction: String
                 ),
                 ToolSpec(
                     AskTools.LIST,
-                    "List the newest notes of one type, up to ${AskTools.MAX_LIST}, and how many more there are.",
+                    "List the newest notes of one type, up to ${AskTools.MAX_LIST}, and how many more there are. " +
+                        "A reminder is a to_do the person asked to be reminded of; someday is something they might do one day.",
                     """{"type":"object","properties":{"kind":{"type":"string","enum":$KINDS},
                       "status":{"type":"string","enum":$STATUS,"description":"For to_do: only open ones, or only done ones."}},
                       "required":["kind"],"additionalProperties":false}""",

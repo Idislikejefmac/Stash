@@ -558,6 +558,37 @@ class Lookups(
 
     private class Scored(val row: NoteRow, val score: Double, val matched: List<Int>)
 
+    // ---- the lists (card 48)
+
+    /**
+     * Every list at once, each in its order. A list is a query over what is stored: notes and tasks Private by the
+     * source's rule are left out unless [includeSensitive], and so is an item a later one replaces.
+     */
+    suspend fun allLists(includeSensitive: Boolean): Map<ListKind, List<ListItem>> {
+        val rows = source.notes(includeSensitive)
+        val replaced = rows.filter { it.superseded }.mapNotNull { it.recordId }.toSet()
+        val tasks = source.tasks(includeSensitive).filter {
+            (it.task.state == TaskState.OPEN || it.task.state == TaskState.SNOOZED) && !TaskSections.isFolded(it) && it.record.id !in replaced
+        }.map {
+            ListItem(it.record.id, it.capture.id, it.record.title, it.record.quote, it.capture.createdAt, it.capture.zone, it.record.topic, it)
+        }
+        fun of(kind: RecordKind) = rows.filter { it.kind == kind && it.recordId != null && !it.superseded }
+            .sortedByDescending { it.capturedAt }
+            .map { ListItem(it.recordId!!, it.captureId, it.title, it.quote, it.capturedAt, it.zone, it.topic) }
+        val (reminders, todo) = tasks.partition { it.task!!.task.remind }
+        return mapOf(
+            ListKind.TO_DO to todo.sortedByDescending { it.capturedAt },
+            ListKind.REMINDERS to reminders.sortedWith(ReminderOrder.comparator(zone())),
+            ListKind.IDEAS to of(RecordKind.IDEA),
+            ListKind.MUSINGS to of(RecordKind.MUSING),
+            ListKind.SOMEDAY to of(RecordKind.SOMEDAY),
+        )
+    }
+
+    /** One list, of one [topic] (a `Topics` key) when given. */
+    suspend fun listOf(kind: ListKind, topic: String? = null, includeSensitive: Boolean): List<ListItem> =
+        allLists(includeSensitive).getValue(kind).filter { topic == null || it.topic == topic }
+
     // ---- openTasks
 
     /** Open tasks (not put off, not folded into another), optionally about a subject or at a place. */

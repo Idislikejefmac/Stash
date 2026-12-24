@@ -73,9 +73,24 @@ class AskTools(private val lookups: Lookups, private val today: LocalDate, val t
             RecordKind.MUSING to "musing", RecordKind.OPINION to "opinion", RecordKind.SOMEDAY to "someday", RecordKind.OTHER to "other",
         )
 
-        private fun kindOf(s: String?): RecordKind? = KIND_NAMES.entries.firstOrNull { it.value.equals(s, ignoreCase = true) }?.key
+        /** Card 48: a to-do he asked to be reminded of, asked for as a type of its own. */
+        private const val REMINDER = "reminder"
+
+        private fun typeOf(s: String): Wanted? =
+            if (s.equals(REMINDER, ignoreCase = true)) Wanted(RecordKind.TASK, true)
+            else KIND_NAMES.entries.firstOrNull { it.value.equals(s, ignoreCase = true) }?.let { Wanted(it.key, false) }
 
         private fun isOpen(t: TaskItem) = t.task.state == TaskState.OPEN || t.task.state == TaskState.SNOOZED
+    }
+
+    /** The type a tool call asks for. */
+    private data class Wanted(val kind: RecordKind, val reminder: Boolean) {
+        val name: String get() = if (reminder) REMINDER else KIND_NAMES.getValue(kind)
+
+        fun isRow(n: SendNote, r: NoteRow) = r.kind == kind && (!reminder || n.tasks.any { it.task.remind && it.record.id == r.recordId })
+
+        /** The to-dos of [n] that "open" and "done" are asked about. */
+        fun tasks(n: SendNote) = if (reminder) n.tasks.filter { it.task.remind } else n.tasks
     }
 
     private val numbers = LinkedHashMap<String, SendNote>()
@@ -185,7 +200,7 @@ class AskTools(private val lookups: Lookups, private val today: LocalDate, val t
     private fun JSONObject.text(key: String): String? =
         if (!has(key) || isNull(key)) null else (opt(key) as? String ?: throw BadInput("$key must be text.")).let(texts::restore).trim().ifEmpty { null }
 
-    private fun JSONObject.kind(): RecordKind? = text("kind")?.let { kindOf(it) ?: throw BadInput("There is no such kind.") }
+    private fun JSONObject.kind(): Wanted? = text("kind")?.let { typeOf(it) ?: throw BadInput("There is no such kind.") }
 
     private fun JSONObject.day(key: String): LocalDate? =
         text(key)?.let { s -> runCatching { LocalDate.parse(s) }.getOrNull() ?: throw BadInput("$key must be a day such as 2026-01-31.") }
@@ -197,10 +212,10 @@ class AskTools(private val lookups: Lookups, private val today: LocalDate, val t
         else -> throw BadInput("status is open or done.")
     }
 
-    private fun fits(n: SendNote, open: Boolean?) = when (open) {
+    private fun fits(n: SendNote, open: Boolean?, wanted: Wanted?) = when (open) {
         null -> true
-        true -> n.tasks.any(::isOpen)
-        false -> n.tasks.any { it.task.state == TaskState.DONE }
+        true -> (wanted?.tasks(n) ?: n.tasks).any(::isOpen)
+        false -> (wanted?.tasks(n) ?: n.tasks).any { it.task.state == TaskState.DONE }
     }
 
     private suspend fun search(call: ToolCall): ToolReply {
@@ -221,7 +236,7 @@ class AskTools(private val lookups: Lookups, private val today: LocalDate, val t
         }
         val named = person?.let { Searcher.tokens(it).map(Searcher::stem) }.orEmpty()
         val fit = found.filter { n ->
-            n.rows.any { (kind == null || it.kind == kind) && (topic == null || it.topic == topic) } && fits(n, open) &&
+            n.rows.any { (kind == null || kind.isRow(n, it)) && (topic == null || it.topic == topic) } && fits(n, open, kind) &&
                 (range == null || n.days.any { it in range }) &&
                 (named.isEmpty() || Searcher.tokens((listOf(n.text) + n.rows.mapNotNull { it.personText }).joinToString(" ")).map(Searcher::stem).containsAll(named))
         }
@@ -229,7 +244,7 @@ class AskTools(private val lookups: Lookups, private val today: LocalDate, val t
         step(
             "model_search",
             mapOf(
-                "words" to words.joinToString(", ").ifEmpty { null }, "kind" to kind?.let { KIND_NAMES[it] }, "topic" to topic, "person" to person,
+                "words" to words.joinToString(", ").ifEmpty { null }, "kind" to kind?.name, "topic" to topic, "person" to person,
                 "from" to from?.toString(), "to" to to?.toString(), "status" to open?.let { if (it) "open" else "done" },
             ),
             shown, fit.size - shown.size,
@@ -249,9 +264,9 @@ class AskTools(private val lookups: Lookups, private val today: LocalDate, val t
     private suspend fun listKind(call: ToolCall): ToolReply {
         val kind = call.input.kind() ?: throw BadInput("kind is needed.")
         val open = call.input.open()
-        val fit = lookups.sendable().filter { n -> n.rows.any { it.kind == kind } && fits(n, open) }
+        val fit = lookups.sendable().filter { n -> n.rows.any { kind.isRow(n, it) } && fits(n, open, kind) }
         val shown = fit.take(MAX_LIST)
-        step("model_list", mapOf("kind" to KIND_NAMES[kind], "status" to open?.let { if (it) "open" else "done" }), shown, fit.size - shown.size)
+        step("model_list", mapOf("kind" to kind.name, "status" to open?.let { if (it) "open" else "done" }), shown, fit.size - shown.size)
         return ToolReply(call.id, list("notes", shown, fit.size - shown.size))
     }
 

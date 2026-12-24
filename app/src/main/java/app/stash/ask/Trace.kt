@@ -96,6 +96,7 @@ object TraceWords {
     private val KINDS = mapOf(
         "placed" to "where things are", "loan" to "things lent or borrowed", "to_do" to "to-dos", "reading" to "readings", "event" to "things done",
         "reference" to "facts to keep", "idea" to "ideas", "other" to "other notes",
+        "musing" to "musings", "opinion" to "opinions", "someday" to "someday things", "reminder" to "reminders",
     )
 
     private fun leftOut(s: TraceStep) = arg(s, "left_out")?.let { " ($it more left out)" }.orEmpty()

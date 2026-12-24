@@ -1288,3 +1288,7 @@ The model is asked once more when its answer has a word or number that is in no 
 ## 2026-12-23: card 54a, a fresh position (PC only)
 
 Built: a fresh position asked for per note, attached after the save, stored only if exact to 50 m and within two minutes (card "What was built"). Unit tests 1404 run, 0 failed, 2 skipped, with a fake source and invented coordinates; debug build compiles. 🧪 Not installed; no phone result. To check on the phone: the dialog and the upgrade from approximate, one note indoors and one outdoors, a quick note on a locked phone, then a week of `POSITION` counts.
+
+## 2026-12-23: card 48, lists (PC only)
+
+Built the Lists screen (to do, reminders, ideas, musings, someday) and gave the assistant's `list` and `search` the types reminder, musing, opinion and someday (request version a4). 1411 unit tests, 0 failed, 2 skipped; scorecard gate passes. Not installed, nothing sent, not tried on the phone. To see on the phone: whether the phone rules' "ideas" are really ideas on real notes.

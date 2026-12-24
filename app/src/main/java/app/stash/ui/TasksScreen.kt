@@ -57,8 +57,21 @@ interface TaskActions {
 fun TasksScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
     val sections by vm.taskSections.collectAsState()
     val notes by vm.notes.collectAsState()
-    val scope = rememberCoroutineScope()
     var detail by remember { mutableStateOf<String?>(null) }
+    val actions = taskActions(vm, snackbar) { detail = it }
+    TasksContent(sections, System.currentTimeMillis(), actions)
+
+    detail?.let { id ->
+        val n = notes.firstOrNull { it.capture.id == id }
+        if (n == null) detail = null
+        else CaptureDetailDialog(n, onReadAgain = { vm.readAgain(n) }, onClose = { detail = null }, links = linesOnNote(vm, n))
+    }
+}
+
+/** Card 05's actions with their Undo, for every screen that draws a to-do. [open] is given the note's id. */
+@Composable
+internal fun taskActions(vm: MainViewModel, snackbar: SnackbarHostState, open: (String) -> Unit): TaskActions {
+    val scope = rememberCoroutineScope()
 
     // Each action shows an Undo for five seconds (the snackbar is held open, then dismissed).
     fun act(message: String, change: suspend () -> TaskEntity?) {
@@ -72,20 +85,13 @@ fun TasksScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
         }
     }
 
-    val actions = object : TaskActions {
+    return object : TaskActions {
         override fun done(item: TaskItem) = act("Marked done") { vm.markDone(item.record.id) }
         override fun later(item: TaskItem, preset: SnoozePreset) = act("Put off") { vm.snoozeTask(item.record.id, preset) }
         override fun dontNeed(item: TaskItem) = act("Stopped asking about it") { vm.dropTask(item.record.id) }
         override fun notDone(item: TaskItem) = act("Back on your list") { vm.reopenTask(item.record.id) }
         override fun bringBack(item: TaskItem) = act("Back on your list") { vm.bringBackTask(item.record.id) }
-        override fun open(item: TaskItem) { detail = item.capture.id }
-    }
-    TasksContent(sections, System.currentTimeMillis(), actions)
-
-    detail?.let { id ->
-        val n = notes.firstOrNull { it.capture.id == id }
-        if (n == null) detail = null
-        else CaptureDetailDialog(n, onReadAgain = { vm.readAgain(n) }, onClose = { detail = null }, links = linesOnNote(vm, n))
+        override fun open(item: TaskItem) { open(item.capture.id) }
     }
 }
 
@@ -189,7 +195,7 @@ private fun ClosedRow(item: TaskItem, now: Long, actions: TaskActions, label: St
 }
 
 @Composable
-private fun LaterButton(item: TaskItem, actions: TaskActions) {
+internal fun LaterButton(item: TaskItem, actions: TaskActions) {
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 56.dp)) { Text("Later") }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

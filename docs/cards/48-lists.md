@@ -1,6 +1,6 @@
 # 48 · Lists: to do, reminders, ideas, musings, someday
 
-**Status: written 2026-12-23, not built.** Step 2, slice 5 (list in [44](44-filer-reply-shape.md)). Design sections 4.1, 8.2. Replaces card 35 (its opinion, shopping, people and gift lists are not built here).
+**Status: built 2026-12-23 and tested on the PC; not installed or seen on the phone.** Step 2, slice 5 (list in [44](44-filer-reply-shape.md)). Design sections 4.1, 8.2. Replaces card 35 (its opinion, shopping, people and gift lists are not built here).
 
 | | |
 | --- | --- |
@@ -61,3 +61,20 @@ The phone's rules already make to-dos and ideas, so **To do** and **Ideas** have
 
 - The phone's rules call some things ideas that are not; the Ideas list will show that on the owner's real notes from the first day. That is information, not a fault of this card.
 - Two ways to reach to-dos (this screen and To handle) may confuse; folding them into one is the owner's choice later.
+
+## What was built, and what differs
+
+Built 2026-12-23. `ask/Lists.kt`, `Lookups.allLists` and `listOf`, `ui/ListsScreen.kt`, `domain/ListsWords.kt`; tests in `ListsTest`. No database change. Unit tests 1411 run, 0 failed, 2 skipped; scorecard gate passes. Nothing was installed or sent.
+
+- **The request version is `a4`, not `a2`** (it was already `a3`). `assistant/second_request.json` is renewed. `list` and `search` take `reminder`, `musing`, `opinion` and `someday`, and their descriptions say what a reminder and someday are. The same notes are sent as before, under more names. "Why this answer?" has plain names for the four.
+- **`search`'s `topic`** is still not offered to the model; this card did not ask for it.
+- **Private** is the lookups' rule (`AskRepository`): a Private note, or one about a Private subject. **To handle** leaves out only Private notes, so the "To do" count can be lower than what To handle shows. To handle also shows reminders and replaced to-dos, which the count leaves out, so it can be higher too.
+- **Tools** still list replaced notes, marked `replaced_by_newer_note`, as before. Only the screen's lists leave them out.
+- **Reminders:** a reminder put off is ordered by the day it comes back. A span shows both days. Times are written "3:00 PM" whatever the phone's clock setting.
+- **To-do actions** and their Undo are now shared by the two screens (`taskActions` in `TasksScreen.kt`).
+- **Reminders, Musings and Someday** stay empty until card 49 lets the filer run.
+- **Not checked:** the phone, 200% text and TalkBack (built for them: 56 dp targets, wrapping rows, headings, row names on the reminder buttons). The main screen's "Lists" button is not covered by a test; the screen's contents are.
+
+### Added wording (OWNER REVIEW)
+
+Beside the table above: each list row's count, as "Ideas (2)"; "Back" and "Close"; on a reminder, "Fri 13 Nov at 3:00 PM" and, for a span, "Sat 14 Nov to Sun 15 Nov". Reused from To handle: "Done", "Later", "Put back now", "Don't need", "Back on your list on …" and the Undo messages. In "Why this answer?": "musings", "opinions", "someday things", "reminders".

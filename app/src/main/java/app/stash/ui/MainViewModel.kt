@@ -1,5 +1,8 @@
 package app.stash.ui
 
+import app.stash.ask.ListItem
+import app.stash.ask.ListKind
+import app.stash.ask.Lookups
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -51,6 +54,9 @@ import app.stash.speech.ImportFailure
 import app.stash.speech.ImportResult
 import app.stash.speech.ImportWords
 import app.stash.speech.KnownPack
+import app.stash.domain.Dbg
+import app.stash.domain.DbgCode
+import app.stash.domain.DbgComponent
 import app.stash.domain.Notice
 import app.stash.domain.OpenSourceNotices
 import app.stash.triggers.NoteNotification
@@ -122,6 +128,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val changes: StateFlow<ChangeSections> =
         notes.mapLatest { withContext(Dispatchers.IO) { ChangeSections.build(repo.changes.changes(includeSensitive = false), System.currentTimeMillis()) } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, ChangeSections())
+
+    private val lookups = Lookups(repo.ask, System::currentTimeMillis, java.time.ZoneId::systemDefault)
+
+    /** The lists (card 48), worked out only while they are on screen; null until then. Private notes are not on them. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val lists: StateFlow<Map<ListKind, List<ListItem>>?> =
+        notes.mapLatest {
+            withContext(Dispatchers.IO) { lookups.allLists(includeSensitive = false) }.also { all ->
+                Dbg.event(DbgComponent.LISTS, DbgCode.OK, n1 = all.values.sumOf { it.size })
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     suspend fun undoChange(c: Change): Boolean = withContext(Dispatchers.IO) { repo.changes.undo(c.record.id) }
     suspend fun answerChange(c: Change, yes: Boolean): Boolean =

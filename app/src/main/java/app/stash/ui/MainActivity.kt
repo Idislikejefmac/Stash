@@ -149,6 +149,7 @@ private fun App(vm: MainViewModel) {
     val openRequest by vm.openRequest.collectAsState()
     var showReview by remember { mutableStateOf(false) }
     var showChanges by remember { mutableStateOf(false) }
+    var showLists by remember { mutableStateOf(false) }
     val viewing by vm.pictures.viewer.collectAsState()
     val panelFor by vm.listen.openPanel.collectAsState()
     // A tap on a reminder: "To handle", or the weekly review (docs/cards/06 item 11).
@@ -157,7 +158,7 @@ private fun App(vm: MainViewModel) {
             "to_handle" -> { tab = 2; showReview = false }
             "review" -> showReview = true
         }
-        if (openRequest != null) showChanges = false
+        if (openRequest != null) { showChanges = false; showLists = false }
         if (openRequest != null) vm.openRequest.value = null
     }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
@@ -173,7 +174,7 @@ private fun App(vm: MainViewModel) {
             NavigationBar {
                 listOf("Ask", "Notes", "To handle", "Readings", "Settings").forEachIndexed { i, label ->
                     NavigationBarItem(
-                        selected = tab == i, onClick = { tab = i; showChanges = false }, icon = {},
+                        selected = tab == i, onClick = { tab = i; showChanges = false; showLists = false }, icon = {},
                         label = {
                             if (i == 2 && sections.badge > 0) {
                                 BadgedBox(
@@ -203,9 +204,14 @@ private fun App(vm: MainViewModel) {
                 ChangesScreen(vm, onClose = { showChanges = false })
                 return@Column
             }
+            if (showLists) {
+                ScreenNameLine("Lists")
+                ListsScreen(vm, snackbar, onToHandle = { tab = 2; showLists = false }, onClose = { showLists = false })
+                return@Column
+            }
             ScreenNameLine(listOf("Ask", "Notes", "To handle", "Readings", "Settings").getOrElse(tab) { "Main" })
             when (tab) {
-                0 -> AskScreen(vm, onOpenChanges = { showChanges = true })
+                0 -> AskScreen(vm, onOpenChanges = { showChanges = true }, onOpenLists = { showLists = true })
                 1 -> NotesScreen(vm)
                 2 -> TasksScreen(vm, snackbar)
                 3 -> ReadingsScreen(vm)
@@ -231,7 +237,7 @@ private fun AddNoteButton(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AskScreen(vm: MainViewModel, onOpenChanges: () -> Unit) {
+private fun AskScreen(vm: MainViewModel, onOpenChanges: () -> Unit, onOpenLists: () -> Unit) {
     val changes by vm.changes.collectAsState()
     val st by vm.ask.collectAsState()
     val notes by vm.notes.collectAsState()
@@ -243,6 +249,7 @@ private fun AskScreen(vm: MainViewModel, onOpenChanges: () -> Unit) {
         Text("Ask Stash", style = MaterialTheme.typography.headlineSmall)
         AddNoteRow(vm, { AddNoteButton(it) })
         ChangesRow(changes, onOpenChanges)
+        ListsRow(onOpenLists)
         OutlinedTextField(
             value = st.question,
             onValueChange = vm::setQuestion,
