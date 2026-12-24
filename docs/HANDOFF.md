@@ -3,32 +3,32 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-23, after card 52 and the retry.
-2. **Running:** nothing. Daemons ended; phone disconnected (an adb server is up).
-3. **Held for the owner:** `run the test` (card 52 measurement, `:app:scoreFiler -Pset=kinds`, 60 invented sentences, a few cents, capped at 10); push; wording of cards 10, 43, 47, the filing switch, precise location and the new retry sentence in `PRIVACY.md`; install (database version 6, safety copy `stash-safety-45` first); first backup.
-4. **Committed since the last handoff:** card 51 audit fixes (`6aad800`), card 52 (`03dd777`, `e1d66db`), retry D104 (`7c846e3`).
-5. **Next action:** on `run the test`, run the measurement and record it; then card 54a, then install.
+1. **Written:** 2026-12-23 21:10, after cards 54a, 48 and 53 A and B.
+2. **Running:** nothing. Daemons ended; phone not connected.
+3. **Held for the owner:** `run the test` (card 52 measurement, `:app:scoreFiler -Pset=kinds`, 60 invented sentences, a few cents, capped at 10); `keep rough` or `precise only` (card 54a: approximate positions are not stored now); push; wording of cards 10, 43, 47, 48, 53, 54a, the filing switch and the retry sentence in `PRIVACY.md`; install (database version 6, safety copy `stash-safety-45` first); first backup.
+4. **Committed since the last handoff:** card 54a (`55904b2`), card 48 (`1542e6f`), card 53 A and B (`7be7101`).
+5. **Next action:** on `run the test`, run the measurement and record it; then install, after the wording is approved.
 6. **Only this session knows:** nothing.
 
-Open from card 52, to settle before card 53: "No, it was turkey" does not take the earlier shop. Ask the owner later: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)?
+Open: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)? Card 48 lists already hide them.
 
 ## Where things stand
 
 | | State on 2026-12-23 |
 | --- | --- |
-| Branch | `card-26h`; newest code is card 52 and the retry (not installed; the phone has card 43). Nothing has been pushed. |
-| Unit tests | 1389 run, 0 failed, 2 skipped (lead rerun); scorecard gate passes, totals unchanged. |
+| Branch | `card-26h`; newest code is card 53 A and B (not installed; the phone has card 43). Nothing has been pushed. |
+| Unit tests | 1437 run, 0 failed, 2 skipped (lead rerun); scorecard gate passes, totals unchanged. |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
 | On the phone | `fc8a584` (card 42 and card 10 pass 1), installed over the top 2026-12-23: opens, no crash, integrity ok, version 5, same counts before and after (136, 130, 107). Key `Stash phone` saved by the owner, expires 2027-01-22. Latest safety copy: `C:\jeffsource\stash-safety-10` |
 | Checked on the phone | Cards 28, 29 and 31 with typed notes and questions, 2026-11-24: they behave as built; three noise problems found (`EXPERIMENT_LOG.md`, "Cards 28, 29 and 31: phone check"). Not checked: spoken questions, source-line tap, largest text, card 30's offer |
 | Hosted model | Card 42 calls it for questions the phone cannot answer. Run on invented notes 2026-12-23 (A 58, W 0 of 95; about $0.25 spent in all); **installed 2026-12-23; the key is on the phone.** The switch is on by default, so saving a key starts sending |
 
-Built: cards 42, 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a to 16g, 23, 26a to 26h, 26j, 26k, 27 to 31. Not built: 02, 04, 09 to 12, 14, 15, 16h to 16l, 17 to 22, 26i, 26l, 32 to 41. "Built" means tested on the PC; what has been seen on the phone is in the log.
+Built: cards 42, 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a to 16g, 23, 26a to 26h, 26j, 26k, 27 to 31, 44 to 48, 51, 52, 53 (A and B), 54a. Not built: 02, 04, 09 to 12, 14, 15, 16h to 16l, 17 to 22, 26i, 26l, 32 to 41, 49, 50, 53 (C, D, scorecard group), 54b. "Built" means tested on the PC; what has been seen on the phone is in the log.
 
 ## Next
 Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replaces the old order of cards 32 to 41.
 
-**Kinds (D103, accepted 2026-12-23):** `docs/KINDS_DESIGN.md`, cards 51 to 54, order in its section 13. Do not install version 6 until cards 51, 52, the measurement (tell the owner before it runs) and 54a are done. The owner turned precise location on; the app still reads a stale last-known position. Retry after a failed answer check: asked, not answered.
+**Kinds (D103, accepted 2026-12-23):** `docs/KINDS_DESIGN.md`, cards 51 to 54, order in its section 13. Do not install version 6 until the measurement is done. Card 53 A and B are tested only on hand-filed invented notes; run the gate with topics and kinds filled before card 49 goes on.
 1. Card 10 pass 1 (backup, restore, JSON export) is built, audited (Fable), fixed and installed 2026-12-23; not yet tried on the phone. Its new wording needs the owner's approval (in the card).
 2. Phone checks, one step at a time: the second Costco question was spoken 2026-12-23: model answer rejected by the word check (log). Then the first backup. The first typed question looked right to the owner. Answer word check stays strict (D101).
 3. A phone try-out of exact reminders. Card 10 later pass: delete everything, scheduled backup, QR, test restore, Markdown/CSV, privacy page.
@@ -36,7 +36,7 @@ Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replac
 5. Still unchecked: the three noise fixes installed 2026-11-25.
 
 ## Filer (cards 44 to 50)
-- 44 to 47 built, 48 to 50 not. Card 49 (switch and wording) must not be installed before the owner reads its wording; nothing sends notes for filing until then.
+- 44 to 48 built, 49 and 50 not. Card 49 (switch and wording) must not be installed before the owner reads its wording; nothing sends notes for filing until then.
 - Before card 49 goes on: run the scorecard with topics filled (the topic names "home" and "work" may match ordinary words); `PRIVACY.md` must list topics as sent; a reminder time with no day is never nudged.
 - "When did I last", "did I", notes on a date, "about" and readings can still quote a corrected note as current (card 47).
 
