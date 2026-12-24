@@ -177,7 +177,7 @@ class AskRouterTest {
         assertEquals("where_is", Route.WhereIs("x").name)
         assertEquals("open_tasks_at_place", Route.OpenTasks("costco").name)
         assertEquals("open_tasks", Route.OpenTasks(null).name)
-        assertEquals("r3", Router.VERSION)
+        assertEquals("r4", Router.VERSION)
     }
 
     // ---- question dates

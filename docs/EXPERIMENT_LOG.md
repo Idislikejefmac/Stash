@@ -1292,3 +1292,7 @@ Built: a fresh position asked for per note, attached after the save, stored only
 ## 2026-12-23: card 48, lists (PC only)
 
 Built the Lists screen (to do, reminders, ideas, musings, someday) and gave the assistant's `list` and `search` the types reminder, musing, opinion and someday (request version a4). 1411 unit tests, 0 failed, 2 skipped; scorecard gate passes. Not installed, nothing sent, not tried on the phone. To see on the phone: whether the phone rules' "ideas" are really ideas on real notes.
+
+## 2026-12-23: card 53 parts A and B, the walks and question shapes (PC only)
+
+"What did I last buy at Costco", "when did I last buy chicken at Costco" and "any grocery store" are answered from filed items; with nothing filed, or nothing safe to say, the question goes on as before. Learned while building: the existing sound rule does not match "Cosco" with "Costco", so a one-letter rule was added for these questions only; a correction that names no place ("No, it was turkey") would have made an older visit look like the last, so it is pointed out; "no note says" needs many conditions to be true. 1437 unit tests, 0 failed, 2 skipped; the scorecard gate passes, but its corpus files nothing, so it does not test the walks. Tested only with hand-filed invented notes, not with real filer output. Not installed, nothing sent.

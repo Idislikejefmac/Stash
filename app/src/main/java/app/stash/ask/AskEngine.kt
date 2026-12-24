@@ -204,6 +204,17 @@ class AskEngine(
     private suspend fun answer(question: String, run: Run, id: String, start: Long, onModel: () -> Unit): AskResult {
         val t = now()
         val today = Instant.ofEpochMilli(t).atZone(zone()).toLocalDate()
+        // Card 53: the filed items first. With nothing filed to answer from, everything below is as it was.
+        Router.walk(question)?.let { w ->
+            lookups.walk(w, today, includeSensitive = false)?.let { a ->
+                run.routeName = w.name
+                run.reached = TraceRoute.ROUTER
+                run.steps += TraceStep("filed_items", emptyMap(), (a.sources + a.extras.map { it.source }).map { it.id })
+                if (loop != null) run.model = ModelNote.PHONE_ANSWERED
+                return finish(question, w.words, run, id, start, TraceRoute.ROUTER, a.text, AskResult.Kind.ANSWER, a.sources, WrittenBy.CODE,
+                    TraceOutcome.ANSWERED, extras = a.extras, extraIds = a.also)
+            }
+        }
         val route = Router.route(question, lookups.catalog(includeSensitive = false), today)
         run.routeName = route?.name
         if (route != null) {

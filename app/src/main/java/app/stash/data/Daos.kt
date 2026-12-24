@@ -267,6 +267,9 @@ interface RecordThingDao {
     @Query("SELECT * FROM record_thing WHERE record_id = :recordId ORDER BY seq")
     suspend fun forRecord(recordId: String): List<RecordThingEntity>
 
+    @Query("SELECT * FROM record_thing ORDER BY record_id, seq")
+    suspend fun all(): List<RecordThingEntity>
+
     @Query("SELECT DISTINCT subject_id FROM record_thing WHERE record_id IN (:recordIds)")
     suspend fun subjectsOf(recordIds: List<String>): List<String>
 

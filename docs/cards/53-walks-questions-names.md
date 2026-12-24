@@ -1,6 +1,6 @@
 # 53 · The walks, the question shapes, the Names screen
 
-**Status: written 2026-12-23, not built.** [KINDS_DESIGN.md](../KINDS_DESIGN.md) sections 4, 7, 8 and 11.
+**Status: parts A and B built 2026-12-23 (PC only); C, D and the scorecard group not built.** [KINDS_DESIGN.md](../KINDS_DESIGN.md) sections 4, 7, 8 and 11.
 
 | | |
 | --- | --- |
@@ -41,3 +41,55 @@ The list in section 7's last bullet: plain names of the kinds and acts, the Name
 
 - "Last" is only as good as what is filed; the first guard must be tested hardest.
 - Kinds on things may add little; they are scored apart and can be left out of `ByKind`.
+
+## What was built, and what differs (parts A and B)
+
+Built 2026-12-23. 1437 unit tests, 0 failed, 2 skipped (26 new, `WalksTest`); the scorecard gate passes. No database change. Not installed, nothing sent.
+
+| Part | Where |
+| --- | --- |
+| Walks and guards | `ask/Walk.kt` (`Walks`), called by `Lookups.walk` |
+| Question shapes | `Router.walk` (router version `r4`) |
+| Sentences, kind words | `ask/WalkWords.kt` |
+| Filer's fields and names for the lookups | `NoteRow.filed`, `placeAndThingNames` in `data/AskRepository.kt` |
+
+**How it falls back.** `AskEngine` tries a walk before the older routes. When the filer has filed nothing, or nothing safe can be said, the walk gives null and the question goes on exactly as before (old route, model, search), with no step in the trace.
+
+**What may head an answer:** an item the model filed and was sure of, marked with the act asked, at a place he named himself, with a day that can be right, and not replaced. Everything newer that could be the answer is shown under it, up to three, and the headline then opens with "A newer note, shown below, may change this."
+
+**Differs from the design**
+
+- **No separate database query.** The walks go over the rows of `AskRepository.rows()`, so the Private rule is the one that exists. The two new indexes are not used by it.
+- **"No note says you bought ..."** is said only for "buy" and "purchase", only when purchases at that place are filed, and never when an unsorted, unsure, undated, similarly named or Private note leaves room for one. Otherwise the question goes on as before.
+- **"No, it was turkey"** (open from card 52): the correction names no place, so it is not counted, but it is pointed out. The older visit is not given as the last without that line.
+- **A name spelled nearly as asked** ("Cosco") is never counted together with the one asked; a newer note of it is pointed out. When only such a name exists, the answer says how it was taken. The existing sound rule does not match Cosco with Costco, so one letter more, less or other also counts here.
+- **A loose day** ("last week") is told in his words, not as a date.
+- **Kind questions** also say how many notes are not sorted, and point out a purchase at a place with no kind. "Counted as ..." is plain text; "Change" is part C.
+- **Verbs:** buy, purchase, get, pick up, eat, have, drink, take (a medicine), and for a visit go to, visit, be at. `paid` has no shape. A purchase or a meal at a place counts as a visit.
+
+**Limits**
+
+- "What did I last buy at Costco" does not point out a newer purchase filed with no place at all; "when did I last buy chicken at Costco" does.
+- With filing on and then off for a long time, the answer is the newest filed item, with at most three newer unsorted notes under it.
+- A list by kind leaves out guessed places, unsure items and undated ones without saying so.
+- The scorecard group is not written, and the gate has not been run with topics and kinds filled: its corpus files nothing, so the gate shows only that nothing else moved.
+- "Any thing of a kind" ("the last medicine I took") is not built.
+
+### New wording of parts A and B (OWNER REVIEW)
+
+1. "The last purchase you noted at Costco: bin bags, coffee. Saturday 19 December."
+2. "The last time you noted eating or drinking at ..." / "being at ..." / "buying chicken at ..." / "having ..." / "taking ...", each followed by the day and the things.
+3. "(you said "yesterday", on Wednesday 16 December)"; for a loose day, "You said "last week", on Friday 18 December."
+4. "A newer note, shown below, may change this."
+5. "A newer note mentions Costco and is not sorted yet:" (or "mentions it")
+6. "Probably at Costco (you did not name the place):"
+7. "This note does not say where:"
+8. "This note gives no clear day:"
+9. "A later note may correct this:"
+10. "At Zupans, which has no kind yet:"
+11. "No note says you bought chicken at Costco.", then "The last purchase you noted at Costco:" and "On your list:"
+12. "I took "cosco" as Costco."
+13. "Counted as grocery stores: Costco, Sprouts."
+14. "Hardware stores in your notes: Ace." / "Purchases you noted at grocery stores. Costco: ..." / "And 3 more."
+15. "1 newer note is not sorted yet." / "3 newer notes are not sorted yet." / "3 notes are not sorted yet."
+16. Under "Why this answer?": "I took this as a 'last at a place' question." (or 'places of one kind') and "I went through your sorted notes from the newest day back and found 2 notes."

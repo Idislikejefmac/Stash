@@ -1,7 +1,10 @@
 package app.stash.data
 
+import app.stash.ask.Filed
 import app.stash.ask.LookupSource
+import app.stash.ask.NameRow
 import app.stash.ask.NoteRow
+import app.stash.domain.NameKind
 import app.stash.domain.ReadingCatalog
 import app.stash.domain.ReadingFact
 import app.stash.domain.ReadingSession
@@ -28,6 +31,17 @@ class AskRepository(
     override suspend fun privateNames(): List<String> =
         db.subjects().all().filter { it.sensitive }.flatMap { listOf(it.name) + SearchDocs.jsonList(it.aliases) }
 
+    override suspend fun placeAndThingNames(includeSensitive: Boolean): List<NameRow> {
+        val all = db.subjects().all().associateBy { it.id }
+        return all.values.filter { it.type != SubjectType.PERSON }.mapNotNull { s ->
+            var root = s
+            val seen = mutableSetOf(s.id)
+            while (root.mergedIntoId != null) root = all[root.mergedIntoId]?.takeIf { seen.add(it.id) } ?: break
+            if (!includeSensitive && (s.sensitive || root.sensitive)) return@mapNotNull null
+            NameRow(s.id, root.id, s.type == SubjectType.PLACE, root.name, listOf(s.name) + SearchDocs.jsonList(s.aliases), NameKind.fromJson(root.kinds))
+        }
+    }
+
     /** Every live row, each with whether it is Private (its capture, or a subject it names). */
     private suspend fun rows(): List<Pair<NoteRow, Boolean>> {
         val captures = db.captures().live()
@@ -38,6 +52,7 @@ class AskRepository(
         // A live record that another live record supersedes is history.
         val superseded = captures.flatMap { c -> c.records }.filter { it.record.deletedAt == null }
             .mapNotNull { it.record.supersedesRecordId }.toSet()
+        val things = db.recordThings().all().groupBy({ it.recordId }, { it.subjectId })
         val out = mutableListOf<Pair<NoteRow, Boolean>>()
         for (c in captures) {
             val cap = c.capture
@@ -70,6 +85,12 @@ class AskRepository(
                     volatility = item?.volatility ?: subject?.volatility,
                     happenedOn = rec.happenedOn, superseded = rec.id in superseded, pictures = pics, zone = cap.zone,
                     pictureText = read, topic = rec.topic,
+                    filed = Filed(
+                        byFiler = rec.saidNow != null, act = rec.act, day = rec.day, whenSaid = rec.happenedText, sure = rec.confidence != Confidence.LOW,
+                        placeId = rec.placeSubjectId, placeGuessed = rec.placeFrom?.guessed == true, things = things[rec.id].orEmpty(),
+                        replaces = rec.supersedesRecordId,
+                        mayCorrect = rec.linkRecordId.takeIf { rec.linkKind == LinkKind.CORRECTS && (rec.linkState == null || rec.linkState == LinkState.ASKED) },
+                    ),
                 ) to private
             }
         }

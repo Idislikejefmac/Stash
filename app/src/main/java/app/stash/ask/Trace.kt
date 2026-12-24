@@ -57,6 +57,9 @@ object TraceWords {
         "last_reading" -> "last reading"
         "last_event" -> "when did I last"
         "on_date" -> "what did I note then"
+        "last_at" -> "last at a place"
+        "last_of" -> "when did I last"
+        "by_kind" -> "places of one kind"
         "about" -> "tell me about"
         "did_i" -> "did I"
         "opinion" -> "what did I think"
@@ -129,6 +132,7 @@ object TraceWords {
         "about_subject" -> "I looked up notes about ${arg(s, "name") ?: "it"} and ${found(s.count, "note", "notes")}."
         "search_notes" -> searched(s)
         "did_event" -> "I looked for something you did like \"${arg(s, "query") ?: "that"}\" and ${found(s.count, "event", "events")}."
+        "filed_items" -> "I went through your sorted notes from the newest day back and ${found(s.count, "note", "notes")}."
         "newer_notes" -> "I checked for newer notes that mention the same thing and ${found(s.count, "note", "notes")}."
         "may_be_done" -> "I checked newer notes for to-dos they say are done and ${found(s.count, "note", "notes")}."
         "model" -> "I asked the model, which asked for the lookups above."

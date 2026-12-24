@@ -62,6 +62,8 @@ data class NoteRow(
     val pictureText: String = "",
     /** Card 45: a `Topics` key. */
     val topic: String? = null,
+    /** Card 53: what the filer says of the record. */
+    val filed: Filed? = null,
 )
 
 /** What a lookup reads. Implemented over the repositories (`data/AskRepository`); tests may pass their own. */
@@ -78,6 +80,9 @@ interface LookupSource {
 
     /** The names and other names of every Private subject: a note or question that says one is not sent (card 42). */
     suspend fun privateNames(): List<String>
+
+    /** Card 53: every place and thing name, but for Private ones unless [includeSensitive]. */
+    suspend fun placeAndThingNames(includeSensitive: Boolean): List<NameRow> = emptyList()
 
     /** Ids (capture and record) of the indexed documents that hold every word of [words] (each as a prefix). */
     suspend fun textHits(words: String): Set<String>
@@ -359,6 +364,28 @@ class Lookups(
             val n = byCapture[s.captureId] ?: return@map s
             s.copy(age = age(n.capturedAt), date = saidDay(n.capturedAt, n.zone))
         }
+    }
+
+    // ---- the walks over filed items (card 53)
+
+    /** The answer to [walk] from the filed items, or null when they give none and the question is to go on as before. */
+    suspend fun walk(walk: Walk, today: LocalDate, includeSensitive: Boolean): Answer? {
+        val rows = source.notes(includeSensitive)
+        if (rows.none { it.filed?.byFiler == true }) return null
+        val names = source.placeAndThingNames(includeSensitive)
+        val tasks = if (walk is Walk.LastOf && walk.place != null) {
+            source.tasks(includeSensitive).filter { (it.task.state == TaskState.OPEN || it.task.state == TaskState.SNOOZED) && !TaskSections.isFolded(it) }
+        } else emptyList()
+        val found = Walks(rows, names, tasks, today, zone()).run(walk) ?: return null
+        // "No note says" would not be true of a Private one, which may not be spoken of.
+        if (found is WalkFound.None && privateMatchCount((walk as Walk.LastOf).thing) > 0) return null
+        fun usedBy(counted: List<String>) = counted.mapNotNull { name ->
+            val ids = names.filter { it.name == name }.map { it.id }.toSet()
+            rows.filter { it.filed?.placeId in ids }.maxByOrNull { it.capturedAt }?.captureId
+        }
+        val tasksAt = tasks.associate { it.record.id to it.capture.createdAt }
+        val a = WalkWords.answer(walk, found, today, ::usedBy) { age(it.capturedAt) }
+        return a.copy(extras = a.extras.map { e -> tasksAt[e.source.id]?.let { t -> e.copy(text = e.text + age(t), source = e.source.copy(age = age(t))) } ?: e })
     }
 
     // ---- newer notes (card 29)

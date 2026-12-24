@@ -1,0 +1,391 @@
+package app.stash
+
+import app.stash.ask.AskEngine
+import app.stash.ask.AskLoop
+import app.stash.ask.AskResult
+import app.stash.ask.Lookups
+import app.stash.ask.LoopOutcome
+import app.stash.ask.PlaceAsked
+import app.stash.ask.Router
+import app.stash.ask.Walk
+import app.stash.ask.WalkWords
+import app.stash.data.*
+import app.stash.domain.NameKind
+import app.stash.domain.RecordKind
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+/** Card 53 A and B: the walks over filed items, their guards, and the question shapes. Invented words. */
+@RunWith(RobolectricTestRunner::class)
+class WalksTest {
+    private val clock = FakeClock(Instant.parse("2026-12-20T18:00:00Z").toEpochMilli()) // a Sunday
+    private val db = TestSupport.memoryDb()
+    private val repo = TestSupport.repo(db, clock)
+    private val asOf = clock.t
+
+    @After fun close() = db.close()
+
+    private suspend fun name(n: String, type: SubjectType, kinds: List<NameKind> = emptyList(), private: Boolean = false, aliases: String = "[]", into: String? = null): String {
+        db.subjects().all().firstOrNull { it.name == n && it.type == type }?.let { return it.id }
+        db.subjects().insert(SubjectEntity("$type-$n", type, n, n.lowercase(), aliases, sensitive = private, mergedIntoId = into, createdAt = 1, updatedAt = 1, kinds = NameKind.toJson(kinds)))
+        return "$type-$n"
+    }
+
+    private var n = 0
+
+    /** A note made on [on] (December 2026) at [hour], filed as given; `filed = false` leaves it as the phone's rules would. */
+    private suspend fun note(
+        text: String, on: Int, place: String? = null, things: List<String> = emptyList(), act: Act? = Act.BOUGHT, filed: Boolean = true, kind: RecordKind = RecordKind.EVENT,
+        hour: Int = 12, private: Boolean = false, change: (RecordEntity) -> RecordEntity = { it },
+    ): String {
+        val id = "r${++n}"
+        val at = Instant.parse("2026-12-%02dT%02d:00:00Z".format(on, hour)).toEpochMilli()
+        val c = repo.captures.insertCapture(text, text, createdAt = at, zone = "UTC", sensitive = private)
+        val placeId = place?.let { name(it, SubjectType.PLACE) }
+        val r = RecordEntity(id, c.id, "", 0, kind, text, text, createdAt = at, updatedAt = at, placeSubjectId = placeId.takeIf { kind != RecordKind.TASK }).let {
+            if (filed) it.copy(act = act, day = LocalDate.of(2026, 12, on).toEpochDay(), saidNow = false) else it
+        }
+        repo.records.replaceRecordsFor(
+            c.id, ExtractionEntity("x$id", c.id, at, "model", 2, "h", "{}", ExtractionStatus.CURRENT),
+            listOf(
+                RecordBundle(
+                    change(r), task = if (kind == RecordKind.TASK) TaskEntity(id, atPlaceSubjectId = placeId, atPlaceText = place, lastActiveAt = at, createdAt = at, updatedAt = at) else null,
+                    things = if (filed) things.map { name(it, SubjectType.THING) } else emptyList(),
+                ),
+            ),
+        )
+        return id
+    }
+
+    private class Loop : AskLoop {
+        var asked = 0
+        override fun usable() = true
+        override suspend fun answer(question: String): LoopOutcome { asked++; return LoopOutcome.NoNote(emptyList(), emptyList(), "a") }
+    }
+
+    private suspend fun ask(q: String, loop: AskLoop? = null): AskResult {
+        clock.t = asOf
+        return AskEngine(Lookups(repo.ask, clock::now, { ZoneOffset.UTC }), repo.traces, clock::now, { ZoneOffset.UTC }, "test", loop).ask(q)
+    }
+
+    private suspend fun route(r: AskResult) = repo.traces.get(r.traceId)!!.routeName
+
+    private val lastAtCostco = "What was the last thing I purchased at Costco?"
+    private val lastChicken = "When was the last time I purchased chicken at Costco?"
+
+    /** The notes A to D of the design. */
+    private suspend fun design() {
+        note("I am at Costco and I just picked up some chicken breasts and maple syrup", 15, "Costco", listOf("chicken breasts", "maple syrup"))
+        note("yesterday I bought syrup at Sprouts", 16, "Sprouts", listOf("syrup")) { it.copy(day = it.day!! - 1, happenedText = "yesterday", happenedOn = "2026-12-15") }
+        note("Costco run, got bin bags and coffee", 19, "Costco", listOf("bin bags", "coffee"))
+        note("need chicken thighs next time I'm at Costco", 20, "Costco", listOf("chicken thighs"), kind = RecordKind.TASK)
+    }
+
+    // ---------------------------------------------------------------- the two questions
+
+    @Test fun theLastPurchaseAtAPlaceIsTheNewestDayAndNotTheToDo() = runBlocking {
+        design()
+        val loop = Loop()
+        val r = ask(lastAtCostco, loop)
+        assertEquals("The last purchase you noted at Costco: bin bags, coffee. Saturday 19 December.", r.text)
+        assertEquals(listOf("Costco run, got bin bags and coffee"), r.sources.map { it.quote }); assertTrue(r.extras.toString(), r.extras.isEmpty())
+        assertEquals(0, loop.asked); assertEquals("last_at", route(r)); assertEquals(WrittenBy.CODE, r.writtenBy)
+    }
+
+    @Test fun theLastOfAThingWalksBackToTheVisitThatHadIt() = runBlocking {
+        design()
+        val r = ask(lastChicken)
+        assertEquals("The last time you noted buying chicken at Costco: Tuesday 15 December: chicken breasts.", r.text)
+        assertEquals(1, r.sources.size); assertTrue(r.extras.toString(), r.extras.isEmpty())
+        assertEquals("The last time you noted buying syrup: Tuesday 15 December (you said \"yesterday\", on Wednesday 16 December): syrup, maple syrup, at Sprouts and Costco.", ask("When did I last buy syrup?").text)
+    }
+
+    @Test fun everyNoteOfOneVisitIsKept() = runBlocking {
+        note("Got rope at Costco", 18, "Costco", listOf("rope"), hour = 9); note("Got tape at Costco", 18, "Costco", listOf("tape"), hour = 10)
+        val r = ask(lastAtCostco)
+        assertEquals("The last purchase you noted at Costco: tape, rope. Friday 18 December.", r.text); assertEquals(2, r.sources.size)
+    }
+
+    @Test fun whenNoNoteSaysItTheNewestPurchaseAndTheToDoAreNamedAsWhatTheyAre() = runBlocking {
+        note("Got bin bags at Costco", 19, "Costco", listOf("bin bags"))
+        note("need chicken thighs next time I'm at Costco", 20, "Costco", listOf("chicken thighs"), kind = RecordKind.TASK)
+        val r = ask(lastChicken)
+        assertEquals("No note says you bought chicken at Costco.", r.text); assertTrue(r.sources.isEmpty())
+        assertEquals(
+            listOf("The last purchase you noted at Costco: \"Got bin bags at Costco\" \u00b7 yesterday", "On your list: \"need chicken thighs next time I'm at Costco\" \u00b7 6 hours ago"), r.extras.map { it.text },
+        )
+    }
+
+    // ---------------------------------------------------------------- nothing filed: as before
+
+    @Test fun withNothingFiledEveryShapeIsAnsweredAsBefore() = runBlocking {
+        note("I bought chicken at Costco", 18, "Costco", filed = false); note("I went to the grocery store", 17, filed = false)
+        for (q in listOf(lastAtCostco, lastChicken, "When did I last buy chicken?", "When was I last at Costco?", "What did I buy at any grocery store?", "Which grocery stores have I been to?")) {
+            val r = ask(q)
+            assertFalse(q, route(r) in listOf("last_at", "last_of", "by_kind"))
+            assertFalse(q, repo.traces.get(r.traceId)!!.stepsJson.contains("filed_items"))
+        }
+        assertEquals("You bought chicken at Costco 2 days ago.", ask("When did I last buy chicken at Costco?").text)
+    }
+
+    @Test fun aPlaceOrThingNothingIsFiledForGoesOnAsBefore() = runBlocking {
+        design()
+        for (q in listOf("What did I last buy at Zupans?", "When did I last buy chicken at Zupans?", "When did I last buy a kayak?", "When did I last take the trash out?", "What did I last eat at Costco?", "When did I last get sick at Costco?")) {
+            val loop = Loop()
+            val r = ask(q, loop)
+            assertFalse(q, route(r) in listOf("last_at", "last_of", "by_kind")); assertEquals(q, 1, loop.asked)
+        }
+    }
+
+    // ---------------------------------------------------------------- guard 1: unfiled notes
+
+    @Test fun aNewerUnsortedNoteIsShownFirst() = runBlocking {
+        design()
+        note("picked up batteries at Costco", 20, filed = false)
+        for (q in listOf(lastAtCostco, lastChicken)) {
+            val r = ask(q)
+            assertTrue(r.text, r.text.startsWith(WalkWords.MAY_CHANGE))
+            assertEquals("A newer note mentions Costco and is not sorted yet: \"picked up batteries at Costco\" \u00b7 6 hours ago", r.extras.single().text)
+        }
+    }
+
+    @Test fun anUnsortedNoteIsAlsoFoundByTheThingAndAnOlderOneIsNotShown() = runBlocking {
+        design()
+        note("Costco was closed", 10, filed = false)
+        assertTrue(ask(lastAtCostco).extras.isEmpty())
+        note("got more chicken today", 20, filed = false)
+        assertEquals("A newer note mentions it and is not sorted yet: \"got more chicken today\" \u00b7 6 hours ago", ask(lastChicken).extras.single().text)
+    }
+
+    @Test fun aNameThatIsAnOrdinaryWordIsNotMentionedByAccident() = runBlocking {
+        note("Got socks at Target", 10, "Target", listOf("socks"))
+        note("my target weight is 70", 18, filed = false)
+        val q = "What did I last buy at Target?"
+        assertEquals("The last purchase you noted at Target: socks. Thursday 10 December.", ask(q).text)
+        note("got gloves at the Target", 19, filed = false)
+        assertEquals(1, ask(q).extras.size)
+    }
+
+    @Test fun noNoteSaysIsNeverSaidWhileAnythingLeavesRoomForOne() = runBlocking {
+        note("Got bin bags at Costco", 12, "Costco", listOf("bin bags"))
+        suspend fun denied() = ask(lastChicken).text.startsWith("No note says")
+        assertTrue(denied())
+        // Each of these alone takes the sentence away.
+        val room: List<suspend () -> String> = listOf(
+            { note("the chicken was good", 2, filed = false) },
+            { note("Costco had chicken", 2, "Costco", act = null) },
+            { note("Ages ago I got chicken at Costco", 2, "Costco", listOf("chicken")) { it.copy(day = null, happenedText = "ages ago") } },
+            { note("Maybe got chicken at Costco", 2, "Costco", listOf("chicken")) { it.copy(confidence = Confidence.LOW) } },
+            { note("Got chicken at Cosco", 2, "Cosco", listOf("chicken")) },
+            { note("secret chicken", 2, filed = false, private = true) },
+        )
+        for ((i, make) in room.withIndex()) {
+            val id = make()
+            assertFalse("$i", denied())
+            repo.captures.purge(db.records().get(id)!!.captureId)
+            assertTrue("$i", denied())
+        }
+        note("Got chicken", 13, things = listOf("chicken"))
+        val r = ask(lastChicken)
+        assertEquals("No note says you bought chicken at Costco.", r.text); assertTrue(r.extras.first().text.startsWith("This note does not say where:"))
+    }
+
+    // ---------------------------------------------------------------- guard 2: guessed places
+
+    @Test fun aGuessedPlaceNeverHeadsAnAnswer() = runBlocking {
+        design()
+        for (from in listOf(PlaceFrom.EARLIER_NOTE, PlaceFrom.NEARBY)) {
+            val id = note("picked up some chicken wings", 20, "Costco", listOf("chicken wings")) { it.copy(placeFrom = from) }
+            for ((q, head) in listOf(lastAtCostco to "bin bags, coffee", lastChicken to "chicken breasts")) {
+                val r = ask(q)
+                assertTrue(r.text, r.text.startsWith(WalkWords.MAY_CHANGE) && head in r.text && "wings" !in r.text)
+                assertEquals("Probably at Costco (you did not name the place): \"picked up some chicken wings\" \u00b7 6 hours ago", r.extras.single().text)
+            }
+            assertFalse("Costco" in ask("When did I last buy chicken wings?").text)
+            repo.captures.purge(db.records().get(id)!!.captureId)
+        }
+        note("picked up string", 20, "Ace", listOf("string")) { it.copy(placeFrom = PlaceFrom.NEARBY) }
+        assertNotEquals("nothing but a guess", "last_at", route(ask("What did I last buy at Ace?")))
+    }
+
+    @Test fun aCorrectionThatNamedThePlaceCountsAsSaid() = runBlocking {
+        val old = note("Got string at Costco", 18, "Costco", listOf("string"))
+        note("No, that was Sprouts", 19, "Sprouts", listOf("string")) { it.copy(day = it.day!! - 1, placeFrom = PlaceFrom.CORRECTED, supersedesRecordId = old) }
+        assertEquals("The last purchase you noted at Sprouts: string. Friday 18 December.", ask("What did I last buy at Sprouts?").text)
+        assertNotEquals("the corrected one is not counted", "last_at", route(ask(lastAtCostco)))
+    }
+
+    @Test fun aCorrectionThatNamesNoPlaceIsPointedOut() = runBlocking {
+        note("Got rope at Costco", 10, "Costco", listOf("rope"))
+        val old = note("Got chicken at Costco", 18, "Costco", listOf("chicken"))
+        note("No, it was turkey", 19, null, listOf("turkey")) { it.copy(supersedesRecordId = old) }
+        val r = ask(lastAtCostco)
+        assertEquals(WalkWords.MAY_CHANGE + " The last purchase you noted at Costco: rope. Thursday 10 December.", r.text)
+        assertEquals("A later note may correct this: \"No, it was turkey\" \u00b7 yesterday", r.extras.single().text)
+        assertEquals("it was not chicken", "No note says you bought chicken at Costco.", ask(lastChicken).text)
+    }
+
+    @Test fun anUnansweredCorrectionOfTheAnswerIsPointedOut() = runBlocking {
+        val old = note("Got string at Costco", 18, "Costco", listOf("string"))
+        note("Maybe that was from Sprouts", 19, "Sprouts", act = null) { it.copy(linkKind = LinkKind.CORRECTS, linkRecordId = old, linkState = LinkState.ASKED) }
+        assertTrue(ask(lastAtCostco).extras.any { it.text.startsWith("A later note may correct this:") })
+    }
+
+    // ---------------------------------------------------------------- guard 3: days
+
+    @Test fun theDaySaidOrdersTheWalkNotTheDayItWasNoted() = runBlocking {
+        note("Got rope at Costco", 14, "Costco", listOf("rope"))
+        note("Ten days ago I got tape at Costco", 18, "Costco", listOf("tape")) { it.copy(day = it.day!! - 10, happenedText = "ten days ago", happenedOn = "2026-12-08") }
+        val r = ask(lastAtCostco)
+        assertEquals("The last purchase you noted at Costco: rope. Monday 14 December.", r.text); assertTrue(r.extras.isEmpty())
+    }
+
+    @Test fun aLooseOrImpossibleDayIsNeverStated() = runBlocking {
+        note("Last week I got tape at Costco", 18, "Costco", listOf("tape")) { it.copy(day = LocalDate.of(2026, 12, 7).toEpochDay(), happenedText = "last week") }
+        assertEquals("The last purchase you noted at Costco: tape. You said \"last week\", on Friday 18 December.", ask(lastAtCostco).text)
+        note("Got rope at Costco", 9, "Costco", listOf("rope"))
+        val r = ask(lastAtCostco)
+        assertTrue(r.text, r.text.endsWith("rope. Wednesday 9 December.")); assertTrue(r.extras.single().text.startsWith("This note gives no clear day:"))
+        for ((i, bad) in listOf(Long.MAX_VALUE, Long.MIN_VALUE, LocalDate.of(2031, 1, 1).toEpochDay(), -900_000L).withIndex()) {
+            note("Got glue number $i at Costco", 1, "Costco", listOf("glue")) { it.copy(day = bad) }
+        }
+        assertEquals(r.text, ask(lastAtCostco).text)
+    }
+
+    // ---------------------------------------------------------------- other doubts
+
+    @Test fun whatTheFilerWasUnsureOfOrMissedIsPointedOutNotCounted() = runBlocking {
+        design()
+        note("Costco I think, got foil", 20, "Costco", listOf("foil"), hour = 8) { it.copy(confidence = Confidence.LOW) }
+        note("Costco again, grabbed ice", 20, "Costco", act = null, hour = 9)
+        val r = ask(lastAtCostco)
+        assertTrue(r.text, r.text.startsWith(WalkWords.MAY_CHANGE) && "bin bags" in r.text); assertEquals(2, r.extras.size)
+        note("bought chicken", 20, things = listOf("chicken"))
+        assertTrue(ask(lastChicken).extras.any { it.text.startsWith("This note does not say where:") })
+    }
+
+    // ---------------------------------------------------------------- Private, deleted
+
+    @Test fun privateNotesAndNamesAreNeverUsed() = runBlocking {
+        design()
+        name("zanzibar parcel", SubjectType.THING, private = true)
+        note("Costco, got it", 20, "Costco", listOf("zanzibar parcel"))
+        note("Got foil at Costco", 20, "Costco", listOf("foil"), private = true)
+        val r = ask(lastAtCostco)
+        assertTrue(r.text, r.text.startsWith("The last purchase you noted at Costco: bin bags, coffee.")); assertTrue(r.extras.isEmpty())
+        assertTrue("counted only", r.privateCount > 0)
+        name("Hideout", SubjectType.PLACE, listOf(NameKind.RESTAURANT), private = true)
+        note("ate there", 19, "Hideout", listOf("soup"), Act.ATE_OR_DRANK)
+        for (q in listOf("What did I last eat at Hideout?", "Which restaurants have I been to?")) assertFalse(q, "Hideout" in ask(q).text)
+    }
+
+    @Test fun aCorrectionThatIsPrivateLeavesTheQuestionToTheOldWay() = runBlocking {
+        note("Got rope at Costco", 10, "Costco", listOf("rope"))
+        val old = note("Got tape at Costco", 18, "Costco", listOf("tape"))
+        note("No, foil", 19, "Costco", listOf("foil"), private = true) { it.copy(supersedesRecordId = old) }
+        assertNotEquals("last_at", route(ask(lastAtCostco)))
+    }
+
+    @Test fun aDeletedNoteIsNotCountedAndTakesItsWordsOutOfTheTrace() = runBlocking {
+        design()
+        val r = ask(lastAtCostco)
+        repo.captures.purge(r.sources.single().captureId)
+        assertEquals("", repo.traces.get(r.traceId)!!.answerText)
+        assertTrue(ask(lastAtCostco).text.contains("chicken breasts, maple syrup. Tuesday 15 December"))
+    }
+
+    // ---------------------------------------------------------------- names
+
+    @Test fun otherSpellingsMergedNamesAndSoundAlikes() = runBlocking {
+        val main = name("Fernley's", SubjectType.PLACE, aliases = "[\"the big shop\"]")
+        name("Fernleys Market", SubjectType.PLACE, into = main)
+        note("Got rope at Fernleys Market", 10, "Fernleys Market", listOf("rope"))
+        for (p in listOf("Fernley's", "Fernleys", "the big shop", "Fernleys Market")) {
+            assertEquals(p, "The last purchase you noted at Fernley's: rope. Thursday 10 December.", ask("What did I last buy at $p?").text)
+        }
+        note("Got rope at Costco", 10, "Costco", listOf("rope"))
+        assertEquals("I took \"cosco\" as Costco. The last purchase you noted at Costco: rope. Thursday 10 December.", ask("What did I last buy at Cosco?").text)
+        note("Got tape at Cosco", 12, "Cosco", listOf("tape"))
+        val r = ask(lastAtCostco)
+        assertTrue(r.text, r.text.endsWith("rope. Thursday 10 December."))
+        assertEquals("A newer note also mentions Cosco: \"Got tape at Cosco\" \u00b7 8 days ago", r.extras.single().text)
+    }
+
+    // ---------------------------------------------------------------- kinds
+
+    private suspend fun shops() {
+        name("Costco", SubjectType.PLACE, listOf(NameKind.GENERAL_STORE, NameKind.GROCERY_STORE)); name("Sprouts", SubjectType.PLACE, listOf(NameKind.GROCERY_STORE))
+        name("Ace", SubjectType.PLACE, listOf(NameKind.HARDWARE_STORE))
+    }
+
+    @Test fun anyPlaceOfAKind() = runBlocking {
+        shops(); design()
+        note("Got nails at Ace", 20, "Ace", listOf("nails"))
+        assertEquals("The last purchase you noted at a grocery store: bin bags, coffee at Costco. Saturday 19 December. Counted as grocery stores: Costco, Sprouts.", ask("What did I last buy at a grocery store?").text)
+        assertEquals("The last time you noted buying nails at a store: Sunday 20 December: nails, at Ace. Counted as stores: Ace, Costco, Sprouts.", ask("When did I last buy nails at any store?").text)
+        assertEquals(
+            "Purchases you noted at grocery stores. Costco: bin bags, coffee (Saturday 19 December), chicken breasts, maple syrup (Tuesday 15 December); " +
+                "Sprouts: syrup (Tuesday 15 December (you said \"yesterday\", on Wednesday 16 December)).",
+            ask("What did I buy at any grocery store?").text,
+        )
+        assertEquals("Hardware stores in your notes: Ace.", ask("Which hardware stores have I been to?").text)
+        assertNotEquals("a kind no name holds", "by_kind", route(ask("Which pet stores have I been to?")))
+    }
+
+    @Test fun aKindQuestionSaysWhatIsNotSortedOrHasNoKind() = runBlocking {
+        shops(); design()
+        note("Got eggs at Zupans", 20, "Zupans", listOf("eggs")); note("hello there", 20, filed = false)
+        val r = ask("What did I last buy at any grocery store?")
+        assertTrue(r.text, r.text.startsWith(WalkWords.MAY_CHANGE) && r.text.endsWith(" 1 newer note is not sorted yet."))
+        assertEquals("At Zupans, which has no kind yet: \"Got eggs at Zupans\" \u00b7 6 hours ago", r.extras.single().text)
+    }
+
+    @Test fun purgingANoteOfACountedNameBlanksTheAnswer() = runBlocking {
+        shops(); design()
+        val r = ask("What did I last buy at a grocery store?")
+        repo.captures.purge(db.records().get("r2")!!.captureId)
+        assertEquals("", repo.traces.get(r.traceId)!!.answerText)
+    }
+
+    // ---------------------------------------------------------------- the shapes
+
+    private fun at(p: String, act: Act = Act.BOUGHT) = Walk.LastAt(PlaceAsked.Named(p), act)
+    private fun of(t: String, p: String? = null, act: Act = Act.BOUGHT, plain: Boolean = true) = Walk.LastOf(t, p?.let(PlaceAsked::Named), act, plain)
+    private val grocery = PlaceAsked.OfKind(NameKind.GROCERY_STORE, "grocery store")
+
+    @Test fun theShapes() {
+        val table = listOf(
+            lastAtCostco to at("costco"), "What did I last buy at Costco?" to at("costco"), "What did I last pick up from the Home Depot" to at("home depot"),
+            "What did I buy at Costco last time?" to at("costco"), "What did I get last time I was at Costco" to at("costco"), "What was my last purchase at Fry's?" to at("frys"),
+            "When did I last buy something at Costco" to at("costco"), "When did I last shop at Costco" to at("costco"),
+            "What was the last thing I ate at Chipotle" to at("chipotle", Act.ATE_OR_DRANK), "When did I last eat at Chipotle" to at("chipotle", Act.ATE_OR_DRANK),
+            "When was I last at Costco?" to at("costco", Act.VISITED), "When did I last go to the dentist" to at("dentist", Act.VISITED),
+            lastChicken to of("chicken", "costco"), "When did I last buy chicken" to of("chicken"), "When did I buy chicken at Costco last?" to of("chicken", "costco"),
+            "When did I last get some eggs at Costco" to of("eggs", "costco", plain = false), "When did I last take ibuprofen?" to of("ibuprofen", act = Act.TOOK, plain = false),
+            "What did I last buy at any grocery store?" to Walk.LastAt(grocery, Act.BOUGHT), "When did I last buy eggs at a grocery store" to Walk.LastOf("eggs", grocery, Act.BOUGHT, true),
+            "Which hardware stores have I been to?" to Walk.ByKind(PlaceAsked.OfKind(NameKind.HARDWARE_STORE, "hardware store"), null),
+            "What have I bought at pharmacies" to Walk.ByKind(PlaceAsked.OfKind(NameKind.PHARMACY, "pharmacy"), Act.BOUGHT), "What did I buy at the supermarket" to
+                Walk.ByKind(PlaceAsked.OfKind(NameKind.GROCERY_STORE, "supermarket"), Act.BOUGHT),
+        )
+        for ((q, want) in table) assertEquals(q, want, Router.walk(q))
+    }
+
+    @Test fun nearMisses() {
+        for (q in listOf(
+            "", "Did I store the ladder?", "What is my target weight?", "What do I need at Costco?", "What did I buy at Costco?", "What did I buy at Costco last week?", "What groceries do I need",
+            "When did I last change the furnace filter?", "What was my pH last time?", "Where did I last see the drill", "Which drill did I buy", "What did I last say about Costco", "Who was last at Costco",
+            "When did I last buy something",
+        )) assertNull(q, Router.walk(q))
+    }
+}

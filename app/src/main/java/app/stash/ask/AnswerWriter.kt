@@ -25,7 +25,11 @@ data class SourceNote(
 data class ExtraLine(val text: String, val source: SourceNote)
 
 /** A sentence written by code, the notes it came from, and any lines about newer notes. */
-data class Answer(val text: String, val sources: List<SourceNote>, val extras: List<ExtraLine> = emptyList())
+data class Answer(
+    val text: String, val sources: List<SourceNote>, val extras: List<ExtraLine> = emptyList(),
+    /** Other notes whose words are in [text], for the trace (card 53). */
+    val also: List<String> = emptyList(),
+)
 
 /**
  * Coded answers (docs/cards/08 section C). Pure. Every answer says how old its note is, in words; an empty lookup is not

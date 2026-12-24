@@ -94,7 +94,7 @@ class AskEngineTest {
             TraceJson.parseSteps(t.stepsJson),
         )
         assertTrue(AnswerTraceEntityIds(t).containsAll(listOf(g.recordId, g.captureId)))
-        assertEquals("r3", t.routerVersion); assertEquals("test", t.appVersion); assertNull(t.promptVersion); assertFalse(t.markedWrong)
+        assertEquals("r4", t.routerVersion); assertEquals("test", t.appVersion); assertNull(t.promptVersion); assertFalse(t.markedWrong)
         assertEquals("Where did I put my glasses?", t.question); assertEquals(r.text, t.answerText)
     }
 
