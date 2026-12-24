@@ -128,8 +128,20 @@ class NotePositionsTest {
         assertEquals(listOf<Any?>(1L), counts())
     }
 
-    @Test fun aStaleAPoorATimelessOrNoFixLeavesNoPosition() = runBlocking {
-        val bad = listOf(fix(at = clock.now() - 600_000), fix(accuracy = 2_000.0), fix(at = null), fix(accuracy = null), null)
+    @Test fun aRoughFixIsKeptButNotCountedOrUsable() = runBlocking {
+        source.fresh = CompletableDeferred(fix(accuracy = 2_000.0))
+        source.last = listOf(fix(accuracy = 500.0, lat = 3.0), fix(at = clock.now() - 600_000, accuracy = 5.0, lat = 4.0))
+        val c = save()
+        settle()
+        val r = row(c)
+        assertEquals(3.0, r.lat!!, 0.0) // the least rough of the recent ones; the exact one is too old
+        assertEquals(500.0, r.accuracyM!!, 0.0)
+        assertFalse(PositionRules.usable(r.locAt, r.accuracyM, r.createdAt))
+        assertEquals(listOf<Any?>(0L), counts())
+    }
+
+    @Test fun aStaleATimelessOrNoFixLeavesNoPosition() = runBlocking {
+        val bad = listOf(fix(at = clock.now() - 600_000), fix(at = null), null)
         for (f in bad) {
             source.fresh = CompletableDeferred(f)
             source.last = listOfNotNull(f)
@@ -150,7 +162,7 @@ class NotePositionsTest {
         assertEquals(listOf<Any?>(0L), counts())
     }
 
-    @Test fun aLastKnownPositionIsKeptOnlyIfItPassesToo() = runBlocking {
+    @Test fun anExactRecentLastKnownPositionIsPreferredToARoughFreshOne() = runBlocking {
         source.fresh = CompletableDeferred(fix(accuracy = 80.0))
         source.last = listOf(fix(at = clock.now() - 600_000, lat = 1.0), fix(at = clock.now() - 30_000, lat = 2.0))
         val c = save()

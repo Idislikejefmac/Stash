@@ -39,7 +39,7 @@ On the phone, in one encrypted database in the app's private storage:
 
 - The words you said, exactly as the phone recognised them, and the same words after your personal spelling corrections.
 - When you said them and in which time zone.
-- Where the phone was, if you allowed location (asked for when you make a note, and kept only if it is exact to 50 metres and within two minutes of the note; the app does not track you between notes).
+- Where the phone was, if you allowed location (asked for when you make a note, and kept only if it was measured within two minutes of the note, however rough; the app does not track you between notes).
 - Whether the phone was locked at the time.
 - What the app worked out: the kind of note, short titles, items, people, places, tasks and their state, readings and their numbers.
 - A record of the reminders it showed you and whether you opened them (so it can stop pestering).
@@ -169,7 +169,7 @@ A barcode or QR code is read on the phone (the same Google library and the same 
 
 ## Outings, and where you were
 
-- Each note stores where the phone was when you made it, if you allow precise location. When a note is made the app asks the phone for its position, for up to ten seconds and only while you are using the app; a position the phone already had is used only if it passes the same two tests (50 metres, two minutes). Otherwise the note has none. Positions saved by earlier versions stay as they were. The app does not follow you between notes.
+- Each note stores where the phone was when you made it, if you allow precise location. When a note is made the app asks the phone for its position, for up to ten seconds and only while you are using the app; a position the phone already had is used only if it was measured within two minutes of the note. A rough position (with approximate location, about a mile) is kept too. Otherwise the note has none. Positions saved by earlier versions stay as they were. The app does not follow you between notes.
 - Outings are put together from those notes: when you were first and last out, where you stopped. That is a **history of your movements**, incomplete but real. It is stored on the phone only, is never sent, and reaches a model only as place names you said yourself and ages in words.
 - Optional signals (your car's Bluetooth connecting, your home Wi-Fi dropping) can start an outing without a note. Each is a separate switch, off until you turn it on, and uses the signal on the phone only. Telling Wi-Fi networks apart needs the Location permission; that is Android's rule.
 - Stops are named from places you saved or words you spoke. The app never sends coordinates to a service to get a name.

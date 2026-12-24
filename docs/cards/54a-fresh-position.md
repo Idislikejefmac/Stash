@@ -1,6 +1,6 @@
 # 54a · A fresh position for each note
 
-**Status: built 2026-12-23, tested on the PC; not installed.** [KINDS_DESIGN.md](../KINDS_DESIGN.md) section 6, "What must change first". Built before version 6 is installed (section 13, step 4).
+**Status: built 2026-12-23, changed 2026-12-24 (rough positions kept), tested on the PC; not installed.** [KINDS_DESIGN.md](../KINDS_DESIGN.md) section 6, "What must change first". Built before version 6 is installed (section 13, step 4).
 
 | | |
 | --- | --- |
@@ -53,13 +53,17 @@ Section 6: the sentence before Android's dialog. The rest of its card text belon
 - A position is lost, and the note kept, if the app's process ends within the ten seconds.
 - Not checked without the phone: Android's dialog and the upgrade from Approximate, whether a fix arrives from the lock screen, how often one is usable indoors.
 
+## Changed 2026-12-24: rough positions are kept
+
+The owner: "keep rough". This replaces "50 m or better" in scope 3 for storing, and the fourth bullet of the list above. A position measured within two minutes of the note is stored with its accuracy, however rough; an exact one is preferred. Only an exact one (`PositionRules.usable`) counts in the week's figure and may be used by 54b.
+
 ## New wording (OWNER REVIEW)
 
 | Where | Words |
 | --- | --- |
-| Above the card, before Android's dialog | "To remember where you made a note, Stash needs your exact position while you are using it. It stays with your notes, on this phone and in backups you make." |
+| Above the card, before Android's dialog | "To remember where you made a note, Stash asks for your exact position while you are using it. It stays with your notes, on this phone and in backups you make." |
 | Card, What it sends | "Nothing leaves your phone. Positions are stored with your notes and in backups you make, and never go to a model." |
-| Card, What it costs | "The Location permission "while using the app", set to Precise. When you make a note, Stash asks the phone where it is, for up to ten seconds; saving does not wait, and it does not follow you. A position more than two minutes from the note, or less exact than 50 metres, is not kept, so some notes have none. With Approximate, notes get no position." |
-| Settings, state line when Approximate | "On, but approximate only, so notes get no position. Tap Allow and choose Precise." |
+| Card, What it costs | "The Location permission "while using the app", set to Precise. When you make a note, Stash asks the phone where it is, for up to ten seconds; saving does not wait, and it does not follow you. A position more than two minutes from the note is not kept, so some notes have none. A rough one is kept too; with Approximate every position is rough." |
+| Settings, state line when Approximate | "On, but approximate only, so notes get a rough position. Tap Allow to choose Precise." |
 
 The same changes are in `EXPLANATION_CARDS.md` ("Where you were") and `PRIVACY.md` (two sentences).

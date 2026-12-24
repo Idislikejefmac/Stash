@@ -54,7 +54,7 @@ class NotePositions(
             } catch (e: Exception) {
                 null
             }
-            // A last known position is a second choice; it has to pass the same tests (card 54a item 3).
+            // A last known position is a second choice; it has to be as recent (card 54a item 3).
             val last = runCatching { s.lastKnown() }.getOrDefault(emptyList()).sortedByDescending { it.at ?: 0L }
             listOfNotNull(fresh) + last
         })
@@ -66,10 +66,13 @@ class NotePositions(
         if (r == null) return
         scope.launch {
             try {
-                val fix = r.fixes.await().firstOrNull { PositionRules.usable(it.at, it.accuracyM, saved.createdAt) }
+                // An exact one if there is one, else the least rough of the recent ones.
+                val kept = r.fixes.await().filter { PositionRules.kept(it.at, saved.createdAt) }
+                val exact = kept.firstOrNull { PositionRules.usable(it.at, it.accuracyM, saved.createdAt) }
+                val fix = exact ?: kept.minByOrNull { it.accuracyM ?: Double.MAX_VALUE }
                 val written = fix != null && write(saved.id, fix)
                 // The week's count (card 54a item 6): 1 the note got a usable position, 0 it did not. No coordinates.
-                Dbg.event(DbgComponent.CAPTURE, DbgCode.POSITION, n1 = if (written) 1 else 0, refId = saved.id)
+                Dbg.event(DbgComponent.CAPTURE, DbgCode.POSITION, n1 = if (written && exact != null) 1 else 0, refId = saved.id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
