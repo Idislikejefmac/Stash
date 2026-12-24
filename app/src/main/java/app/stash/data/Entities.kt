@@ -117,7 +117,7 @@ data class RecordEntity(
     val day: Long? = null,
     /** Card 51: null when this note says the place. */
     @ColumnInfo(name = "place_from") val placeFrom: PlaceFrom? = null,
-    /** Card 51: he spoke as being there or having just done it (the filer's `now`), for card 54b. Null: not filed with instruction f2. */
+    /** Card 51: he spoke as being there or having just done it (the filer's `now`), for card 54b. Null: not filed with instruction f2 or later. */
     @ColumnInfo(name = "said_now") val saidNow: Boolean? = null,
 ) : Stamped<RecordEntity> {
     override fun withUpdatedAt(t: Long) = copy(updatedAt = t)

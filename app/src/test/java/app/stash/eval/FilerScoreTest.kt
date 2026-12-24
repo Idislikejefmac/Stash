@@ -59,7 +59,7 @@ class FilerScoreTest {
     private val cases = KindsScore.load()
 
     @Test fun theSentencesAreWellFormedAndNotOfTheCorpus() {
-        assertEquals(60, cases.size); assertEquals(60, cases.map { it.id }.toSet().size)
+        assertEquals(72, cases.size); assertEquals(72, cases.map { it.id }.toSet().size)
         for (c in cases) for (e in c.items) {
             assertTrue(c.id, app.stash.domain.ExtractionChecks.quoteInText(e.word, c.text))
             // Everything expected is said there, but for what comes from the note before.

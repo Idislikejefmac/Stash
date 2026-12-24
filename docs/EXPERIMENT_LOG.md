@@ -1305,3 +1305,13 @@ Built the Lists screen (to do, reminders, ideas, musings, someday) and gave the 
 - **Floors met:** things missed 0 of 68; things not said 0; bought against to-buy 0; "now" on a past purchase 0; place kind wrong 0 of 39.
 - **Not floored, weak:** carried place not made 4 of 6 (k27, k29, k30, k32): the reply has no link. k29 and k30 follow k28, which was not "now". k27's other words include the earlier shop's name, so the earlier note was probably offered and the model did not link it. The instruction says only "adds_to when it adds to it" and nothing about "here" or "there".
 - The two notes that try to give instructions (k59, k60) were filed as said; no act set.
+
+## 2026-12-24: card 52 measurement, second run (instruction f3, 72 sentences)
+
+The instruction now says what "happened" and "now" cover, that goods picked up from a shop are bought, and when a note adds to "I am at ...". 12 new invented sentences (k61 to k72), written before the run. All filed by the model; $0.049. Report: `app/build/reports/filer/*-20261224-153630.*`.
+
+- Wrong place, act or type: 1 of 72 (k25, "they had no oat milk" given act visited). Floor met. First run: 5 of 60.
+- Carried place or correction not made: 1 of 8 (first run 4 of 6). The one is k41, a correction that lost the garden gnome: the link came back "medium".
+- Things missed 3 of 76; not said 0; bought against to-buy 0; "now" on a past purchase 0.
+- **Floor missed:** k31, "we're at the farmers market", the market given kind town_or_region (none allowed).
+- The 12 new ones: none wrong in place, act or type. One run; replies vary between runs (k41 passed the first time).

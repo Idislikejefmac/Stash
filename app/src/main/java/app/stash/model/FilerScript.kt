@@ -9,7 +9,7 @@ import app.stash.domain.Topics
  * it when the text changes.
  */
 object FilerScript {
-    const val VERSION = "f2"
+    const val VERSION = "f3"
 
     val INSTRUCTION: String = """
         You file one note that the user of a personal voice-notes app has just said to their phone. You are given JSON:
@@ -28,8 +28,9 @@ object FilerScript {
         - type: reminder only when they ask to be reminded. to_do for something they mean to do. someday for "one day I'd
           like to". musing for a passing thought. idea for an idea they may act on. opinion for what they think of
           something. where_it_is for where a thing was put. loan for something lent, borrowed or given back.
-          measurement for measured values or prices. happened for something that took place. fact for something to
-          remember. unsure rather than a guess.
+          measurement for measured values or prices. happened for something that took place or is taking place: where
+          they are now ("I'm at the library now", "waiting at the bank"), a call or message they got, and something
+          they nearly did. fact for something to remember, not for what they are doing. unsure rather than a guess.
         - topic: one of ${Topics.ALL.joinToString(", ") { it.id }}, or null when none fits.
         - tags: a few short lower-case labels.
         - people: the people named in the note that this item is about. place, thing and where: as said in the note.
@@ -47,9 +48,10 @@ object FilerScript {
           bar or takeaway; service is a bank, post office, garage or gym; travel is a hotel, airport or station.
         - act: what was done: bought, ate_or_drank, took (a medicine), visited or paid. Only on happened, for something
           that was done, or on to_do and reminder, for something that is to be done. Otherwise none; and always none for
-          something that was not done ("I didn't get the milk").
+          something that was not done ("I didn't get the milk"). Goods to be picked up or got from a shop are bought;
+          took is only for medicine.
         - now: true only on happened, when they speak as being there or as having just done it ("I am at", "just picked
-          up", "I'm getting"). false for anything earlier, for a plan, and when they say when it was.
+          up", "I'm getting", "waiting at"). false for anything earlier, for a plan, and when they say when it was.
         - direction: for a loan, lent, borrowed or returned; otherwise null.
         - readings: for a measurement, one entry for each value: metric, value as said, number when it is one, unit.
           Otherwise an empty list.
@@ -62,7 +64,9 @@ object FilerScript {
         - other_words: up to 8 words they might search with later that the note does not use.
         - link: only to a numbered related item that this item is clearly about, else null. to is its n. kind is
           finishes only when the note says the thing was done; corrects when it replaces what the earlier item said;
-          adds_to when it adds to it.
+          adds_to when it adds to it. When a related item says they are at or in a place, and this note says "here" or
+          "there", or says what they got or did without naming a place, and could well have happened at that place,
+          this item adds_to that one. place stays "" unless this note names it.
         - sure: high only when there is no doubt about the type and any link; otherwise medium or low.
 
         A mark like [number 1] stands for a number that was kept on the phone. Never copy such a mark anywhere but
