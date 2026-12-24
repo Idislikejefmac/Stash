@@ -156,6 +156,13 @@ interface CaptureDao {
     @Query("SELECT * FROM capture WHERE id = :id")
     suspend fun get(id: String): CaptureEntity?
 
+    /**
+     * Card 54a: the position arrives after the note is saved. Only these columns are written, so an edit made
+     * meanwhile stays, and nothing is read or filed again. Not for a deleted note; never over an earlier position.
+     */
+    @Query("UPDATE capture SET lat = :lat, lon = :lon, accuracy_m = :accuracyM, loc_at = :locAt, updated_at = :now WHERE id = :id AND deleted_at IS NULL AND loc_at IS NULL")
+    suspend fun attachPosition(id: String, lat: Double, lon: Double, accuracyM: Double?, locAt: Long, now: Long): Int
+
     @Transaction
     @Query("SELECT * FROM capture WHERE deleted_at IS NULL ORDER BY created_at DESC")
     fun observeLive(): Flow<List<CaptureWithRecords>>

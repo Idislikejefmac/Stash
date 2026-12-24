@@ -27,7 +27,7 @@ object SettingsBackup {
     }
 
     /** About this phone or this moment. */
-    val NOT_BACKED_UP = setOf("seeded", "locked_mic_blocked", "nudge_paused_notice")
+    val NOT_BACKED_UP = setOf("seeded", "locked_mic_blocked", "nudge_paused_notice", "precise_location_asked")
 
     /** Only what the owner has changed is stored, so only that is here. */
     fun read(prefs: SharedPreferences): Map<String, Any> = prefs.all.mapNotNull { (k, v) ->

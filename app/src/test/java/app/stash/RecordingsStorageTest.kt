@@ -67,7 +67,7 @@ class RecordingsStorageTest {
     private val clock = FakeClock(System.currentTimeMillis())
     private val repo by lazy { TestSupport.repo(db, clock, store) }
     private val sink by lazy { DirectSink(repo.captures, { emptyList() }, afterSave = {}, attachments = repo.attachments, afterRecordingSave = {}) }
-    private val saver by lazy { RecordingSaver(store, sink, { null }, "test", clock) }
+    private val saver by lazy { RecordingSaver(store, sink, app.stash.capture.NoPositions, "test", clock) }
     private val events = mutableListOf<Triple<DbgComponent, DbgCode, List<Any?>>>()
     private var seed = 0
 

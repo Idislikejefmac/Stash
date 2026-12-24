@@ -132,6 +132,9 @@ class CaptureActivity : ComponentActivity() {
 
     // --- card 26g: the recorded route ---
 
+    /** Card 54a: the quick note's position request, made when it started listening. */
+    private var quickPosition: PositionRequest? = null
+
     /** The recording being made or saved right now; null on the quick route and once a note is settled. */
     private var rec: RecordingSession? = null
     private var recLevel by mutableStateOf(0f)
@@ -554,6 +557,7 @@ class CaptureActivity : ComponentActivity() {
             if (s != null) { if (rec === s) rec = null; container.captureScope.launch { s.cancel() } }
             return
         }
+        if (route is Route.Quick) quickPosition = container.positions.ask()
         val words = if (route is Route.Quick) withContext(Dispatchers.IO) { container.repo.vocabWords() } else emptyList()
         if (mySession != session || phase != Phase.STARTING) return
         if (route is Route.Quick) {
@@ -571,10 +575,12 @@ class CaptureActivity : ComponentActivity() {
         val c = container
         fun onUi(block: () -> Unit) = runOnUiThread { if (!isDestroyed && mySession == session) block() }
         var made: RecordingSession? = null
+        // Card 54a: the position is asked for as the note starts; saving does not wait for it.
+        val position = c.positions.ask()
         val s = RecordingSession(
             recorder = MicRecorder(applicationContext),
             encoder = StreamingEncoder(PlatformEncoders()),
-            save = { encoded, wasLocked, asPrivate -> withContext(Dispatchers.IO) { c.recordingSaver.save(encoded, wasLocked, asPrivate) } },
+            save = { encoded, wasLocked, asPrivate -> withContext(Dispatchers.IO) { c.recordingSaver.save(encoded, wasLocked, asPrivate, position) } },
             format = c.settings.recordingQuality.format,
             pause = c.settings.endPause,
             locked = locked,
@@ -823,7 +829,7 @@ class CaptureActivity : ComponentActivity() {
             val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked
             // Save first: the tone and "Saved" come only after the words are in the database. Understanding is later.
             val result = try {
-                withContext(Dispatchers.IO) { container.entry.save(raw, CaptureSource.VOICE, locked, markPrivate = markedPrivate) }
+                withContext(Dispatchers.IO) { container.entry.save(raw, CaptureSource.VOICE, locked, markPrivate = markedPrivate, position = quickPosition) }
             } catch (e: Exception) {
                 InboundSink.Result.Failed(e.javaClass.simpleName)
             }

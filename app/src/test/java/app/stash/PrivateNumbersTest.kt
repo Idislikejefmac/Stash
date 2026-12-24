@@ -69,7 +69,7 @@ class PrivateNumbersTest {
 
     private suspend fun say(text: String, markPrivate: Boolean = false): CaptureEntity {
         clock.advance(60_000)
-        val r = sink.accept(Inbound.Capture.now(text, text, CaptureSource.VOICE, false, null, "test", clock, "UTC", markPrivate = markPrivate))
+        val r = sink.accept(Inbound.Capture.now(text, text, CaptureSource.VOICE, false, "test", clock, "UTC", markPrivate = markPrivate))
         return (r as InboundSink.Result.Saved).capture
     }
 

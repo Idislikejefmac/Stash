@@ -95,7 +95,7 @@ class RecordedNoteFlowTest {
         DirectSink(repo.captures, { emptyList() }, afterSave = { extractionAsked += "x" }, attachments = repo.attachments,
             afterRecordingSave = { writeOutAsked += it })
     }
-    private val saver by lazy { RecordingSaver(store, sink, { null }, "test", clock) }
+    private val saver by lazy { RecordingSaver(store, sink, app.stash.capture.NoPositions, "test", clock) }
 
     @Before fun setUp() {
         db = TestSupport.memoryDb()

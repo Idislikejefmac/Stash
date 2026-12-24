@@ -1,6 +1,7 @@
 package app.stash
 
 import app.stash.capture.CaptureEntry
+import app.stash.capture.NoPositions
 import app.stash.capture.DirectSink
 import app.stash.capture.Inbound
 import app.stash.capture.InboundSink
@@ -9,7 +10,6 @@ import app.stash.data.CaptureSource
 import app.stash.data.DbEventSink
 import app.stash.data.ExtractState
 import app.stash.data.ExtractionStatus
-import app.stash.data.LocationFix
 import app.stash.data.RetryPolicy
 import app.stash.data.Store
 import app.stash.data.StashDatabase
@@ -96,9 +96,9 @@ class CapturePipelineTest {
 
     private val sink get() = DirectSink(repo.captures, { listOf("Stargate") }, afterSave = { saved += "x" })
 
-    private suspend fun say(text: String, source: CaptureSource = CaptureSource.VOICE, loc: LocationFix? = null): CaptureEntity {
+    private suspend fun say(text: String, source: CaptureSource = CaptureSource.VOICE): CaptureEntity {
         clock.advance(60_000)
-        val r = sink.accept(Inbound.Capture.now(text, text, source, true, loc, "test", clock, "UTC"))
+        val r = sink.accept(Inbound.Capture.now(text, text, source, true, "test", clock, "UTC"))
         return (r as InboundSink.Result.Saved).capture
     }
 
@@ -118,12 +118,11 @@ class CapturePipelineTest {
     }
 
     @Test fun theSinkKeepsTheIdAndTimeFixedAtTheDoor() = runBlocking {
-        val item = Inbound.Capture("fixed-id-123", 42L, "UTC", "raw", "raw", CaptureSource.TYPED, false, LocationFix(1.0, 2.0, 5.0), "v")
+        val item = Inbound.Capture("fixed-id-123", 42L, "UTC", "raw", "raw", CaptureSource.TYPED, false, "v")
         val c = (sink.accept(item) as InboundSink.Result.Saved).capture
         assertEquals("fixed-id-123", c.id)
         assertEquals(42L, c.createdAt)
         assertEquals(CaptureSource.TYPED, c.source)
-        assertEquals(1.0, c.lat!!, 0.0)
         assertEquals("UTC", c.zone)
     }
 
@@ -144,7 +143,7 @@ class CapturePipelineTest {
     }
 
     @Test fun theEntryCorrectsTheWordsBeforeTheSinkSeesThem() = runBlocking {
-        val entry = CaptureEntry({ it.replace("sid", "Syd") }, sink, { null }, "test", clock)
+        val entry = CaptureEntry({ it.replace("sid", "Syd") }, sink, NoPositions, "test", clock)
         val c = (entry.save("sid has the key", CaptureSource.TYPED, false) as InboundSink.Result.Saved).capture
         assertEquals("Syd has the key", c.text)
         assertEquals("sid has the key", c.rawText)

@@ -146,7 +146,7 @@ class TranscriptionJobTest {
 
     private val saver by lazy {
         val sink = DirectSink(repo.captures, { emptyList() }, afterSave = {}, attachments = repo.attachments, afterRecordingSave = { afterRecording += it })
-        RecordingSaver(attStore, sink, { null }, "test", clock)
+        RecordingSaver(attStore, sink, app.stash.capture.NoPositions, "test", clock)
     }
 
     private fun opus(seed: Long = 1) = EncodedAudio(ByteArray(4_000).also { Random(seed).nextBytes(it); it[0] = 'O'.code.toByte() }, AudioFormat.OPUS_12.mime, 4_000, AudioFormat.OPUS_12)

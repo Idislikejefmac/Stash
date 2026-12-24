@@ -77,7 +77,7 @@ class FilerPipelineTest {
     private suspend fun say(text: String, private: Boolean = false): CaptureEntity {
         clock.advance(60_000)
         val r = DirectSink(repo.captures, { emptyList() })
-            .accept(Inbound.Capture.now(text, text, CaptureSource.VOICE, false, null, "test", clock, "UTC", markPrivate = private))
+            .accept(Inbound.Capture.now(text, text, CaptureSource.VOICE, false, "test", clock, "UTC", markPrivate = private))
         return (r as InboundSink.Result.Saved).capture
     }
 
@@ -143,6 +143,14 @@ class FilerPipelineTest {
         pipeline().runPass()
         assertEquals(1, bodies.size)
         assertEquals(ExtractState.DONE, state(c).extractState)
+    }
+
+    @Test fun aNotesPositionIsNeverInTheRequest() = runBlocking {
+        val c = say("I put the ladder in the shed")
+        assertTrue(repo.captures.attachPosition(c.id, app.stash.data.LocationFix(12.3456789, -98.7654321, 9.0, clock.now())))
+        pipeline().runPass()
+        val body = bodies.single()
+        for (digits in listOf("12.345", "98.765", "3456789", "7654321")) assertFalse(digits, body.contains(digits))
     }
 
     @Test fun withTodaysWiringNothingIsPosted() = runBlocking {

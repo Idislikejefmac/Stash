@@ -12,7 +12,6 @@ import app.stash.data.CaptureEntity
 import app.stash.data.CaptureSource
 import app.stash.data.ExtractState
 import app.stash.data.Ids
-import app.stash.data.LocationFix
 import app.stash.data.RecordingRepository
 import app.stash.data.RevisionKind
 import app.stash.data.StashDatabase
@@ -76,7 +75,7 @@ class RecordingStoreTest {
         DirectSink(repo.captures, { emptyList() }, afterSave = { afterSave += "x" }, attachments = repo.attachments,
             afterRecordingSave = { afterRecording += it })
     }
-    private val saver by lazy { RecordingSaver(store, sink, { LocationFix(33.45, -112.07, 9.0) }, "test", clock) }
+    private val saver by lazy { RecordingSaver(store, sink, app.stash.capture.NoPositions, "test", clock) }
 
     @Before fun setUp() {
         db = TestSupport.memoryDb()
@@ -121,7 +120,7 @@ class RecordingStoreTest {
         assertEquals(TranscribeState.PENDING, saved.transcribeState); assertEquals(0, saved.transcribeAttempts)
         assertEquals(ExtractState.DONE, saved.extractState)
         assertEquals(CaptureSource.VOICE, saved.source); assertFalse(saved.sensitive)
-        assertEquals(33.45, saved.lat!!, 0.0); assertEquals(false, saved.capturedLocked)
+        assertEquals(false, saved.capturedLocked)
         // one AUDIO attachment, from the recorder, with its length, and the bytes read back identical
         val row = audioRow(c.id)
         assertEquals(AttachmentKind.AUDIO, row.kind); assertEquals(AttachmentSource.RECORDER, row.source)
@@ -190,7 +189,7 @@ class RecordingStoreTest {
             return InboundAttachment(id, AttachmentKind.AUDIO, AttachmentSource.RECORDER, "audio/ogg", name, key, w.byteSize, w.sha256, durationMs = 1_000)
         }
         // two in one hand-over: refused, nothing kept
-        val two = sink.accept(Inbound.Capture.now("", "", CaptureSource.VOICE, false, null, "test", clock, attachments = listOf(file(1), file(2))))
+        val two = sink.accept(Inbound.Capture.now("", "", CaptureSource.VOICE, false, "test", clock, attachments = listOf(file(1), file(2))))
         assertTrue(two is InboundSink.Result.Failed)
         assertTrue(repo.captures.live().isEmpty())
         // a second one added to a note that has one: refused, the first untouched

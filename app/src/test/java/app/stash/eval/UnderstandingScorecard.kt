@@ -76,7 +76,7 @@ object UnderstandingScorecard {
         val captureOf = linkedMapOf<String, String>() // note id to capture id
         for (n in notes.sortedByDescending { it.daysAgo }) {
             clock.t = NOW - Math.round(n.daysAgo * DAY)
-            val item = Inbound.Capture.now(n.text, repo.correct(n.text).trim(), CaptureSource.VOICE, false, null, "test", clock, "UTC")
+            val item = Inbound.Capture.now(n.text, repo.correct(n.text).trim(), CaptureSource.VOICE, false, "test", clock, "UTC")
             val saved = sink.accept(item) as? InboundSink.Result.Saved ?: error("${n.id} was not saved")
             captureOf[n.id] = saved.capture.id
             check(pipeline.runPass().processed == 1) { "${n.id} was not read" }

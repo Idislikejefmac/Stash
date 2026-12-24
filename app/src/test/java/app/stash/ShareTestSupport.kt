@@ -105,7 +105,7 @@ class ShareHarness(val database: RecordingDb = RecordingDb()) {
     var lastSource: CaptureSource? = null
     var lastLocked: Boolean? = null
 
-    private val entry = CaptureEntry({ it }, DirectSink(repo.captures, { emptyList() }, attachments = repo.attachments), { null }, "test", clock)
+    private val entry = CaptureEntry({ it }, DirectSink(repo.captures, { emptyList() }, attachments = repo.attachments), app.stash.capture.NoPositions, "test", clock)
 
     val deps = ShareDeps(
         intake = intake,

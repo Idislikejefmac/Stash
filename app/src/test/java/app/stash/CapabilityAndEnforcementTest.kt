@@ -7,7 +7,6 @@ import app.stash.data.CaptureSource
 import app.stash.data.Capabilities
 import app.stash.data.CapabilityGate
 import app.stash.data.ExtractState
-import app.stash.data.LocationFix
 import app.stash.data.MemoryOutboundCounter
 import app.stash.data.PermissionCheck
 import app.stash.data.Store
@@ -161,13 +160,11 @@ class CapabilityAndEnforcementTest {
             val repo = TestSupport.repo(db, clock)
             val caps = Capabilities(MemorySwitches(default = false), PermissionCheck { false })
             Capability.entries.forEach { assertFalse(caps.isOn(it)) }
-            // The wiring Container does: location only if on; hosted extractor only if on; no network, no key.
+            // The wiring Container does: hosted extractor only if on; no network, no key; no position is asked for.
             val sink = DirectSink(repo.captures, { emptyList() })
-            val somewhere = LocationFix(40.0, -105.0, 10.0)
             suspend fun say(text: String): app.stash.data.CaptureEntity {
                 clock.advance(60_000)
-                val fix = if (caps.isOn(Capability.LOCATION_AT_CAPTURE)) somewhere else null
-                return (sink.accept(Inbound.Capture.now(text, text, CaptureSource.TYPED, false, fix, "test", clock, "UTC")) as InboundSink.Result.Saved).capture
+                return (sink.accept(Inbound.Capture.now(text, text, CaptureSource.TYPED, false, "test", clock, "UTC")) as InboundSink.Result.Saved).capture
             }
             val task = say("I need to remember to buy ground beef at Costco")
             val pool = say("Pool test: free chlorine 5, pH 7.2, alkalinity 70")

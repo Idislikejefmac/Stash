@@ -115,15 +115,31 @@ class MainActivity : ComponentActivity() {
                         arrayOf(
                             Manifest.permission.RECORD_AUDIO,
                             Manifest.permission.POST_NOTIFICATIONS,
-                            Manifest.permission.ACCESS_COARSE_LOCATION,
                         ),
                     )
                 }
                 App(vm)
+                // Card 54a: location is asked for after its card, precise and approximate together.
+                var askPrecise by remember { mutableStateOf(vm.shouldAskPrecise()) }
+                val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+                    vm.refreshCapabilities()
+                }
+                if (askPrecise) {
+                    app.stash.ui.explain.ExplanationDialog(
+                        app.stash.domain.ExplanationTexts.of(Capability.LOCATION_AT_CAPTURE, vm.cardLive()),
+                        onTurnOn = { askPrecise = false; vm.preciseAsked(); askLocation.launch(LOCATION_PERMISSIONS) },
+                        onNotNow = { askPrecise = false; vm.preciseAsked() },
+                        lead = app.stash.domain.ExplanationTexts.PRECISE_LOCATION_LEAD,
+                    )
+                }
             }
         }
     }
 }
+
+/** Both together, so Android's dialog offers Precise and Approximate (card 54a item 4). */
+private val LOCATION_PERMISSIONS =
+    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
 @Composable
 private fun App(vm: MainViewModel) {
@@ -606,11 +622,28 @@ private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.N
             if (granted) { refused = refused - c; vm.setCapability(c, true) } else { refused = refused + c; vm.refreshCapabilities() }
         }
     }
+    val precise by vm.preciseLocation.collectAsState()
+    // Card 54a: either answer (precise or approximate) turns the switch on.
+    val askLocationForSwitch = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        val c = Capability.LOCATION_AT_CAPTURE
+        if (granted.values.any { it }) { refused = refused - c; vm.setCapability(c, true) } else { refused = refused + c; vm.refreshCapabilities() }
+    }
     asking?.let { c ->
+        val location = c == Capability.LOCATION_AT_CAPTURE
         app.stash.ui.explain.ExplanationDialog(
             app.stash.domain.ExplanationTexts.of(c, vm.cardLive()),
-            onTurnOn = { asking = null; pendingPermission = c; askForSwitch.launch(c.permissions.first()) },
+            onTurnOn = {
+                asking = null
+                if (location) {
+                    vm.preciseAsked()
+                    askLocationForSwitch.launch(LOCATION_PERMISSIONS)
+                } else {
+                    pendingPermission = c
+                    askForSwitch.launch(c.permissions.first())
+                }
+            },
             onNotNow = { asking = null },
+            lead = if (location) app.stash.domain.ExplanationTexts.PRECISE_LOCATION_LEAD else null,
         )
     }
 
@@ -639,15 +672,20 @@ private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.N
         items(capRows.filter { it.capability != Capability.VOICE_RECORDING }, key = { "cap" + it.capability.name }) { row ->
             val c = row.capability
             val permission = c.permissions.firstOrNull()
-            val stateLine = app.stash.domain.CardState.line(row.switchOn, row.on, permission, row.permissionGranted, c in refused && !row.switchOn)
+            val approximate = c == Capability.LOCATION_AT_CAPTURE && row.on && !precise
+            val stateLine = if (approximate) app.stash.domain.CardState.APPROXIMATE
+            else app.stash.domain.CardState.line(row.switchOn, row.on, permission, row.permissionGranted, c in refused && !row.switchOn)
             app.stash.ui.explain.ExplanationCard(
                 app.stash.domain.ExplanationTexts.of(c, vm.cardLive()),
-                app.stash.ui.explain.CardStateView(row.switchOn, stateLine, showAllow = permission != null && row.switchOn && !row.permissionGranted),
+                app.stash.ui.explain.CardStateView(row.switchOn, stateLine, showAllow = permission != null && row.switchOn && (!row.permissionGranted || approximate)),
                 modifier = Modifier.padding(vertical = 4.dp),
                 onSwitch = { on ->
                     if (on && permission != null && !row.permissionGranted) asking = c else vm.setCapability(c, on)
                 },
-                onAllow = { if (permission != null) askPermission.launch(permission) },
+                onAllow = {
+                    if (c == Capability.LOCATION_AT_CAPTURE) asking = c
+                    else if (permission != null) askPermission.launch(permission)
+                },
                 extra = {
                     if (c == Capability.HOSTED_MODEL) {
                         Text(vm.provider.line(), style = MaterialTheme.typography.bodySmall)

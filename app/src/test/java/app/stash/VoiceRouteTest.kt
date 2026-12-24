@@ -188,7 +188,7 @@ class VoiceRouteTest {
     @Test fun `the capture screen leaves the quick route as it was and never draws live words for a recording`() {
         val src = File("src/main/java/app/stash/capture/CaptureActivity.kt").readText()
         // The quick note still goes through the speech engine and the same save as before.
-        assertTrue("container.entry.save(raw, CaptureSource.VOICE, locked, markPrivate = markedPrivate)" in src)
+        assertTrue("container.entry.save(raw, CaptureSource.VOICE, locked, markPrivate = markedPrivate, position = quickPosition)" in src)
         assertTrue("starter = VoiceStarter(engine, startRecording = { startRecording() })" in src)
         // The recorder is made in one place only, for the recorded route.
         assertEquals(1, Regex("MicRecorder\\(").findAll(src).count())

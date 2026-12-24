@@ -77,12 +77,13 @@ fun CardLines(text: CardText) {
  * Scrolls, so it is whole at 200% font size.
  */
 @Composable
-fun ExplanationDialog(text: CardText, onTurnOn: () -> Unit, onNotNow: () -> Unit) {
+fun ExplanationDialog(text: CardText, onTurnOn: () -> Unit, onNotNow: () -> Unit, lead: String? = null) {
     AlertDialog(
         onDismissRequest = onNotNow,
         title = { Text(text.title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("explanation-dialog"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (lead != null) Text(lead, style = MaterialTheme.typography.bodyLarge)
                 CardLines(text)
             }
         },

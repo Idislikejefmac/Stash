@@ -252,6 +252,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val alwaysPrivate = MutableStateFlow(settings.alwaysPrivateWords)
     val capabilityRows = MutableStateFlow(rows())
+    /** Card 54a: is the precise position allowed (not only the approximate one)? */
+    val preciseLocation = MutableStateFlow(fineGranted())
+
+    private fun fineGranted() = getApplication<Application>().checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    fun shouldAskPrecise(): Boolean = app.stash.domain.PositionRules.askForPrecise(
+        container.capabilities.enabled(Capability.LOCATION_AT_CAPTURE), fineGranted(), settings.preciseLocationAsked,
+    )
+
+    fun preciseAsked() { settings.preciseLocationAsked = true }
     /** Shown under the typed-note box: "Saved", or what went wrong. */
     val typedStatus = MutableStateFlow<String?>(null)
 
@@ -305,6 +316,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         nudge.value = settings.nudge
         container.reminders.scheduleAlarms()
         capabilityRows.value = rows()
+        preciseLocation.value = fineGranted()
         hostedEnabled.value = settings.hostedEnabled
         notificationEnabled.value = settings.notificationEnabled
         lockedMicBlocked.value = settings.lockedMicBlocked // the capture screen may have set it

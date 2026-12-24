@@ -139,10 +139,10 @@ class AttachmentTest {
         } catch (e: IllegalArgumentException) { }
         assertTrue(repo.captures.live().isEmpty())
         val sink = DirectSink(repo.captures, { emptyList() }, attachments = repo.attachments)
-        val refused = sink.accept(Inbound.Capture.now("", "", CaptureSource.SHARED, false, null, "test", clock))
+        val refused = sink.accept(Inbound.Capture.now("", "", CaptureSource.SHARED, false, "test", clock))
         assertTrue(refused is InboundSink.Result.Failed)
         val pic = file()
-        val saved = sink.accept(Inbound.Capture.now("", "", CaptureSource.SHARED, false, null, "test", clock, attachments = listOf(pic)))
+        val saved = sink.accept(Inbound.Capture.now("", "", CaptureSource.SHARED, false, "test", clock, attachments = listOf(pic)))
         assertTrue(saved is InboundSink.Result.Saved)
         val c = (saved as InboundSink.Result.Saved).capture
         assertEquals("", c.text)
@@ -298,7 +298,7 @@ class AttachmentTest {
         // a second file that reuses an existing attachment id makes the insert fail half-way through the transaction
         val ok = file()
         val clash = file().let { InboundAttachment(existing.id, it.kind, it.source, it.mime, it.fileName, it.key, it.byteSize, it.sha256) }
-        val item = Inbound.Capture.now("words", "words", CaptureSource.SHARED, false, null, "test", clock, attachments = listOf(ok, clash))
+        val item = Inbound.Capture.now("words", "words", CaptureSource.SHARED, false, "test", clock, attachments = listOf(ok, clash))
         val r = sink.accept(item)
         assertTrue(r is InboundSink.Result.Failed)
         assertNull(repo.captures.get(item.id))

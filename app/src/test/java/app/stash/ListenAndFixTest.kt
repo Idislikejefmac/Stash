@@ -96,7 +96,7 @@ class ListenAndFixTest {
     private var installedModel: String? = base
     private var installedPacks = 1
     private val sink by lazy { DirectSink(repo.captures, { emptyList() }, afterSave = {}, attachments = repo.attachments, afterRecordingSave = {}) }
-    private val saver by lazy { RecordingSaver(store, sink, { null }, "test", clock) }
+    private val saver by lazy { RecordingSaver(store, sink, app.stash.capture.NoPositions, "test", clock) }
     private val host by lazy {
         RepositoryListenFixHost(
             repo, playback,

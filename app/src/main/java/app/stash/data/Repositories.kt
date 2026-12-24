@@ -87,6 +87,12 @@ class CaptureRepository(
         return c
     }
 
+    /** Card 54a: attaches a measured position to a live note that has none. True if it was written. */
+    suspend fun attachPosition(captureId: String, fix: LocationFix): Boolean {
+        val at = fix.at ?: return false
+        return db.captures().attachPosition(captureId, fix.lat, fix.lon, fix.accuracyM, at, clock.now()) > 0
+    }
+
     /** The owner corrected the words. Records a revision and asks for the capture to be read again. */
     suspend fun updateText(captureId: String, newText: String) = db.withTransaction {
         val c = db.captures().get(captureId) ?: return@withTransaction

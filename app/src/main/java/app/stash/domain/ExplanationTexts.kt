@@ -154,10 +154,13 @@ object ExplanationTexts {
         Capability.LOCATION_AT_CAPTURE -> CardText(
             title = "Where you were",
             youGet = "Each note remembers where you made it.",
-            sends = "Nothing leaves your phone. Positions are stored with your notes and never go to a model.",
+            // OWNER REVIEW (card 54a): the second and fourth lines changed with the fresh, precise position.
+            sends = "Nothing leaves your phone. Positions are stored with your notes and in backups you make, and never go to a model.",
             ifOff = "Notes have no place unless you say one (\"at Costco\").",
-            costs = "The Location permission \"while using the app\". The app reads the position the phone already has when you " +
-                "make a note; it does not follow you.",
+            costs = "The Location permission \"while using the app\", set to Precise. When you make a note, Stash asks the phone " +
+                "where it is, for up to ten seconds; saving does not wait, and it does not follow you. A position more than two " +
+                "minutes from the note, or less exact than 50 metres, is not kept, so some notes have none. With Approximate, " +
+                "notes get no position.",
         )
 
         Capability.REMINDERS -> CardText(
@@ -217,6 +220,11 @@ object ExplanationTexts {
         )
     }
 
+    /** Card 54a, above the card and before Android's dialog. OWNER REVIEW. */
+    const val PRECISE_LOCATION_LEAD =
+        "To remember where you made a note, Stash needs your exact position while you are using it. It stays with your " +
+            "notes, on this phone and in backups you make."
+
     private fun recordings(n: Int) = if (n == 1) "1 recording" else "$n recordings"
 
     // ------------------------------------------------------------------ "What leaves my phone" rows
@@ -261,6 +269,8 @@ object PermissionNames {
 object CardState {
     const val ON = "On"
     const val OFF = "Off"
+    /** Card 54a: location is allowed, but not precisely. OWNER REVIEW. */
+    const val APPROXIMATE = "On, but approximate only, so notes get no position. Tap Allow and choose Precise."
 
     fun line(switchOn: Boolean, on: Boolean, permission: String?, permissionGranted: Boolean, refusedJustNow: Boolean): String = when {
         on -> ON

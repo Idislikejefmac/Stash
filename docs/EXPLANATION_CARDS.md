@@ -111,9 +111,11 @@ Once, for notes marked private before card 31 only because they hold a phone num
 ### Where you were
 
 - **What you get:** Each note remembers where you made it, so the app can answer "what was that bottle at Total Wine?", build your outings from your notes, and show your shopping list when you are at the shop.
-- **What it sends:** Nothing leaves your phone. Positions are stored with your notes and never go to a model.
+*Card 54a, 2026-12-23, owner review needed:* before Android's dialog the app shows this card with one sentence above it: "To remember where you made a note, Stash needs your exact position while you are using it. It stays with your notes, on this phone and in backups you make."
+
+- **What it sends:** Nothing leaves your phone. Positions are stored with your notes and in backups you make, and never go to a model.
 - **If it's off:** Notes have no place unless you say one ("at Costco"). Outings are pieced together from the place names you speak.
-- **What it costs:** The Location permission "while using the app". The app reads the position the phone already has when you make a note; it does not follow you.
+- **What it costs:** The Location permission "while using the app", set to Precise. When you make a note, Stash asks the phone where it is, for up to ten seconds; saving does not wait, and it does not follow you. A position more than two minutes from the note, or less exact than 50 metres, is not kept, so some notes have none. With Approximate, notes get no position.
 
 ### Reminders
 

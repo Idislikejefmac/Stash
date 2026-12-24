@@ -61,7 +61,7 @@ object RecordingSelfTest {
         try {
             val repo = Repository(null, db, null, attachmentStore = store)
             val sink = DirectSink(repo.captures, { emptyList() }, attachments = repo.attachments)
-            val saver = RecordingSaver(store, sink, { null }, "selftest")
+            val saver = RecordingSaver(store, sink, app.stash.capture.NoPositions, "selftest")
             val audio = tone()
             val t0 = System.nanoTime()
             val saved = saver.save(audio, capturedLocked = false, markPrivate = false)

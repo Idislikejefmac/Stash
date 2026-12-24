@@ -71,7 +71,7 @@ class TaskIntegrationTest {
 
     private suspend fun say(text: String): CaptureEntity {
         clock.advance(60_000)
-        val r = sink.accept(Inbound.Capture.now(text, text, CaptureSource.VOICE, true, null, "test", clock, "UTC"))
+        val r = sink.accept(Inbound.Capture.now(text, text, CaptureSource.VOICE, true, "test", clock, "UTC"))
         val c = (r as InboundSink.Result.Saved).capture
         pipeline().runPass()
         return c

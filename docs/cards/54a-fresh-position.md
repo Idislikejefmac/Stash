@@ -1,6 +1,6 @@
 # 54a · A fresh position for each note
 
-**Status: written 2026-12-23, not built.** [KINDS_DESIGN.md](../KINDS_DESIGN.md) section 6, "What must change first". Built before version 6 is installed (section 13, step 4).
+**Status: built 2026-12-23, tested on the PC; not installed.** [KINDS_DESIGN.md](../KINDS_DESIGN.md) section 6, "What must change first". Built before version 6 is installed (section 13, step 4).
 
 | | |
 | --- | --- |
@@ -40,3 +40,26 @@ Section 6: the sentence before Android's dialog. The rest of its card text belon
 ## Risks
 
 - Indoors a fix may often be too poor. That gives no position, never a wrong one; the counts show how often.
+
+## What was built, and what differs (2026-12-23)
+
+- `LocationSource.current()` (platform fused provider, high accuracy, no new library) plus the last known positions; `NotePositions` asks when a note starts and attaches after the save, writing only `lat`, `lon`, `accuracy_m`, `loc_at`, `updated_at` of a live note that has no `loc_at`. `PositionRules.usable` is the one test. No database version change.
+- The position left `Inbound.Capture`: nothing can put one on a note at the door any more.
+- Asked when started: a recording (when it starts) and a quick note (when it starts listening). Typed and shared notes ask at the save.
+- **A recording longer than two minutes asks a second time at the save**, because a position from its start could never pass the two-minute test.
+- **A position that fails the test is not stored at all.** So with Approximate only, a note now gets no position (before, it got a rough one). Nothing on screen or in an answer used it except the "location saved" tag on a note. The card's "the app works as now" is met for everything else; say if rough positions should be kept too.
+- Precise location: the card is shown once when the app is opened (switch on, precise not allowed), then Android is asked for both. The launch no longer asks for location by itself. In Settings the switch and "Allow" show the card first; with Approximate the card says so and offers Allow.
+- Count for the week: one `CAPTURE` / `POSITION` event per note (`n1` 1 = got a position, 0 = not). `tools/peek.py events` shows them; the app keeps the newest 5,000 events. The same count is `loc_at` present among the week's captures. No event when the switch or permission is off.
+- A position is lost, and the note kept, if the app's process ends within the ten seconds.
+- Not checked without the phone: Android's dialog and the upgrade from Approximate, whether a fix arrives from the lock screen, how often one is usable indoors.
+
+## New wording (OWNER REVIEW)
+
+| Where | Words |
+| --- | --- |
+| Above the card, before Android's dialog | "To remember where you made a note, Stash needs your exact position while you are using it. It stays with your notes, on this phone and in backups you make." |
+| Card, What it sends | "Nothing leaves your phone. Positions are stored with your notes and in backups you make, and never go to a model." |
+| Card, What it costs | "The Location permission "while using the app", set to Precise. When you make a note, Stash asks the phone where it is, for up to ten seconds; saving does not wait, and it does not follow you. A position more than two minutes from the note, or less exact than 50 metres, is not kept, so some notes have none. With Approximate, notes get no position." |
+| Settings, state line when Approximate | "On, but approximate only, so notes get no position. Tap Allow and choose Precise." |
+
+The same changes are in `EXPLANATION_CARDS.md` ("Where you were") and `PRIVACY.md` (two sentences).

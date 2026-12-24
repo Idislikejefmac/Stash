@@ -9,7 +9,6 @@ import app.stash.data.CaptureSource
 import app.stash.data.Clock
 import app.stash.data.ExtractState
 import app.stash.data.Ids
-import app.stash.data.LocationFix
 import app.stash.data.TranscribeState
 import app.stash.domain.Dbg
 import app.stash.domain.DbgCode
@@ -53,7 +52,6 @@ sealed interface Inbound {
         val text: String,
         val source: CaptureSource,
         val capturedLocked: Boolean?,
-        val location: LocationFix?,
         val appVersion: String?,
         /** The Private button on the capture screen was pressed before the note was saved. */
         val markPrivate: Boolean = false,
@@ -66,13 +64,12 @@ sealed interface Inbound {
                 text: String,
                 source: CaptureSource,
                 capturedLocked: Boolean?,
-                location: LocationFix?,
                 appVersion: String?,
                 clock: Clock = Clock.System,
                 zone: String? = java.time.ZoneId.systemDefault().id,
                 markPrivate: Boolean = false,
                 attachments: List<InboundAttachment> = emptyList(),
-            ) = Capture(Ids.new(), clock.now(), zone, rawText, text, source, capturedLocked, location, appVersion, markPrivate, attachments)
+            ) = Capture(Ids.new(), clock.now(), zone, rawText, text, source, capturedLocked, appVersion, markPrivate, attachments)
         }
     }
 
@@ -121,7 +118,6 @@ class DirectSink(
             val saved = captures.insertCapture(
                 rawText = item.rawText, text = text, source = item.source, capturedLocked = item.capturedLocked,
                 sensitive = reason != null, sensitiveReason = reason?.code,
-                lat = item.location?.lat, lon = item.location?.lon, accuracyM = item.location?.accuracyM,
                 appVersion = item.appVersion, zone = item.zone, id = item.id, createdAt = item.createdAt,
                 attachments = item.attachments,
             )
@@ -157,7 +153,6 @@ class DirectSink(
         val saved = captures.insertCapture(
             rawText = "", text = "", source = item.source, capturedLocked = item.capturedLocked,
             sensitive = item.markPrivate, sensitiveReason = if (item.markPrivate) SensitiveReason.SAID.code else null,
-            lat = item.location?.lat, lon = item.location?.lon, accuracyM = item.location?.accuracyM,
             appVersion = item.appVersion, zone = item.zone, id = item.id, createdAt = item.createdAt,
             attachments = item.attachments,
             extractState = ExtractState.DONE, transcribeState = TranscribeState.PENDING,
@@ -182,11 +177,16 @@ class DirectSink(
 class RecordingSaver(
     private val store: AttachmentStore,
     private val sink: InboundSink,
-    private val location: () -> LocationFix?,
+    private val positions: Positions,
     private val appVersion: String?,
     private val clock: Clock = Clock.System,
 ) {
-    suspend fun save(encoded: EncodedAudio, capturedLocked: Boolean?, markPrivate: Boolean): InboundSink.Result {
+    suspend fun save(
+        encoded: EncodedAudio, capturedLocked: Boolean?, markPrivate: Boolean,
+        /** Card 54a: asked when the recording started; null asks now. The save never waits for it. */
+        position: PositionRequest? = null,
+    ): InboundSink.Result {
+        val request = position ?: positions.ask()
         val id = Ids.new()
         val key = store.newKey()
         val name = store.newFileName()
@@ -201,13 +201,14 @@ class RecordingSaver(
             key = key, byteSize = written.byteSize, sha256 = written.sha256, width = null, height = null,
             durationMs = encoded.durationMs,
         )
-        val fix = runCatching { location() }.getOrNull()
-        return sink.accept(
+        val result = sink.accept(
             Inbound.Capture.now(
-                rawText = "", text = "", source = CaptureSource.VOICE, capturedLocked = capturedLocked, location = fix,
+                rawText = "", text = "", source = CaptureSource.VOICE, capturedLocked = capturedLocked,
                 appVersion = appVersion, clock = clock, markPrivate = markPrivate, attachments = listOf(attachment),
             ),
         )
+        if (result is InboundSink.Result.Saved) positions.attach(result.capture, request)
+        return result
     }
 
     companion object {
@@ -220,15 +221,20 @@ class RecordingSaver(
 class CaptureEntry(
     private val correct: suspend (String) -> String,
     private val sink: InboundSink,
-    private val location: () -> LocationFix?,
+    private val positions: Positions,
     private val appVersion: String?,
     private val clock: Clock = Clock.System,
 ) {
     suspend fun save(raw: String, source: CaptureSource, capturedLocked: Boolean?, markPrivate: Boolean = false,
         /** Files already written to the store (card 16a/16b); they become this capture's attachments, in order. */
         attachments: List<InboundAttachment> = emptyList(),
+        /** Card 54a: asked when the note was started; null asks now. The save never waits for it. */
+        position: PositionRequest? = null,
     ): InboundSink.Result {
+        val request = position ?: positions.ask()
         val text = correct(raw).trim()
-        return sink.accept(Inbound.Capture.now(raw, text, source, capturedLocked, location(), appVersion, clock, markPrivate = markPrivate, attachments = attachments))
+        val result = sink.accept(Inbound.Capture.now(raw, text, source, capturedLocked, appVersion, clock, markPrivate = markPrivate, attachments = attachments))
+        if (result is InboundSink.Result.Saved) positions.attach(result.capture, request)
+        return result
     }
 }

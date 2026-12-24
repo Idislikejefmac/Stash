@@ -211,7 +211,7 @@ class MigrationV4Test {
         assertTrue(raw.rows("SELECT id FROM capture WHERE transcribe_state IS NOT NULL").isEmpty())
         // and the migrated database takes a recording like a new one
         val sink = app.stash.capture.DirectSink(repo.captures, { emptyList() }, attachments = repo.attachments)
-        val saver = app.stash.capture.RecordingSaver(store, sink, { null }, "test", FakeClock(20_000))
+        val saver = app.stash.capture.RecordingSaver(store, sink, app.stash.capture.NoPositions, "test", FakeClock(20_000))
         val audio = app.stash.domain.EncodedAudio(ByteArray(900) { it.toByte() }, "audio/ogg", 1_500, app.stash.domain.AudioFormat.OPUS_12)
         val saved = saver.save(audio, capturedLocked = false, markPrivate = false) as app.stash.capture.InboundSink.Result.Saved
         assertEquals(TranscribeState.PENDING.name, raw.rows("SELECT transcribe_state FROM capture WHERE id = '${saved.capture.id}'").single()["transcribe_state"])

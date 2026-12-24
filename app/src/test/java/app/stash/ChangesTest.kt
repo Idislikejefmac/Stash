@@ -138,7 +138,7 @@ class ChangesTest {
     private suspend fun say(text: String, kind: RecordKind, link: LinkKind? = null, sure: Confidence = Confidence.HIGH, title: String = text): RecordEntity {
         filed = { t, label -> ExtractedRecord(kind, title, t, sure = sure, link = if (link != null && label != null) ExtractedLink(link, label) else null) }
         clock.advance(60_000)
-        val saved = DirectSink(repo.captures, { emptyList() }).accept(Inbound.Capture.now(text, text, CaptureSource.VOICE, false, null, "test", clock, "UTC"))
+        val saved = DirectSink(repo.captures, { emptyList() }).accept(Inbound.Capture.now(text, text, CaptureSource.VOICE, false, "test", clock, "UTC"))
         pipeline().runPass()
         return db.records().forCapture((saved as InboundSink.Result.Saved).capture.id).single()
     }

@@ -73,7 +73,7 @@ class CameraEntryTest {
     @Test fun aNewNoteFromTheCameraIsSavedAsAPhotoNote() {
         val h = ShareHarness()
         try {
-            val entry = CaptureEntry({ it }, DirectSink(h.repo.captures, { emptyList() }, attachments = h.repo.attachments), { null }, "test", h.clock)
+            val entry = CaptureEntry({ it }, DirectSink(h.repo.captures, { emptyList() }, attachments = h.repo.attachments), app.stash.capture.NoPositions, "test", h.clock)
             val result = runBlocking { shareSave(entry, CaptureSource.PHOTO)("test bottle", false, false, emptyList()) }
             assertTrue(result is InboundSink.Result.Saved)
             val c = runBlocking { h.database.db.captures().live() }.single().capture

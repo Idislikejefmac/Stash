@@ -244,7 +244,7 @@ class BackupServiceTest {
         recordingQuality = app.stash.domain.RecordingQuality.entries.last(); lockedMicBlocked = true
         lockedChoice = app.stash.capture.LockedChoice.entries.last(); recordingNoticeShown = true; phoneReviewDone = true
         closeSetting = app.stash.domain.CloseSetting.entries.last(); lifetimes = app.stash.domain.TaskLifetimes(1, 2, 3, 4)
-        nudge = app.stash.domain.NudgeSettings(dailyOn = false); pausedNoticePending = true
+        nudge = app.stash.domain.NudgeSettings(dailyOn = false); pausedNoticePending = true; preciseLocationAsked = true
         Capability.entries.forEach { setSwitch(it, false) }
     }
 

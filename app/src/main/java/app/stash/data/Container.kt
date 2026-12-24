@@ -30,6 +30,8 @@ import app.stash.backup.SecretKeyVault
 import app.stash.triggers.NoteNotification
 import app.stash.ui.backup.BackupController
 import app.stash.capture.CaptureEntry
+import app.stash.capture.NotePositions
+import app.stash.capture.Positions
 import app.stash.capture.DirectSink
 import app.stash.capture.InboundSink
 import app.stash.capture.RecordingSaver
@@ -155,6 +157,11 @@ class Settings(context: Context, private val secrets: SecretStore) : SwitchStore
     var phoneReviewDone: Boolean
         get() = prefs.getBoolean("phone_review_done", false)
         set(v) = prefs.edit().putBoolean("phone_review_done", v).apply()
+
+    /** Card 54a: the precise-location card was shown once. */
+    var preciseLocationAsked: Boolean
+        get() = prefs.getBoolean("precise_location_asked", false)
+        set(v) = prefs.edit().putBoolean("precise_location_asked", v).apply()
 
     /** "When I say I did something" (docs/cards/05 B7). */
     var closeSetting: app.stash.domain.CloseSetting
@@ -851,12 +858,17 @@ class Container(private val app: Application) {
     val captureScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Card 26c: the one function the capture screen will call with a finished recording (26g). */
+    /** Card 54a: asks for a note's position and attaches it after the save. */
+    val positions: Positions by lazy {
+        NotePositions(::locationSource, captureScope, { id, fix -> repo.captures.attachPosition(id, fix) })
+    }
+
     val recordingSaver: RecordingSaver by lazy {
-        RecordingSaver(attachmentStore, sink, { locationSource().lastKnown() }, version)
+        RecordingSaver(attachmentStore, sink, positions, version)
     }
 
     val entry: CaptureEntry by lazy {
-        CaptureEntry({ repo.correct(it) }, sink, { locationSource().lastKnown() }, version)
+        CaptureEntry({ repo.correct(it) }, sink, positions, version)
     }
 
     /** "Read it again": back to PENDING, even with pinned records, and a pass now. */

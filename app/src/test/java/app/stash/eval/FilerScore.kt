@@ -85,7 +85,7 @@ object FilerScore {
                 if (spend.atLimit()) break
                 clock.t = UnderstandingScorecard.NOW - (n.daysAgo * DAY_MS).toLong()
                 val saved = DirectSink(repo.captures, { emptyList() })
-                    .accept(Inbound.Capture.now(n.text, n.text, CaptureSource.VOICE, false, null, "eval", clock, "UTC"))
+                    .accept(Inbound.Capture.now(n.text, n.text, CaptureSource.VOICE, false, "eval", clock, "UTC"))
                 val c = (saved as InboundSink.Result.Saved).capture
                 here = ModelUsage.NONE
                 asking(n.id)
