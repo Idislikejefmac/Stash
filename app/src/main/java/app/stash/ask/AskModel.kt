@@ -25,6 +25,13 @@ private fun oneLine(json: String) = json.lines().joinToString("") { it.trim() }
 class AskScript private constructor(val version: String, val instruction: String, val tools: List<ToolSpec>, replySchema: String) {
     val replySchemaJson: String = oneLine(replySchema)
 
+    /**
+     * What is added to the messages when a reply is turned down and asked for once more. The code's own words only:
+     * nothing of the turned-down reply and nothing of the owner's.
+     */
+    fun hint(fault: AnswerFault): String = "An earlier reply to this was not used: its answer had a ${fault.what} that is in neither " +
+        "the question nor the notes it quoted. Reply now, without looking anything up. ${fault.advice}"
+
     companion object {
         private const val KINDS = """["placed","loan","to_do","reading","event","reference","idea","other"]"""
         private const val STATUS = """["open","done"]"""
@@ -47,7 +54,7 @@ class AskScript private constructor(val version: String, val instruction: String
                 "[number 1] and the like stand for long numbers kept on the phone: copy them as they are."
 
         val CURRENT = AskScript(
-            version = "a2",
+            version = "a3",
             instruction = INSTRUCTION,
             tools = listOf(
                 ToolSpec(
@@ -113,6 +120,22 @@ sealed interface ModelTurn {
     class Failed(val code: String, override val usage: ModelUsage = ModelUsage.NONE, override val stop: String = "") : ModelTurn
 }
 
+/** The rule of the word check that an answer broke: the only failures that are asked again. */
+enum class AnswerFault(val code: String, internal val what: String, internal val advice: String) {
+    WORD(
+        AnswerChecks.WORD_NOT_FOUND, "word",
+        "Use only words from the question and from the notes you quote, do not say a thing in other words, and quote every note you take words from.",
+    ),
+    NUMBER(
+        AnswerChecks.NUMBER_NOT_FOUND, "number",
+        "Use only numbers that stand in the question or in a note you quote: do not count, add up or work anything out.",
+    );
+
+    companion object {
+        fun of(code: String): AnswerFault? = entries.firstOrNull { it.code == code }
+    }
+}
+
 /** One question's conversation with the model, kept in memory only. */
 interface AskExchange {
     /** Whether anything of the last [next] left the phone. Read after it, however it ended. */
@@ -120,6 +143,12 @@ interface AskExchange {
 
     /** Sends [results] (none on the first turn) and returns the reply. [leftMs]: the time that is left for all of it. */
     suspend fun next(results: List<ToolReply>, leftMs: Long): ModelTurn
+
+    /**
+     * After a [ModelTurn.Reply] that was turned down: sends what was sent last with [AskScript.hint] added, and nothing
+     * else. The turned-down reply is not sent back.
+     */
+    suspend fun again(fault: AnswerFault, leftMs: Long): ModelTurn
 }
 
 fun interface AskModel {

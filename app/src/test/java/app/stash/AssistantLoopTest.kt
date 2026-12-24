@@ -1,9 +1,12 @@
 package app.stash
 
+import app.stash.ask.AnswerChecks
+import app.stash.ask.AnswerFault
 import app.stash.ask.AskEngine
 import app.stash.ask.AskExchange
 import app.stash.ask.AskModel
 import app.stash.ask.AskResult
+import app.stash.ask.AskScript
 import app.stash.ask.AskTools
 import app.stash.ask.AssistantLoop
 import app.stash.ask.Lookups
@@ -27,6 +30,7 @@ import app.stash.domain.OutboundRefused
 import app.stash.model.hosted.GatedPoster
 import app.stash.model.hosted.HttpPoster
 import app.stash.model.hosted.HttpReply
+import app.stash.model.hosted.HttpRequest
 import app.stash.domain.RecordKind
 import app.stash.model.hosted.anthropic.AnthropicAskModel
 import app.stash.model.hosted.anthropic.Rendered
@@ -80,6 +84,7 @@ class AssistantLoopTest {
         val messages = mutableListOf<String>()
         val results = mutableListOf<ToolReply>()
         var turn = 0
+        val again = mutableListOf<AnswerFault>()
         override fun begin(script: app.stash.ask.AskScript, first: OutValue): AskExchange {
             messages += Rendered.text(first)
             return object : AskExchange {
@@ -88,6 +93,10 @@ class AssistantLoopTest {
                     val texts = results.map { Rendered.text(it.content) }
                     messages += texts
                     return turns[turn++](texts.map(::JSONObject))
+                }
+                override suspend fun again(fault: AnswerFault, leftMs: Long): ModelTurn {
+                    this@Scripted.again += fault
+                    return turns[turn++](emptyList())
                 }
             }
         }
@@ -266,7 +275,7 @@ class AssistantLoopTest {
         val s = r.sources.single()
         assertEquals("Alvarinho from the corner shop", s.quote); assertEquals(w.captureId, s.captureId); assertEquals("Sat 24 Oct", s.date)
         val t = trace()
-        assertEquals(TraceRoute.LOOP, t.route); assertEquals(TraceOutcome.ANSWERED, t.outcome); assertEquals("a2", t.promptVersion)
+        assertEquals(TraceRoute.LOOP, t.route); assertEquals(TraceOutcome.ANSWERED, t.outcome); assertEquals("a3", t.promptVersion)
         assertTrue("a note sent but not cited is named, so a purge finds it", t.sourceIds.contains(other.captureId))
         assertEquals(listOf("model_recent", "model_open_items", "model_turn", "model_search", "model_turn"), TraceJson.parseSteps(t.stepsJson).map { it.lookup })
         val why = e.why(r.traceId)!!
@@ -293,7 +302,7 @@ class AssistantLoopTest {
         wine()
         val r = engine(scripted({ none })).ask("anything about a kayak trip with fish")
         assertEquals(ModelNote.NO_NOTE, r.model); assertEquals(WrittenBy.CODE, r.writtenBy)
-        assertNull(trace().errorCode); assertEquals("a2", trace().promptVersion)
+        assertNull(trace().errorCode); assertEquals("a3", trace().promptVersion)
     }
 
     @Test fun everyFailureShowsThePhonesResultAndRecordsItsCode() = runBlocking {
@@ -437,4 +446,141 @@ class AssistantLoopTest {
         assertTrue(t.sourceIds.contains(w.captureId))
         assertTrue(e.why(t.id)!!.toString(), e.why(t.id)!!.containsAll(listOf("You stopped it before there was an answer.", "1 note was sent to the model:")))
     }
+
+    // ---- the one retry after the word check
+
+    private val fish = "what goes nicely with some fish"
+    /** Recent, so that it is note 1 of the first message. */
+    private suspend fun recentWine() = seed.note("Priya said the Alvarinho from the corner shop is lovely with fish", RecordKind.OTHER, daysAgo = 2.0)
+
+    private fun invented() = says("The Alvarinho is superb with oysters.", 1 to "Alvarinho from the corner shop")
+    private fun sound() = says("The Alvarinho from the corner shop is lovely with fish.", 1 to "Alvarinho from the corner shop")
+
+    @Test fun anAnswerTurnedDownForAWordIsAskedForOnceMoreAndCheckedTheSameWay() = runBlocking {
+        recentWine()
+        val m = scripted({ invented() }, { sound() })
+        val r = engine(m).ask(fish)
+        assertEquals("The Alvarinho from the corner shop is lovely with fish.", r.text)
+        assertEquals(WrittenBy.MODEL, r.writtenBy); assertNull(r.model)
+        assertEquals(listOf(AnswerFault.WORD), m.again)
+        assertNull(trace().errorCode)
+        assertEquals(listOf("model_recent", "model_open_items", "model_turn", "model_turn"), TraceJson.parseSteps(trace().stepsJson).map { it.lookup })
+    }
+
+    @Test fun aNumberThatIsInNoNoteIsAlsoAskedForOnceMore() = runBlocking {
+        recentWine()
+        val m = scripted({ says("The Alvarinho is 12 with fish.", 1 to "Alvarinho from the corner shop") }, { sound() })
+        assertEquals(WrittenBy.MODEL, engine(m).ask(fish).writtenBy)
+        assertEquals(listOf(AnswerFault.NUMBER), m.again)
+    }
+
+    @Test fun aSecondFailureOfAnyKindEndsAsTheFirstWouldHave() = runBlocking {
+        recentWine()
+        val seconds: List<suspend (List<JSONObject>) -> ModelTurn> = listOf(
+            { invented() }, { says("Lovely.") }, { none }, { ModelTurn.Reply("hello", usage, "end_turn") },
+            { ModelTurn.Failed("HTTP_429", usage) }, { ModelTurn.Failed("REFUSED", usage) }, { calls(call("search", """{"words":["fish"]}""")) },
+            { error("a fault") }, { awaitCancellation() },
+        )
+        for (second in seconds) {
+            val m = scripted({ invented() }, second, { sound() })
+            val r = engine(m, limits = AssistantLoop.Limits(ms = 2_000)).ask(fish)
+            assertEquals(2, m.turn)
+            assertEquals("no lookup is made for the second reply", 0, m.results.size)
+            assertEquals(ModelNote.of(AnswerChecks.WORD_NOT_FOUND), r.model); assertEquals(WrittenBy.CODE, r.writtenBy)
+            val t = repo.traces.newest().single { it.id == r.traceId }
+            assertEquals(AnswerChecks.WORD_NOT_FOUND, t.errorCode); assertEquals(TraceOutcome.GAVE_UP, t.outcome)
+        }
+    }
+
+    @Test fun nothingButTheWordCheckIsAskedAgain() = runBlocking {
+        recentWine()
+        for (only in listOf(
+            says("Lovely."), says("Lovely fish.", 1 to "no such words"), says("Lovely fish.", 7 to "Alvarinho"), none,
+            ModelTurn.Reply("hello", usage, "end_turn"), ModelTurn.Failed("NETWORK"), ModelTurn.Failed("REFUSED", usage), ModelTurn.Failed("MAX_TOKENS", usage),
+        )) {
+            val m = scripted({ only }, { sound() })
+            engine(m).ask(fish)
+            assertEquals(1, m.turn); assertTrue(m.again.isEmpty())
+        }
+    }
+
+    @Test fun theRulesOnWhatIsSentAndSpentAreLookedAtAgainBeforeTheRetry() = runBlocking {
+        val w = recentWine()
+        suspend fun refused(m: Scripted, off: () -> ModelOff? = { null }, limits: AssistantLoop.Limits = AssistantLoop.Limits()) {
+            val r = engine(m, off, limits).ask(fish)
+            assertTrue(m.again.isEmpty()); assertEquals(1, m.turn)
+            assertEquals(AnswerChecks.WORD_NOT_FOUND, repo.traces.newest().single { it.id == r.traceId }.errorCode)
+        }
+        for (o in ModelOff.entries) {
+            var now: ModelOff? = null
+            refused(scripted({ now = o; invented() }), off = { now })
+        }
+        // It is one of the model's turns.
+        refused(scripted({ invented() }), limits = AssistantLoop.Limits(turns = 1))
+        // A Private name that the question holds, marked while the model was thinking.
+        refused(scripted({ seed.subject("fish", SubjectType.ITEM, sensitive = true); invented() }))
+        db.openHelper.writableDatabase.execSQL("UPDATE subject SET sensitive = 0")
+        refused(scripted({ repo.captures.setSensitive(w.captureId, true, "SAID"); invented() }))
+    }
+
+    @Test fun stoppingTheRetryIsAStopLikeAnyOther() = runBlocking {
+        recentWine()
+        val waiting = CompletableDeferred<Unit>()
+        val e = engine(scripted({ invented() }, { waiting.complete(Unit); awaitCancellation() }))
+        val job = launch { e.ask(fish) }
+        waiting.await()
+        job.cancelAndJoin()
+        assertEquals("CANCELLED", trace().errorCode)
+    }
+
+    private fun answers(answer: String): HttpReply {
+        val json = JSONObject().put("status", "answered").put("answer", answer)
+            .put("quotes", org.json.JSONArray().put(JSONObject().put("note", 1).put("text", "he is on [number 1]"))).toString()
+        val body = JSONObject().put("stop_reason", "end_turn")
+            .put("content", org.json.JSONArray().put(JSONObject().put("type", "text").put("text", json)))
+            .put("usage", JSONObject().put("input_tokens", 100).put("output_tokens", 10))
+        return HttpReply(200, body.toString())
+    }
+
+    /** The real client over a poster that keeps each request and answers with [replies] in turn. */
+    private fun wire(
+        sent: MutableList<HttpRequest>, used: MutableList<ModelUsage> = mutableListOf(), gate: OutboundGate = OutboundGate { },
+        key: () -> String? = { "k" }, vararg replies: String,
+    ) = AnthropicAskModel(
+        GatedPoster(gate, { r -> r.onSending(); sent += r; answers(replies[sent.size - 1]) }), key, { used += it }, io = { it.run() }, pause = { },
+    )
+
+    @Test fun theSecondRequestIsTheFirstWithOnlyTheHintAdded() = runBlocking {
+        seed.note("Goran fixes boilers, he is on 555 0142", RecordKind.REFERENCE, daysAgo = 2.0)
+        val sent = mutableListOf<HttpRequest>()
+        val used = mutableListOf<ModelUsage>()
+        var gates = 0
+        val r = engine(wire(sent, used, gate = { gates++ }, replies = arrayOf("Goran the wizard.", "Goran is on [number 1]."))).ask("how do I reach the boiler repair man")
+        assertEquals("Goran is on 555 0142.", r.text)
+        assertEquals(2, sent.size); assertEquals("the switch is asked each time", 2, gates); assertEquals("both are paid for", 2, used.size)
+        val hint = JSONObject.quote(AskScript.CURRENT.hint(AnswerFault.WORD))
+        assertTrue(sent[0].body.endsWith("]}]}"))
+        assertEquals(sent[0].body.removeSuffix("]}]}") + ",{\"type\":\"text\",\"text\":" + hint + "}]}]}", sent[1].body)
+        assertFalse(sent[1].body.contains("wizard")); assertFalse(sent[1].body.contains("0142"))
+        assertTrue("the second has only the time that is left", sent[1].timeoutMs <= sent[0].timeoutMs)
+    }
+
+    @Test fun aSwitchOrKeyGoneBeforeTheRetrySendsNothingMore() = runBlocking {
+        seed.note("Goran fixes boilers, he is on 555 0142", RecordKind.REFERENCE, daysAgo = 2.0)
+        var gates = 0
+        var keys = 0
+        val models = listOf<(MutableList<HttpRequest>) -> AskModel>(
+            { wire(it, gate = { k -> if (gates++ > 0) throw OutboundRefused(k) }, replies = arrayOf("Goran the wizard.")) },
+            { wire(it, key = { if (keys++ > 0) null else "k" }, replies = arrayOf("Goran the wizard.")) },
+        )
+        for (model in models) {
+            val sent = mutableListOf<HttpRequest>()
+            val r = engine(model(sent)).ask("how do I reach the boiler repair man")
+            assertEquals(1, sent.size)
+            val t = repo.traces.newest().single { it.id == r.traceId }
+            assertEquals(AnswerChecks.WORD_NOT_FOUND, t.errorCode)
+            assertEquals(1, TraceJson.parseSteps(t.stepsJson).count { it.lookup == "model_turn" })
+        }
+    }
 }
+

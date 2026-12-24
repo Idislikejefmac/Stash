@@ -42,23 +42,28 @@ class AssistantLoop(
         val today = Instant.ofEpochMilli(now()).atZone(zone()).toLocalDate()
         val tools = AskTools(lookups, today)
         val start = ticker()
-        return try {
-            withTimeoutOrNull(limits.ms) { exchange(question, tools, today, start) } ?: gaveUp("TIMEOUT", tools)
+        // Set once the one retry has begun: whatever then goes wrong, the question ends as the turned-down answer would have.
+        var turnedDown: String? = null
+        val outcome = try {
+            withTimeoutOrNull(limits.ms) { exchange(question, tools, today, start) { turnedDown = it } } ?: gaveUp(turnedDown ?: "TIMEOUT", tools)
         } catch (e: CancellationException) {
             throw LoopStopped(tools.steps.toList(), tools.sent, script.version)
         } catch (e: UncheckedText) {
-            gaveUp("LONG_NUMBER", tools)
+            gaveUp(turnedDown ?: "LONG_NUMBER", tools)
         } catch (e: Exception) {
-            gaveUp("LOOP_THREW", tools)
+            gaveUp(turnedDown ?: "LOOP_THREW", tools)
         }
+        if (outcome is LoopOutcome.GaveUp) {
+            Dbg.event(DbgComponent.ASK, DbgCode.MODEL_GAVE_UP, n1 = tools.steps.count { it.lookup == TURN }, n2 = tools.sent.size)
+        }
+        return outcome
     }
 
-    private fun gaveUp(code: String, tools: AskTools): LoopOutcome.GaveUp {
-        Dbg.event(DbgComponent.ASK, DbgCode.MODEL_GAVE_UP, n1 = tools.steps.count { it.lookup == TURN }, n2 = tools.sent.size)
-        return LoopOutcome.GaveUp(code, tools.sent, tools.steps.toList(), script.version)
-    }
+    private fun gaveUp(code: String, tools: AskTools) = LoopOutcome.GaveUp(code, tools.sent, tools.steps.toList(), script.version)
 
-    private suspend fun exchange(question: String, tools: AskTools, today: java.time.LocalDate, start: Long): LoopOutcome {
+    private suspend fun exchange(
+        question: String, tools: AskTools, today: java.time.LocalDate, start: Long, retrying: (String) -> Unit,
+    ): LoopOutcome {
         val first = tools.first(question) ?: return gaveUp("PRIVATE_NAME", tools)
         val talk = model.begin(script, first)
         var results = emptyList<ToolReply>()
@@ -66,24 +71,16 @@ class AssistantLoop(
         for (turn in 1..limits.turns) {
             off()?.let { return gaveUp(it.name, tools) }
             if (!tools.stillSendable()) return gaveUp("NOTE_WITHDRAWN", tools)
-            val asked = ticker()
-            val reply = try {
-                talk.next(results, limits.ms - (asked - start))
-            } finally {
-                // Also when the question was stopped or ran out of time: what had gone out is still recorded.
-                if (talk.wentOut) tools.wentOut()
-            }
-            val ms = ticker() - asked
-            val code = (reply as? ModelTurn.Failed)?.code
-            if (talk.wentOut) tools.steps += TraceStep(
-                TURN,
-                mapOf("stop" to (code ?: reply.stop), "tokens_in" to reply.usage.prompt.toString(), "tokens_out" to reply.usage.output.toString(), "ms" to ms.toString()),
-                emptyList(),
-            )
-            Dbg.event(DbgComponent.ASK, DbgCode.MODEL_TURN, n1 = reply.usage.prompt, n2 = reply.usage.output, ms = ms)
-            when (reply) {
+            when (val reply = modelTurn(talk, tools, start) { talk.next(results, it) }) {
                 is ModelTurn.Failed -> return gaveUp(reply.code, tools)
-                is ModelTurn.Reply -> return finish(reply.json, question, tools, today)
+                is ModelTurn.Reply -> {
+                    val first = finish(reply.json, question, tools, today)
+                    val fault = (first as? LoopOutcome.GaveUp)?.let { AnswerFault.of(it.reason) }
+                    // The retry is one of the model's turns, so there is none after the last.
+                    if (fault == null || turn == limits.turns) return first
+                    retrying(fault.code)
+                    return again(fault, talk, question, tools, today, start) ?: gaveUp(fault.code, tools)
+                }
                 is ModelTurn.Calls -> {
                     if (turn == limits.turns) break
                     results = reply.calls.map { c -> if (++calls > limits.calls) tools.refused(c) else tools.run(c) }
@@ -91,6 +88,39 @@ class AssistantLoop(
             }
         }
         return gaveUp("TURN_LIMIT", tools)
+    }
+
+    /** One request to the model, for [send] to make with the time that is left, and what is noted about it. */
+    private suspend fun modelTurn(talk: AskExchange, tools: AskTools, start: Long, send: suspend (Long) -> ModelTurn): ModelTurn {
+        val asked = ticker()
+        val reply = try {
+            send(limits.ms - (asked - start))
+        } finally {
+            // Also when the question was stopped or ran out of time: what had gone out is still recorded.
+            if (talk.wentOut) tools.wentOut()
+        }
+        val ms = ticker() - asked
+        val code = (reply as? ModelTurn.Failed)?.code
+        if (talk.wentOut) tools.steps += TraceStep(
+            TURN,
+            mapOf("stop" to (code ?: reply.stop), "tokens_in" to reply.usage.prompt.toString(), "tokens_out" to reply.usage.output.toString(), "ms" to ms.toString()),
+            emptyList(),
+        )
+        Dbg.event(DbgComponent.ASK, DbgCode.MODEL_TURN, n1 = reply.usage.prompt, n2 = reply.usage.output, ms = ms)
+        return reply
+    }
+
+    /**
+     * The one retry of an answer the word check turned down, under the rules of any turn and two of its own: the switch,
+     * key, limit and connection are looked at again, and so is what is Private. Only an answer that passes the same check
+     * counts. No lookup is made for it. Null when there is none.
+     */
+    private suspend fun again(
+        fault: AnswerFault, talk: AskExchange, question: String, tools: AskTools, today: java.time.LocalDate, start: Long,
+    ): LoopOutcome.Answered? {
+        if (off() != null || !tools.stillSendable() || lookups.namesPrivate(question)) return null
+        val reply = modelTurn(talk, tools, start) { talk.again(fault, it) }
+        return (reply as? ModelTurn.Reply)?.let { finish(it.json, question, tools, today) as? LoopOutcome.Answered }
     }
 
     private fun finish(json: String, question: String, tools: AskTools, today: java.time.LocalDate): LoopOutcome {

@@ -1,5 +1,6 @@
 package app.stash.model.hosted.anthropic
 
+import app.stash.ask.AnswerFault
 import app.stash.ask.AskScript
 import app.stash.ask.ToolReply
 import app.stash.domain.ModelPrices
@@ -52,6 +53,14 @@ class Messages(private val script: AskScript, first: OutValue) {
 
     /** The reply's `content`, unchanged. */
     fun addReply(content: JSONArray) { messages += message("assistant", content.toString()) }
+
+    /**
+     * One more block at the end of the last message, which is ours: the first one, or tool results (text may follow
+     * them). Nothing before it changes, so what the model's earlier thinking is tied to stays as it was.
+     */
+    fun addHint(fault: AnswerFault) {
+        messages[messages.lastIndex] = messages.last().removeSuffix("]}") + ",{\"type\":\"text\",\"text\":${quote(script.hint(fault))}}]}"
+    }
 
     /** Every result of one reply's calls, in one message. */
     fun addResults(results: List<ToolReply>) {

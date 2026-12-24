@@ -1280,3 +1280,7 @@ Three faults, each shown by a failing test first. Purging a note left the names 
 ## 2026-12-23 · Card 52, the filer fills kinds, acts, days and things (PC only)
 
 The filer's reply (instruction `f2`) now gives what was done, every thing named, the kinds of names and whether he spoke as being there; all are checked and stored. The Private tests were written first and all seven failed before the code. Found while building: the lists of measured values did not look at a Private place (fixed); a correction made days later would have moved a purchase to the day of the correction, so it takes the earlier day; a time such as "ages ago" must not become the note's own day. 1381 tests, 0 failed, 2 skipped; the scorecard gate passes, totals unchanged (A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0). The measurement is written (60 invented sentences, `:app:scoreFiler -Pset=kinds`) and has run only against hand-made replies. Not installed, nothing sent, no cost.
+
+## 2026-12-23 · Card 42, one retry after the word check (PC only)
+
+The model is asked once more when its answer has a word or number that is in no quoted note and not in the question; the check is unchanged (card 42, D104). Tested with hand-written replies only: nothing sent, no cost, not installed. Not measured: how often the second answer passes, the extra cost, and whether the 30 seconds leave room (the one spoken question on the phone took about 7 s for two replies). The model does not see its rejected answer, so it may break the same rule again.

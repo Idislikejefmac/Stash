@@ -76,6 +76,8 @@ Only if you have entered an API key **and** left the hosted model switched on:
 
    Each note goes with a short number made up for that question, the day it was made, its type (such as "to do" or "loan"), and whether it is done or replaced. **Notes about health and money are sent like any other** (D98); mark a note Private to keep it back. A note is also kept back when it is about, or names, a person or thing you marked Private, and so is a question that names one. Numbers of six or more digits are taken out first. A note that is only a picture is not sent, and neither are the words in any picture.
 
+   If the model's answer fails the app's word check, the app asks once more: the question and the notes already sent go out a second time, with one fixed instruction saying whether a word or a number was wrong. The answer that failed is not sent back, and nothing more is looked up.
+
    "Why this answer?" under each answer lists every search and every note that was sent.
 2. **When a note is filed:** nothing. Filing with a model is not built. This page changes before it is.
 

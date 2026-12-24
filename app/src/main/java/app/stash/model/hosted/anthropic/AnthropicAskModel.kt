@@ -1,5 +1,6 @@
 package app.stash.model.hosted.anthropic
 
+import app.stash.ask.AnswerFault
 import app.stash.ask.AskExchange
 import app.stash.ask.AskModel
 import app.stash.ask.AskScript
@@ -57,8 +58,17 @@ class AnthropicAskModel(
             private set
 
         override suspend fun next(results: List<ToolReply>, leftMs: Long): ModelTurn {
-            wentOut = false
             if (results.isNotEmpty()) messages.addResults(results)
+            return send(leftMs)
+        }
+
+        override suspend fun again(fault: AnswerFault, leftMs: Long): ModelTurn {
+            messages.addHint(fault)
+            return send(leftMs)
+        }
+
+        private suspend fun send(leftMs: Long): ModelTurn {
+            wentOut = false
             val key = apiKey() ?: return ModelTurn.Failed("NO_KEY")
             // Looked at before the gate, so that a key that cannot go in a header is not counted as something sent.
             if (!keyFits(key)) return ModelTurn.Failed("BAD_KEY")
