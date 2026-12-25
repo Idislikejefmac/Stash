@@ -7,7 +7,7 @@ Current state only. The entry point, with the rules and the document list, is [C
 2. **Running:** nothing. Daemons ended; adb may still be connected (wireless).
 3. **Held for the owner:** push; first backup; card 49's filing wording when built. Waiting wording approved (D106).
 4. **Committed since the last handoff:** the install record.
-5. **Next action:** phone check of card 54a, one step at a time (one note indoors, one outdoors; check `loc_at` and `accuracy_m` are present, never print coordinates), then Lists.
+5. **Next action:** phone check of Lists (card 48), one step at a time; card 54a passed indoors and outdoors.
 6. **Only this session knows:** nothing.
 
 Open: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)? Card 48 lists already hide them.

@@ -1331,3 +1331,7 @@ The owner replaced the PC key (the old one had been refused with 401 "invalid x-
 ## 2026-12-25: database version 6 installed on the phone
 
 Built from `9ad8b62`, installed over the top. Safety copy first: `C:\jeffsource\stash-safety-45` (database, wal, shm, 106 attachment files; sizes match the phone). Before: version 5; after first open: version 6; integrity ok both times; every table's row count the same (135 notes, 130 records, 106 attachments) but app_event, +2; record_thing new and empty. Opens, nothing in the crash log. Precise location was already granted, so the location card and Android's dialog did not appear.
+
+## 2026-12-25: card 54a on the phone
+
+Two spoken test notes with invented words, precise location already allowed. Indoors: position stored, 11.5 m, measured 4.6 s before the note. Outdoors (as the owner was asked): 6.7 m, 2.8 s before. Not tried: the Android dialog, Approximate, from the lock screen.

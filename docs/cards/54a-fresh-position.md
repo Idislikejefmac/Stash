@@ -1,6 +1,6 @@
 # 54a · A fresh position for each note
 
-**Status: built 2026-12-23, changed 2026-12-24 (rough positions kept), tested on the PC; not installed.** [KINDS_DESIGN.md](../KINDS_DESIGN.md) section 6, "What must change first". Built before version 6 is installed (section 13, step 4).
+**Status: built 2026-12-23, changed 2026-12-24 (rough positions kept), installed 2026-12-25, one indoor and one outdoor note seen with a position (log).** [KINDS_DESIGN.md](../KINDS_DESIGN.md) section 6, "What must change first". Built before version 6 is installed (section 13, step 4).
 
 | | |
 | --- | --- |
