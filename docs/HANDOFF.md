@@ -5,9 +5,9 @@ Current state only. The entry point, with the rules and the document list, is [C
 ## Restart block (LANE_RULES section 8)
 1. **Written:** 2026-12-25, after the card 52 floors were met.
 2. **Running:** nothing. Daemons ended; phone not connected.
-3. **Held for the owner:** push; wording of cards 10, 43, 47, 48, 53, 54a (changed 2026-12-24), the filing switch and the retry sentence in `PRIVACY.md`; install (database version 6, safety copy `stash-safety-45` first); first backup.
+3. **Held for the owner:** push; install (database version 6, safety copy of the notes first); first backup; card 49's filing wording when built. Other waiting wording approved 2026-12-25 (D106).
 4. **Committed since the last handoff:** the measurement record.
-5. **Next action:** take the wording approvals one at a time, then install with the safety copy first.
+5. **Next action:** connect the phone, safety copy, install over the top, check counts, location card.
 6. **Only this session knows:** nothing.
 
 Open: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)? Card 48 lists already hide them.
