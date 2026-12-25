@@ -7,7 +7,7 @@ Current state only. The entry point, with the rules and the document list, is [C
 2. **Running:** nothing. Daemons ended; adb may still be connected (wireless).
 3. **Held for the owner:** push; first backup; card 49's filing wording when built. Waiting wording approved (D106).
 4. **Committed since the last handoff:** the install record.
-5. **Next action:** phone check of Lists (card 48), one step at a time; card 54a passed indoors and outdoors.
+5. **Next action:** the owner checks that the To do screen and the count on Lists agree (installed `72fde44`); card 54a passed on the phone.
 6. **Only this session knows:** nothing.
 
 Open: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)? Card 48 lists already hide them.
@@ -16,7 +16,7 @@ Open: should reminders and To handle also hide a note that only names a Private 
 
 | | State on 2026-12-23 |
 | --- | --- |
-| Branch | `card-26h`; the phone has the newest code (`9ad8b62`). Nothing has been pushed. |
+| Branch | `card-26h`; the phone has the newest code (`72fde44`). Nothing has been pushed. |
 | Unit tests | 1437 run, 0 failed, 2 skipped (lead rerun); scorecard gate passes, totals unchanged. |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
 | On the phone | `9ad8b62`, installed over the top 2026-12-25: database version 6, same counts (135 notes, 106 recordings), no crash. Key `Stash phone`, expires 2027-01-22. Latest safety copy: `C:\jeffsource\stash-safety-45` |
