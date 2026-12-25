@@ -3,11 +3,11 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-25, after the card 52 floors were met.
-2. **Running:** nothing. Daemons ended; phone not connected.
-3. **Held for the owner:** push; install (database version 6, safety copy of the notes first); first backup; card 49's filing wording when built. Other waiting wording approved 2026-12-25 (D106).
-4. **Committed since the last handoff:** the measurement record.
-5. **Next action:** connect the phone, safety copy, install over the top, check counts, location card.
+1. **Written:** 2026-12-25, after installing version 6.
+2. **Running:** nothing. Daemons ended; adb may still be connected (wireless).
+3. **Held for the owner:** push; first backup; card 49's filing wording when built. Waiting wording approved (D106).
+4. **Committed since the last handoff:** the install record.
+5. **Next action:** phone check of card 54a, one step at a time (one note indoors, one outdoors; check `loc_at` and `accuracy_m` are present, never print coordinates), then Lists.
 6. **Only this session knows:** nothing.
 
 Open: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)? Card 48 lists already hide them.
@@ -16,10 +16,10 @@ Open: should reminders and To handle also hide a note that only names a Private 
 
 | | State on 2026-12-23 |
 | --- | --- |
-| Branch | `card-26h`; newest code is card 53 A and B (not installed; the phone has card 43). Nothing has been pushed. |
+| Branch | `card-26h`; the phone has the newest code (`9ad8b62`). Nothing has been pushed. |
 | Unit tests | 1437 run, 0 failed, 2 skipped (lead rerun); scorecard gate passes, totals unchanged. |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
-| On the phone | `fc8a584` (card 42 and card 10 pass 1), installed over the top 2026-12-23: opens, no crash, integrity ok, version 5, same counts before and after (136, 130, 107). Key `Stash phone` saved by the owner, expires 2027-01-22. Latest safety copy: `C:\jeffsource\stash-safety-10` |
+| On the phone | `9ad8b62`, installed over the top 2026-12-25: database version 6, same counts (135 notes, 106 recordings), no crash. Key `Stash phone`, expires 2027-01-22. Latest safety copy: `C:\jeffsource\stash-safety-45` |
 | Checked on the phone | Cards 28, 29 and 31 with typed notes and questions, 2026-11-24: they behave as built; three noise problems found (`EXPERIMENT_LOG.md`, "Cards 28, 29 and 31: phone check"). Not checked: spoken questions, source-line tap, largest text, card 30's offer |
 | Hosted model | Card 42 calls it for questions the phone cannot answer. Run on invented notes 2026-12-23 (A 58, W 0 of 95; about $0.25 spent in all); **installed 2026-12-23; the key is on the phone.** The switch is on by default, so saving a key starts sending |
 

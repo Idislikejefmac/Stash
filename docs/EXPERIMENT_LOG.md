@@ -1327,3 +1327,7 @@ The owner replaced the PC key (the old one had been refused with 401 "invalid x-
 - Wrong place, act or type 0 of 72; things missed 1 of 76; not said 0; bought against to-buy 0; "now" on a past purchase 0; wrong parent kind 0 of 46; wrong kind 1 of 46 (k61).
 - Carried place or correction not made 0 of 8. Missing: k54 (act or place), k03 ("now").
 - One passing run; replies vary between runs.
+
+## 2026-12-25: database version 6 installed on the phone
+
+Built from `9ad8b62`, installed over the top. Safety copy first: `C:\jeffsource\stash-safety-45` (database, wal, shm, 106 attachment files; sizes match the phone). Before: version 5; after first open: version 6; integrity ok both times; every table's row count the same (135 notes, 130 records, 106 attachments) but app_event, +2; record_thing new and empty. Opens, nothing in the crash log. Precise location was already granted, so the location card and Android's dialog did not appear.
