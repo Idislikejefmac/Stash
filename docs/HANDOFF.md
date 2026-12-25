@@ -3,11 +3,11 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-25, after the version 6 install and the phone checks of cards 54a and 48.
+1. **Written:** 2026-12-25, after the first backup and restore on the phone.
 2. **Running:** nothing. Daemons ended; phone disconnected.
-3. **Held for the owner:** push; first backup; card 49's filing wording when built.
+3. **Held for the owner:** push; whether to build "Check my code"; card 49's filing wording when built.
 4. **Committed since the last handoff:** To do rename and count (`72fde44`, installed), checks recorded.
-5. **Next action:** offer the first backup (one step at a time), then card 49: run the gate with topics and kinds filled, build the switch, show its wording before installing.
+5. **Next action:** get the owner's answer on "Check my code", then card 49: run the gate with topics and kinds filled, build the switch, show its wording before installing.
 6. **Only this session knows:** nothing.
 
 Open: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)? Card 48 lists already hide them.
@@ -19,7 +19,7 @@ Open: should reminders and To handle also hide a note that only names a Private 
 | Branch | `card-26h`; the phone has the newest code (`72fde44`). Nothing has been pushed. |
 | Unit tests | 1437 run, 0 failed, 2 skipped (lead rerun); scorecard gate passes, totals unchanged. |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
-| On the phone | `9ad8b62`, installed over the top 2026-12-25: database version 6, same counts (135 notes, 106 recordings), no crash. Key `Stash phone`, expires 2027-01-22. Latest safety copy: `C:\jeffsource\stash-safety-45` |
+| On the phone | `9ad8b62`, installed over the top 2026-12-25: database version 6, same counts (135 notes, 106 attachments), no crash. Key `Stash phone`, expires 2027-01-22. Latest safety copy: `C:\jeffsource\stash-safety-46` |
 | Checked on the phone | Cards 28, 29 and 31 with typed notes and questions, 2026-11-24: they behave as built; three noise problems found (`EXPERIMENT_LOG.md`, "Cards 28, 29 and 31: phone check"). Not checked: spoken questions, source-line tap, largest text, card 30's offer |
 | Hosted model | Card 42 calls it for questions the phone cannot answer. Run on invented notes 2026-12-23 (A 58, W 0 of 95; about $0.25 spent in all); **installed 2026-12-23; the key is on the phone.** The switch is on by default, so saving a key starts sending |
 
@@ -29,8 +29,8 @@ Built: cards 42, 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a 
 Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replaces the old order of cards 32 to 41.
 
 **Kinds (D103, accepted 2026-12-23):** `docs/KINDS_DESIGN.md`, cards 51 to 54, order in its section 13. Card 52 floors met 2026-12-25 (log). Card 53 A and B are tested only on hand-filed invented notes; run the gate with topics and kinds filled before card 49 goes on.
-1. Card 10 pass 1 (backup, restore, JSON export) is built, audited (Fable), fixed and installed 2026-12-23; not yet tried on the phone. Its new wording needs the owner's approval (in the card).
-2. Phone checks, one step at a time: the second Costco question was spoken 2026-12-23: model answer rejected by the word check (log). Then the first backup. The first typed question looked right to the owner. Answer word check stays strict (D101).
+1. Card 10 pass 1 (backup, restore, JSON export) is built, audited (Fable), fixed and installed 2026-12-23. Backup and restore on the same phone work (2026-12-25, log); the written code is untested (the phone never asks for its own). Still to check: readable file, cloud folder, restore elsewhere. Its new wording needs the owner's approval (in the card).
+2. Phone checks, one step at a time: the second Costco question was spoken 2026-12-23: model answer rejected by the word check (log). The first typed question looked right to the owner. Answer word check stays strict (D101).
 3. A phone try-out of exact reminders. Card 10 later pass: delete everything, scheduled backup, QR, test restore, Markdown/CSV, privacy page.
 4. Step 2, the filer (database version 6): card to be written. Then actions, then one-button capture.
 5. Still unchecked: the three noise fixes installed 2026-11-25.

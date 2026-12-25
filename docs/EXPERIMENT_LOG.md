@@ -1341,3 +1341,12 @@ Two spoken test notes with invented words, precise location already allowed. Ind
 The owner opened Lists, To do: fine, but the row led to a screen named "To handle". Renamed to "To do" and the row now counts that screen's rows (card 48). 1439 unit tests, 0 failed, 2 skipped.
 
 Checked by the owner the same day: the count beside To do matches the screen. The Lists button (outline only) was easy to miss; the owner chose to leave it.
+
+## Card 10: first backup and restore on the phone (2026-12-25)
+
+- Set-up as built. The recovery code window had Android's screenshot block on (window flag read with `dumpsys`) with the developer's screenshot switch on; its text was not read.
+- Backup to `Documents/StashBackup` (phone storage): "Backed up and checked: 134 notes, 11 pictures and 100 recordings." 3,826,992 bytes; the 111 files in `files/att` total 3,769,274. The file starts `STASHBAK` and holds none of the database's field names.
+- Restore of that file on the same phone: "Done. 0 notes added. 134 notes already here." Files unchanged (111, same size), no crash. Safety copy first: `C:\jeffsource\stash-safety-46`.
+- **Limit found:** a file made with this phone's own code is opened with the stored key, so no code is asked. That is as built, but it means nothing on this phone can test the code the owner wrote down; set-up checks only its last 4 characters.
+- The handoff's "106 recordings" at the version 6 install was 106 attachments, pictures included.
+- Not checked: saving the readable file, a cloud folder, a restore on another phone or emulator.
