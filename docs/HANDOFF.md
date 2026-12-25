@@ -1,13 +1,13 @@
-# Handoff (updated 2026-12-24)
+# Handoff (updated 2026-12-25)
 
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-24, after the third card 52 run was refused (HTTP 401).
+1. **Written:** 2026-12-25, after the card 52 floors were met.
 2. **Running:** nothing. Daemons ended; phone not connected.
-3. **Held for the owner:** check the PC's key at the Claude Platform, then `run the measurement` (instruction f4, about 5 cents); push; wording of cards 10, 43, 47, 48, 53, 54a (changed 2026-12-24), the filing switch and the retry sentence in `PRIVACY.md`; install (database version 6, safety copy `stash-safety-45` first); first backup.
-4. **Committed since the last handoff:** filer instruction f4.
-5. **Next action:** once the key works, `:app:scoreFiler -Pset=kinds` and record it.
+3. **Held for the owner:** push; wording of cards 10, 43, 47, 48, 53, 54a (changed 2026-12-24), the filing switch and the retry sentence in `PRIVACY.md`; install (database version 6, safety copy `stash-safety-45` first); first backup.
+4. **Committed since the last handoff:** the measurement record.
+5. **Next action:** take the wording approvals one at a time, then install with the safety copy first.
 6. **Only this session knows:** nothing.
 
 Open: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)? Card 48 lists already hide them.
@@ -28,7 +28,7 @@ Built: cards 42, 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a 
 ## Next
 Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replaces the old order of cards 32 to 41.
 
-**Kinds (D103, accepted 2026-12-23):** `docs/KINDS_DESIGN.md`, cards 51 to 54, order in its section 13. Measured 2026-12-24: one floor missed (log), so card 49 stays off. Card 53 A and B are tested only on hand-filed invented notes; run the gate with topics and kinds filled before card 49 goes on.
+**Kinds (D103, accepted 2026-12-23):** `docs/KINDS_DESIGN.md`, cards 51 to 54, order in its section 13. Card 52 floors met 2026-12-25 (log). Card 53 A and B are tested only on hand-filed invented notes; run the gate with topics and kinds filled before card 49 goes on.
 1. Card 10 pass 1 (backup, restore, JSON export) is built, audited (Fable), fixed and installed 2026-12-23; not yet tried on the phone. Its new wording needs the owner's approval (in the card).
 2. Phone checks, one step at a time: the second Costco question was spoken 2026-12-23: model answer rejected by the word check (log). Then the first backup. The first typed question looked right to the owner. Answer word check stays strict (D101).
 3. A phone try-out of exact reminders. Card 10 later pass: delete everything, scheduled backup, QR, test restore, Markdown/CSV, privacy page.

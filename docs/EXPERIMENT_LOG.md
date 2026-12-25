@@ -1319,3 +1319,11 @@ The instruction now says what "happened" and "now" cover, that goods picked up f
 ## 2026-12-24: card 52 measurement, third run did not happen (instruction f4)
 
 The instruction now says a market is a grocery store. All 72 requests came back HTTP 401 (key refused), so the phone's rules filed every sentence and nothing was measured; $0. The same PC key worked at 09:48 and 15:36 that day; the variable is unchanged on this PC. f4 is unit-tested only. The report prints "ok ... 0 of 0" lines in this case; its last line still says not every floor is met.
+
+## 2026-12-25: card 52 measurement, instruction f4, 72 sentences: every floor met
+
+The owner replaced the PC key (the old one had been refused with 401 "invalid x-api-key" since the evening of 12-24; cause not known here). All 72 filed by the model; $0.049. Report: `app/build/reports/filer/*-20261225-130757.*`.
+
+- Wrong place, act or type 0 of 72; things missed 1 of 76; not said 0; bought against to-buy 0; "now" on a past purchase 0; wrong parent kind 0 of 46; wrong kind 1 of 46 (k61).
+- Carried place or correction not made 0 of 8. Missing: k54 (act or place), k03 ("now").
+- One passing run; replies vary between runs.
