@@ -52,7 +52,7 @@ object TraceWords {
     fun routeLabel(name: String?): String? = when (name) {
         "where_is" -> "where is"
         "loans" -> "who has what"
-        "open_tasks" -> "what to handle"
+        "open_tasks" -> "what to do"
         "open_tasks_at_place" -> "what to do at a place"
         "last_reading" -> "last reading"
         "last_event" -> "when did I last"

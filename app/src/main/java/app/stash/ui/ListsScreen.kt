@@ -51,11 +51,12 @@ fun ListsRow(onOpen: () -> Unit) {
 fun ListsScreen(vm: MainViewModel, snackbar: SnackbarHostState, onToHandle: () -> Unit, onClose: () -> Unit) {
     val lists by vm.lists.collectAsState()
     val notes by vm.notes.collectAsState()
+    val sections by vm.taskSections.collectAsState()
     var detail by remember { mutableStateOf<String?>(null) }
     val actions = taskActions(vm, snackbar) { detail = it }
     BackHandler(onBack = onClose)
     lists?.let {
-        ListsContent(it, System.currentTimeMillis(), ZoneId.systemDefault(), actions, openNote = { id -> detail = id }, onToHandle, onClose)
+        ListsContent(it, sections.openCount, System.currentTimeMillis(), ZoneId.systemDefault(), actions, openNote = { id -> detail = id }, onToHandle, onClose)
     }
     detail?.let { id ->
         val n = notes.firstOrNull { it.capture.id == id }
@@ -77,6 +78,8 @@ private fun nameOf(kind: ListKind) = when (kind) {
 @Composable
 fun ListsContent(
     lists: Map<ListKind, List<ListItem>>,
+    /** The rows still to be done on the "To do" screen, so that the two always agree. */
+    toDoCount: Int,
     now: Long,
     zone: ZoneId,
     actions: TaskActions,
@@ -97,14 +100,15 @@ fun ListsContent(
     ) {
         Text(open?.let(::nameOf) ?: ListsWords.TITLE, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         if (open == null) {
-            val there = ListKind.entries.filter { lists[it].orEmpty().isNotEmpty() }
+            fun count(kind: ListKind) = if (kind == ListKind.TO_DO) toDoCount else lists[kind].orEmpty().size
+            val there = ListKind.entries.filter { count(it) > 0 }
             if (there.isEmpty()) Text(ListsWords.EMPTY)
             there.forEach { kind ->
                 OutlinedButton(
-                    // To do is the "To handle" screen: this row only counts.
+                    // To do has its own screen: this row only counts what is on it.
                     onClick = { if (kind == ListKind.TO_DO) onToHandle() else { chosen = kind; topic = null } },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("list-$kind"),
-                ) { Text(ListsWords.row(nameOf(kind), lists.getValue(kind).size)) }
+                ) { Text(ListsWords.row(nameOf(kind), count(kind))) }
             }
             TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 56.dp)) { Text(ListsWords.CLOSE) }
         } else {

@@ -148,13 +148,20 @@ class ListsTest {
 
     // ---- the screen
 
-    private fun show() {
+    private fun show(toDoCount: Int? = null) {
         val lists = runBlocking { lookups().allLists(includeSensitive = false) }
         compose.setContent {
             MaterialTheme {
-                ListsContent(lists, clock.now(), ZoneOffset.UTC, actions, openNote = { tapped += "note:$it" }, onToHandle = { tapped += "tohandle" }, onClose = {})
+                ListsContent(lists, toDoCount ?: lists[ListKind.TO_DO].orEmpty().size, clock.now(), ZoneOffset.UTC, actions, openNote = { tapped += "note:$it" }, onToHandle = { tapped += "tohandle" }, onClose = {})
             }
         }
+    }
+
+    @Test fun theToDoRowSaysWhatTheToDoScreenHolds() {
+        // A reminder is on the "To do" screen although it is not on the lists' own to-do list.
+        note("Ring the dentist", RecordKind.TASK, task = task().copy(remind = true))
+        show(toDoCount = 1)
+        compose.onNodeWithText("To do (1)").assertExists()
     }
 
     @Test fun withNothingThereIsOneSentence() {

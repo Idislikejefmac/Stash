@@ -1335,3 +1335,7 @@ Built from `9ad8b62`, installed over the top. Safety copy first: `C:\jeffsource\
 ## 2026-12-25: card 54a on the phone
 
 Two spoken test notes with invented words, precise location already allowed. Indoors: position stored, 11.5 m, measured 4.6 s before the note. Outdoors (as the owner was asked): 6.7 m, 2.8 s before. Not tried: the Android dialog, Approximate, from the lock screen.
+
+## 2026-12-25: Lists on the phone
+
+The owner opened Lists, To do: fine, but the row led to a screen named "To handle". Renamed to "To do" and the row now counts that screen's rows (card 48). 1439 unit tests, 0 failed, 2 skipped.

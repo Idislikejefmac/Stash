@@ -152,7 +152,7 @@ private fun App(vm: MainViewModel) {
     var showLists by remember { mutableStateOf(false) }
     val viewing by vm.pictures.viewer.collectAsState()
     val panelFor by vm.listen.openPanel.collectAsState()
-    // A tap on a reminder: "To handle", or the weekly review (docs/cards/06 item 11).
+    // A tap on a reminder: "To do", or the weekly review (docs/cards/06 item 11).
     androidx.compose.runtime.LaunchedEffect(openRequest) {
         when (openRequest) {
             "to_handle" -> { tab = 2; showReview = false }
@@ -172,14 +172,14 @@ private fun App(vm: MainViewModel) {
                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, minOf(density.fontScale, 1.3f)),
             ) {
             NavigationBar {
-                listOf("Ask", "Notes", "To handle", "Readings", "Settings").forEachIndexed { i, label ->
+                listOf("Ask", "Notes", "To do", "Readings", "Settings").forEachIndexed { i, label ->
                     NavigationBarItem(
                         selected = tab == i, onClick = { tab = i; showChanges = false; showLists = false }, icon = {},
                         label = {
                             if (i == 2 && sections.badge > 0) {
                                 BadgedBox(
                                     badge = { Badge { Text("${sections.badge}") } },
-                                    modifier = Modifier.semantics { contentDescription = "To handle, ${sections.badge} due or soon" },
+                                    modifier = Modifier.semantics { contentDescription = "To do, ${sections.badge} due or soon" },
                                 ) { Text(label) }
                             } else Text(label)
                         },
@@ -209,7 +209,7 @@ private fun App(vm: MainViewModel) {
                 ListsScreen(vm, snackbar, onToHandle = { tab = 2; showLists = false }, onClose = { showLists = false })
                 return@Column
             }
-            ScreenNameLine(listOf("Ask", "Notes", "To handle", "Readings", "Settings").getOrElse(tab) { "Main" })
+            ScreenNameLine(listOf("Ask", "Notes", "To do", "Readings", "Settings").getOrElse(tab) { "Main" })
             when (tab) {
                 0 -> AskScreen(vm, onOpenChanges = { showChanges = true }, onOpenLists = { showLists = true })
                 1 -> NotesScreen(vm)
@@ -273,7 +273,7 @@ private fun AskScreen(vm: MainViewModel, onOpenChanges: () -> Unit, onOpenLists:
             AskAnswer(r, st.why, st.wrongList, onOpenNote = { detail = it }, onWhy = vm::toggleWhy, onWrong = vm::markWrong)
         }
     }
-    // A source tapped: the note it came from (card 08 F17), the same view as the "To handle" tab's.
+    // A source tapped: the note it came from (card 08 F17), the same view as the "To do" tab's.
     detail?.let { id ->
         val n = notes.firstOrNull { it.capture.id == id }
         if (n == null) detail = null

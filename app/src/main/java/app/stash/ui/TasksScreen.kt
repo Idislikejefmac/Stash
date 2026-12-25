@@ -52,7 +52,7 @@ interface TaskActions {
     fun open(item: TaskItem)
 }
 
-/** The "To handle" tab (docs/cards/05 section E). */
+/** The "To do" tab (docs/cards/05 section E). */
 @Composable
 fun TasksScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
     val sections by vm.taskSections.collectAsState()
@@ -103,9 +103,9 @@ fun TasksContent(sections: TaskSections, now: Long, actions: TaskActions) {
         Modifier.verticalScroll(rememberScrollState()).padding(top = 24.dp).testTag("tasks"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("To handle", style = MaterialTheme.typography.headlineSmall)
+        Text("To do", style = MaterialTheme.typography.headlineSmall)
         if (sections.isEmpty) {
-            Text("Nothing to handle right now. When you say something you have to do, it shows up here.")
+            Text("Nothing to do right now. When you say something you have to do, it shows up here.")
         }
         if (sections.due.isNotEmpty()) {
             Header("Due")

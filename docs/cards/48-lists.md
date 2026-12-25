@@ -78,3 +78,5 @@ Built 2026-12-23. `ask/Lists.kt`, `Lookups.allLists` and `listOf`, `ui/ListsScre
 ### Added wording (OWNER REVIEW)
 
 Beside the table above: each list row's count, as "Ideas (2)"; "Back" and "Close"; on a reminder, "Fri 13 Nov at 3:00 PM" and, for a span, "Sat 14 Nov to Sun 15 Nov". Reused from To handle: "Done", "Later", "Put back now", "Don't need", "Back on your list on …" and the Undo messages. In "Why this answer?": "musings", "opinions", "someday things", "reminders".
+
+**Changed 2026-12-25** (owner: "to do, match the count"): the "To handle" screen and tab are now named "To do" (empty text "Nothing to do right now. ..."), and the Lists row counts the rows still to be done on that screen (due, soon, at a place, whenever, later), reminders included. It no longer hides to-dos about a Private subject from the count, as that screen does not.

@@ -59,7 +59,7 @@ object LinkRules {
     fun closedBy(task: TaskEntity?, recordId: String): Boolean = task?.state == TaskState.DONE && task.closedByRecordId == recordId
 
     /**
-     * How a link is listed now. The owner may have answered it elsewhere, on the "To handle" tab: a to-do put back there
+     * How a link is listed now. The owner may have answered it elsewhere, on the "To do" tab: a to-do put back there
      * is no longer a change, and one no longer open leaves nothing to ask (null: not listed).
      */
     fun shown(kind: LinkKind, state: LinkState, recordId: String, task: TaskEntity?): LinkState? = when {

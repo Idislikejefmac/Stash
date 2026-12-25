@@ -109,7 +109,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val today = MutableStateFlow(LocalDate.now())
 
-    /** The "To handle" screen. Private tasks are not drawn here: the app gate (card 02) that would allow it does not exist yet. */
+    /** The "To do" screen. Private tasks are not drawn here: the app gate (card 02) that would allow it does not exist yet. */
     val taskSections: StateFlow<TaskSections> =
         combine(notes, today) { n, d -> TaskSections.build(TaskItems.from(n, includeSensitive = false), d, System.currentTimeMillis()) }
             .stateIn(viewModelScope, SharingStarted.Eagerly, TaskSections())

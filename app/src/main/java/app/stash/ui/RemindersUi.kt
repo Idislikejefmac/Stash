@@ -54,7 +54,7 @@ fun LazyListScope.reminderSettingsItems(
     item {
         // Nothing fails silently: say what is off, and why.
         val why = when {
-            !switchOn -> "Reminders are off. Things to do are only shown on the To handle screen."
+            !switchOn -> "Reminders are off. Things to do are only shown on the To do screen."
             !permissionGranted -> "Reminders are off because Stash is not allowed to show notifications. Use Allow in the list above."
             else -> "Reminders are on. A lock screen shows only a count, never the words of a note. Private notes are never in a reminder, not even in the count."
         }

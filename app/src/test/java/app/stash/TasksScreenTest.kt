@@ -32,7 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-/** The "To handle" screen drawn from a seeded database (docs/cards/05 acceptance). */
+/** The "To do" screen drawn from a seeded database (docs/cards/05 acceptance). */
 @RunWith(RobolectricTestRunner::class)
 class TasksScreenTest {
     @get:Rule val compose = createComposeRule()
@@ -105,7 +105,7 @@ class TasksScreenTest {
     @Test fun anEmptyDatabaseShowsNoSectionsAndAFriendlyLine() {
         show()
         assertHidden("Due", "Soon", "At a place", "Whenever", "Later", "Done recently", "Stopped asking")
-        compose.onNodeWithText("Nothing to handle right now. When you say something you have to do, it shows up here.").assertExists()
+        compose.onNodeWithText("Nothing to do right now. When you say something you have to do, it shows up here.").assertExists()
     }
 
     @Test fun aPrivateTaskIsNotOnTheScreenAndNeitherIsItsText() {

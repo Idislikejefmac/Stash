@@ -8,7 +8,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** The sections of the "To handle" screen, in order. Each is hidden when empty. */
+/** The sections of the "To do" screen, in order. Each is hidden when empty. */
 data class TaskSections(
     val due: List<TaskItem> = emptyList(),
     val soon: List<TaskItem> = emptyList(),
@@ -19,6 +19,9 @@ data class TaskSections(
     val doneRecently: List<TaskItem> = emptyList(),
     val stoppedAsking: List<TaskItem> = emptyList(),
 ) {
+    /** The rows still to be done: what the count on Lists says. */
+    val openCount: Int get() = due.size + soon.size + atPlace.sumOf { it.second.size } + whenever.size + later.size
+
     /** The badge on the tab: open tasks in Due and Soon. */
     val badge: Int get() = due.size + soon.size
 

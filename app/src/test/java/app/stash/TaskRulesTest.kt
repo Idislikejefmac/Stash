@@ -401,6 +401,8 @@ class TaskRulesTest {
         assertEquals(listOf("done"), s.doneRecently.map { it.record.id })
         assertEquals(listOf("stopped"), s.stoppedAsking.map { it.record.id })
         assertEquals(2, s.badge)
+        // due, soon, three at places, whenever, later; not the closed or folded ones
+        assertEquals(7, s.openCount)
         assertTrue(TaskSections.build(emptyList(), today, now).isEmpty)
         val onlySoon = TaskSections.build(items.filter { it.record.id == "soon" }, today, now)
         assertTrue(onlySoon.due.isEmpty() && onlySoon.atPlace.isEmpty() && onlySoon.whenever.isEmpty() && onlySoon.later.isEmpty())

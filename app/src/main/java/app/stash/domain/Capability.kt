@@ -32,7 +32,7 @@ enum class Capability(
     ),
     REMINDERS(
         "Reminders", listOf("android.permission.POST_NOTIFICATIONS"),
-        "Things to do are only shown on the \"To handle\" screen.",
+        "Things to do are only shown on the \"To do\" screen.",
     ),
     /** Card 16c: pictures on notes. Needs no permission (share and the photo picker hand over only what he chose). */
     PICTURES(
