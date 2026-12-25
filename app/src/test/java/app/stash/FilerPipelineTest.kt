@@ -96,7 +96,7 @@ class FilerPipelineTest {
         val r = db.records().forCapture(c.id).single()
         assertEquals("The plumber's name is Rick and his number is 555 0142", r.quote)
         assertTrue(r.otherWords, r.otherWords.contains("gadget"))
-        assertEquals("anthropic-filer-f3", current(c).extractor)
+        assertEquals("anthropic-filer-f4", current(c).extractor)
         assertEquals(ExtractState.DONE, state(c).extractState)
     }
 

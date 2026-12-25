@@ -3,11 +3,11 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-24, after the second card 52 measurement and keeping rough positions (D105).
+1. **Written:** 2026-12-24, after the third card 52 run was refused (HTTP 401).
 2. **Running:** nothing. Daemons ended; phone not connected.
-3. **Held for the owner:** `fix the market and run again` (tell the instruction a market is a grocery store, rerun the 72; about 5 cents); push; wording of cards 10, 43, 47, 48, 53, 54a (changed 2026-12-24), the filing switch and the retry sentence in `PRIVACY.md`; install (database version 6, safety copy `stash-safety-45` first); first backup.
-4. **Committed since the last handoff:** filer instruction f3 with 12 new sentences; rough positions kept (card 54a).
-5. **Next action:** on the owner's word, the third measurement; otherwise take the wording approvals, then install.
+3. **Held for the owner:** check the PC's key at the Claude Platform, then `run the measurement` (instruction f4, about 5 cents); push; wording of cards 10, 43, 47, 48, 53, 54a (changed 2026-12-24), the filing switch and the retry sentence in `PRIVACY.md`; install (database version 6, safety copy `stash-safety-45` first); first backup.
+4. **Committed since the last handoff:** filer instruction f4.
+5. **Next action:** once the key works, `:app:scoreFiler -Pset=kinds` and record it.
 6. **Only this session knows:** nothing.
 
 Open: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)? Card 48 lists already hide them.

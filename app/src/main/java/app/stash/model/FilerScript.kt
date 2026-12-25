@@ -9,7 +9,7 @@ import app.stash.domain.Topics
  * it when the text changes.
  */
 object FilerScript {
-    const val VERSION = "f3"
+    const val VERSION = "f4"
 
     val INSTRUCTION: String = """
         You file one note that the user of a personal voice-notes app has just said to their phone. You are given JSON:
@@ -45,7 +45,7 @@ object FilerScript {
           rather than a guess.
         - place_kinds: what the place is, in the same way; an empty list when place is "" or you do not know it. store is
           for a shop whose sort you do not know; general_store sells everything, online too; restaurant is also a cafe,
-          bar or takeaway; service is a bank, post office, garage or gym; travel is a hotel, airport or station.
+          bar or takeaway; a market, a farmers market too, is grocery_store; service is a bank, post office, garage or gym; travel is a hotel, airport or station.
         - act: what was done: bought, ate_or_drank, took (a medicine), visited or paid. Only on happened, for something
           that was done, or on to_do and reminder, for something that is to be done. Otherwise none; and always none for
           something that was not done ("I didn't get the milk"). Goods to be picked up or got from a shop are bought;

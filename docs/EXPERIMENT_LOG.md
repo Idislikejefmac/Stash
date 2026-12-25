@@ -1315,3 +1315,7 @@ The instruction now says what "happened" and "now" cover, that goods picked up f
 - Things missed 3 of 76; not said 0; bought against to-buy 0; "now" on a past purchase 0.
 - **Floor missed:** k31, "we're at the farmers market", the market given kind town_or_region (none allowed).
 - The 12 new ones: none wrong in place, act or type. One run; replies vary between runs (k41 passed the first time).
+
+## 2026-12-24: card 52 measurement, third run did not happen (instruction f4)
+
+The instruction now says a market is a grocery store. All 72 requests came back HTTP 401 (key refused), so the phone's rules filed every sentence and nothing was measured; $0. The same PC key worked at 09:48 and 15:36 that day; the variable is unchanged on this PC. f4 is unit-tested only. The report prints "ok ... 0 of 0" lines in this case; its last line still says not every floor is met.
