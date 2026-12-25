@@ -1,5 +1,6 @@
 package app.stash
 
+import app.stash.domain.FilingWords
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -121,12 +122,11 @@ class ExplanationCardsTest {
         val t = ExplanationTexts.of(Capability.HOSTED_MODEL, live())
         for (said in listOf("the question, today's date, your notes of the last 30 days, your open to-dos", "each with its date", "deletes them within 30 days",
             "health and money", "or anything marked Private", "Anthropic, under that company's terms (https://example.invalid/terms)")) assertTrue(said, t.sends.contains(said))
-        assertTrue(t.youGet.contains("It does not sort your notes yet."))
+        assertFalse("filing is built: the card must not say notes are not sorted", t.youGet.contains("does not sort"))
         assertTrue(t.costs.contains("$" + app.stash.domain.SpendGuard.LIMIT_CENTS / 100))
         for (s in listOf(ExplanationTexts.row(Outbound.ANSWER_QUESTION).sent, ExplanationTexts.HOSTED_SETTINGS, Outbound.ANSWER_QUESTION.sends)) {
             assertTrue(s, s.contains("last 30 days") && s.contains("open to-dos"))
         }
-        assertTrue(ExplanationTexts.row(Outbound.EXTRACT_NOTE).sent.startsWith("nothing yet"))
         // Dates of notes are sent now (D97), so nothing may promise that they are not.
         assertFalse(app.stash.domain.LeavesMyPhone.NEVER_SENT.rest.contains("date"))
         assertFalse(ExplanationTexts.HOSTED_SETTINGS.contains("or dates"))
@@ -140,6 +140,63 @@ class ExplanationCardsTest {
             for (bad in listOf("moonshine", "sherpa")) assertFalse("${f.name}: $bad", t.contains(bad, ignoreCase = true))
             for (bad in listOf("java.net.", "HttpURLConnection", "URL(", "android.util.Log", "println(")) assertFalse("${f.name}: $bad", t.contains(bad))
         }
+    }
+
+    // ------------------------------------------------------------------ card 49: filing
+
+    @Test fun theFilingCardAndRowSayWhatIsSentInTheApprovedWords() {
+        val t = ExplanationTexts.of(Capability.MODEL_FILING, live())
+        assertEquals("Let the model sort new notes", t.title)
+        assertEquals(t.title, Capability.MODEL_FILING.plainName)
+        val sent = "The words of each new note, the day you made it, your word list, and up to ten of your earlier notes that look related " +
+            "(your words and their dates). Never a Private note, never audio, pictures or your location. Numbers of six or more digits are blanked first."
+        assertEquals(sent, ExplanationTexts.row(Outbound.EXTRACT_NOTE).sent)
+        assertEquals(sent, Outbound.EXTRACT_NOTE.sends)
+        assertTrue(t.sends, t.sends.startsWith(sent))
+        val kept = "It deletes them within 30 days, or keeps them for up to 2 years if it flags them as breaking its rules."
+        assertTrue(t.sends, t.sends.endsWith(kept))
+        assertTrue(ExplanationTexts.of(Capability.HOSTED_MODEL, live()).sends.contains(kept))
+        assertTrue(t.costs, t.costs.startsWith("About a fifteenth of a cent a note") && "$" + app.stash.domain.SpendGuard.LIMIT_CENTS / 100 + " monthly" in t.costs)
+        assertEquals("Sorting a note", ExplanationTexts.row(Outbound.EXTRACT_NOTE).title)
+        assertEquals("Anthropic", ExplanationTexts.destination(Outbound.EXTRACT_NOTE, "Anthropic"))
+        assertFalse(Capability.MODEL_FILING.defaultOn)
+    }
+
+    @Test fun theFilingStateLineSaysWhyNothingIsSent() {
+        fun line(on: Boolean = true, model: Boolean = true, key: Boolean = true, limit: Boolean = false, n: Int = 14) =
+            FilingWords.stateLine(on, model, key, limit, n)
+        assertEquals("Off.", line(on = false, model = false, key = false, limit = true))
+        assertEquals("On, but the model switch is off, so nothing is sent.", line(model = false, key = false))
+        assertEquals("On, but there is no key, so nothing is sent.", line(key = false, limit = true))
+        assertEquals("This month's limit is reached. New notes are sorted by the phone until next month.", line(limit = true))
+        assertEquals("On. 14 notes sorted this month.", line())
+        assertEquals("On. 1 note sorted this month.", line(n = 1))
+        assertEquals("On. 0 notes sorted this month.", line(n = 0))
+    }
+
+    @Test fun theWaitingLineGivesTheReasonAndZeroDrawsNothing() {
+        assertNull(FilingWords.waiting(0, FilingWords.Why.NO_NETWORK))
+        assertNull(FilingWords.waiting(-1, FilingWords.Why.LIMIT))
+        assertEquals("3 notes are waiting for the model (no network).", FilingWords.waiting(3, FilingWords.why(false, false, listOf("HTTP_401"))))
+        assertEquals("3 notes are waiting for the model (this month's limit is reached).", FilingWords.waiting(3, FilingWords.why(true, false, emptyList())))
+        for (e in listOf("HTTP_401", "HTTP_403", "BAD_KEY")) {
+            assertEquals("3 notes are waiting for the model (the key was refused).", FilingWords.waiting(3, FilingWords.why(false, true, listOf(e))))
+        }
+        for (errors in listOf(emptyList(), listOf("HTTP_500"), listOf("TIMEOUT"), listOf("HTTP_429"))) {
+            assertEquals(FilingWords.Why.LATER, FilingWords.why(false, true, errors))
+        }
+    }
+
+    @Test fun theFilingRowNeedsBothSwitchesAndAKey() {
+        fun row(model: Boolean, key: Boolean): LeavesMyPhone.Row {
+            val switches = MemorySwitches().also { it.setSwitch(Capability.MODEL_FILING, true); it.setSwitch(Capability.HOSTED_MODEL, model) }
+            return leavesModel(Capabilities(switches, PermissionCheck { true }), MemoryOutboundCounter(), Providers.ANTHROPIC, nov24, utc, keyAdded = key)
+                .rows.first { it.kind == Outbound.EXTRACT_NOTE }
+        }
+        assertTrue(row(model = true, key = true).on)
+        assertEquals(FilingWords.MODEL_OFF, row(model = false, key = true).state)
+        assertFalse(row(model = false, key = true).on)
+        assertEquals(LeavesMyPhone.NO_KEY_STATE, row(model = true, key = false).state)
     }
 
     // ------------------------------------------------------------------ the header and "Turn everything off"
@@ -251,7 +308,7 @@ class ExplanationCardsTest {
         val counter = PrefsOutboundCounter(ctx) { utc }
         val nineFourteen = java.time.ZonedDateTime.of(2026, 11, 24, 9, 14, 0, 0, utc).toInstant().toEpochMilli()
         repeat(3) { counter.record(Outbound.EXTRACT_NOTE, nineFourteen) }
-        val caps = Capabilities(MemorySwitches(), PermissionCheck { true })
+        val caps = Capabilities(MemorySwitches().also { it.setSwitch(Capability.MODEL_FILING, true) }, PermissionCheck { true })
         val oldFacts = Providers.ANTHROPIC.copy(checkedOn = LocalDate.of(2025, 1, 1))
         val model = leavesModel(caps, counter, oldFacts, nineFourteen + 60_000, utc)
         compose.setContent { androidx.compose.material3.MaterialTheme { LeavesMyPhoneContent(model, {}, {}) } }
@@ -265,11 +322,11 @@ class ExplanationCardsTest {
         // A row opens its card.
         compose.onNodeWithTag("leaves-my-phone").performScrollToNode(hasTestTag("row-EXTRACT_NOTE"))
         compose.onNodeWithTag("row-EXTRACT_NOTE").performClick()
-        compose.onNodeWithText("A model to answer your questions", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Let the model sort new notes", useUnmergedTree = true).assertExists()
     }
 
     @Test fun aFreshCheckShowsNoRecheckLineAndHostedOffShowsTheRowOff() {
-        val switches = MemorySwitches().also { it.setSwitch(Capability.HOSTED_MODEL, false) }
+        val switches = MemorySwitches().also { it.setSwitch(Capability.HOSTED_MODEL, false); it.setSwitch(Capability.MODEL_FILING, false) }
         val model = leavesModel(Capabilities(switches, PermissionCheck { true }), MemoryOutboundCounter(), Providers.ANTHROPIC, nov24, utc)
         assertNull(model.recheckLine)
         assertTrue(model.rows.all { it.state == "Off" })

@@ -14,7 +14,8 @@ import javax.crypto.spec.GCMParameterSpec
  * Stores one secret (the API key) encrypted with an AES-GCM key that lives in the Android Keystore.
  * The ciphertext is kept in private SharedPreferences; the key itself never leaves the Keystore.
  */
-class SecretStore(context: Context) {
+/** Open only so that a test, which has no Keystore, can keep a pretend key in memory. */
+open class SecretStore(context: Context) {
     private val prefs = context.getSharedPreferences("secrets", Context.MODE_PRIVATE)
 
     private fun key(): SecretKey {
@@ -31,7 +32,7 @@ class SecretStore(context: Context) {
         return gen.generateKey()
     }
 
-    fun put(name: String, value: String?) {
+    open fun put(name: String, value: String?) {
         if (value.isNullOrEmpty()) {
             prefs.edit().remove(name).apply()
             return
@@ -43,7 +44,7 @@ class SecretStore(context: Context) {
         prefs.edit().putString(name, blob).apply()
     }
 
-    fun get(name: String): String? = try {
+    open fun get(name: String): String? = try {
         val blob = prefs.getString(name, null) ?: return null
         val raw = Base64.decode(blob, Base64.NO_WRAP)
         val c = Cipher.getInstance("AES/GCM/NoPadding")

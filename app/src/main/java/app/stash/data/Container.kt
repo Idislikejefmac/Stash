@@ -12,6 +12,7 @@ import app.stash.ask.ModelOff
 import app.stash.domain.SpendGuard
 import app.stash.model.hosted.anthropic.AnthropicApi
 import app.stash.model.hosted.anthropic.AnthropicAskModel
+import app.stash.model.hosted.anthropic.AnthropicFiler
 import app.stash.ask.AskEngine
 import app.stash.ask.Lookups
 import app.stash.domain.Corrector
@@ -41,6 +42,7 @@ import app.stash.domain.DbgCode
 import app.stash.domain.DbgComponent
 import app.stash.domain.OutboundGate
 import app.stash.model.hosted.GatedPoster
+import app.stash.model.hosted.HttpPoster
 import app.stash.model.hosted.UrlConnectionPoster
 import app.stash.model.rules.RulesExtractor
 import app.stash.pipeline.AfterProjection
@@ -96,7 +98,11 @@ import app.stash.pictures.PicturePreparer
 import org.json.JSONObject
 import java.security.MessageDigest
 
-class Settings(context: Context, private val secrets: SecretStore) : SwitchStore {
+class Settings(
+    context: Context,
+    private val secrets: SecretStore,
+    private val now: () -> Long = { System.currentTimeMillis() },
+) : SwitchStore {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     var hostedEnabled: Boolean
@@ -230,7 +236,25 @@ class Settings(context: Context, private val secrets: SecretStore) : SwitchStore
 
     /** Card 10: the owner's choices for a backup, and back from one. Never a key. */
     fun forBackup(): Map<String, Any> = SettingsBackup.read(prefs)
-    fun fromBackup(values: Map<String, Any>, all: Boolean) = SettingsBackup.write(prefs, values, all)
+    fun fromBackup(values: Map<String, Any>, all: Boolean) {
+        SettingsBackup.write(prefs, values, all)
+        // Restored as turned on, it counts from now: none of the restored notes is sent.
+        markFiling(isSwitchOn(Capability.MODEL_FILING))
+    }
+
+    /**
+     * Card 49: when filing was last turned on. Only notes made from then on are sent. Null while filing is off, so that
+     * nothing can be sent for a switch whose moment is not known.
+     */
+    val filingFrom: Long?
+        get() = if (prefs.getBoolean("cap_" + Capability.MODEL_FILING.name, false) && prefs.contains(SettingsBackup.FILING_FROM)) prefs.getLong(SettingsBackup.FILING_FROM, 0) else null
+
+    /** Writes the moment filing came on, once; turning it off forgets it. */
+    private fun markFiling(on: Boolean) {
+        val name = SettingsBackup.FILING_FROM
+        if (!on) prefs.edit().remove(name).apply()
+        else if (!prefs.contains(name)) prefs.edit().putLong(name, now()).apply()
+    }
 
     /** The key to use right now, or null if the hosted model is off or there is no key. */
     fun activeKey(): String? = if (hostedEnabled) apiKey?.takeIf { it.isNotBlank() } else null
@@ -248,6 +272,7 @@ class Settings(context: Context, private val secrets: SecretStore) : SwitchStore
             Capability.CAPTURE_NOTIFICATION -> notificationEnabled = on
             else -> prefs.edit().putBoolean("cap_" + c.name, on).apply()
         }
+        if (c == Capability.MODEL_FILING) markFiling(on)
     }
 }
 
@@ -529,8 +554,13 @@ sealed interface Store {
  * change to how it is opened (encryption, the sealed inbox) is a change here and nowhere else. Before Room first
  * opens the file, a version-1 database is copied aside (see [SafetyCopy]).
  */
-class Container(private val app: Application) {
-    val settings = Settings(app, SecretStore(app))
+class Container(
+    private val app: Application,
+    /** What really opens a connection. A test gives its own, so that nothing leaves. */
+    transport: HttpPoster = UrlConnectionPoster(),
+    secrets: SecretStore = SecretStore(app),
+) {
+    val settings = Settings(app, secrets)
     val capabilities = Capabilities(settings, AndroidPermissionCheck(app))
     val outboundCounter: OutboundCounter = PrefsOutboundCounter(app)
     val outboundGate: OutboundGate = CapabilityGate(capabilities, outboundCounter)
@@ -539,7 +569,7 @@ class Container(private val app: Application) {
     val firstUse: FirstUseStore = PrefsFirstUseStore(app)
 
     /** The only HTTP poster the app uses: it names a kind, and refuses it when its capability is off. */
-    val poster: GatedPoster = GatedPoster(outboundGate, UrlConnectionPoster())
+    val poster: GatedPoster = GatedPoster(outboundGate, transport)
 
     /** Card 42 item 4: the monthly limit on what the model may cost. */
     val spend = SpendGuard(
@@ -555,8 +585,12 @@ class Container(private val app: Application) {
         else -> null
     }
 
-    /** Card 04 replaces this with the real hosted extractor. */
-    var hostedExtractors: HostedExtractorProvider = NoHostedExtractor
+    /**
+     * Card 49: the model that files a new note. Its requests are refused by the poster while "Let the model sort new
+     * notes" is off, and it has no key while the model switch is off.
+     */
+    private val filer by lazy { AnthropicFiler(poster, { settings.activeKey() }, spend::add) }
+    val hostedExtractors = HostedExtractorProvider { filer }
 
     /** Cards 05, 07 and 17 add their work here. */
     val afterProjection = CopyOnWriteArrayList<AfterProjection>()
@@ -740,14 +774,30 @@ class Container(private val app: Application) {
             store = ::store,
             rules = RulesExtractor(),
             hostedExtractor = { hostedExtractors.extractor() },
-            hostedOn = { capabilities.isOn(Capability.HOSTED_MODEL) },
+            hostedOn = { capabilities.isOn(Capability.MODEL_FILING) },
             hasKey = { settings.activeKey() != null },
             networkAvailable = { hasNetwork() },
             hooks = { afterProjection.toList() },
             force = forceList,
             canSpend = { !spend.atLimit() },
+            sendFrom = { settings.filingFrom },
         )
     }
+
+    /**
+     * Card 49: how many notes wait for the model, and why; null when there are none or filing cannot run. A Private note
+     * is never counted: it is never waiting.
+     */
+    suspend fun filingWaiting(): String? {
+        val from = settings.filingFrom ?: return null
+        if (!capabilities.isOn(Capability.MODEL_FILING) || settings.activeKey() == null) return null
+        return FilingWaiting.line(database(), from, spend.atLimit(), hasNetwork())
+    }
+
+    /** Card 49: how many notes the model has sorted this month. */
+    suspend fun sortedThisMonth(): Int = database().extractions().filedByModelSince(
+        java.time.LocalDate.now().withDayOfMonth(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+    )
 
     /** Location, or nothing at all when the capability is off. Chosen at the moment of capture. */
     fun locationSource(): LocationSource =

@@ -112,7 +112,11 @@ afterEvaluate {
         javaLauncher.set(base.javaLauncher)
         jvmArgs = base.jvmArgs
         systemProperties = base.systemProperties
-        filter { includeTestsMatching("app.stash.eval.UnderstandingScorecardTest") }
+        // Card 49: -Pfiled=<recording> runs it with the notes filed from recorded replies. Nothing is sent either way.
+        //   gradlew :app:understandingGate -Pfiled=app/build/reports/filer/replies-scorecard-<stamp>.json
+        val filed = project.findProperty("filed") as String?
+        if (filed != null) systemProperty("stash.filed", rootProject.file(filed).absolutePath)
+        filter { includeTestsMatching(if (filed == null) "app.stash.eval.UnderstandingScorecardTest" else "app.stash.eval.FiledScorecardRun") }
         outputs.upToDateWhen { false }
     }
     // Card 42: asks the real model the invented questions. It SENDS the invented notes to Anthropic and COSTS money, with the
@@ -137,6 +141,7 @@ afterEvaluate {
     //   gradlew :app:scoreFiler -Pcases=20 [-PmaxCents=10]              files, and records the replies
     //   gradlew :app:scoreFiler -Pcases=20 -Preplay=<recorded file>     files from recorded replies; sends nothing
     //   gradlew :app:scoreFiler -Pset=kinds [-Preplay=<recorded file>]  card 52's 60 sentences, marked against its floors
+    //   gradlew :app:scoreFiler -Pset=scorecard [-PmaxCents=40]         records what `understandingGate -Pfiled=` replays
     tasks.register<JavaExec>("scoreFiler") {
         group = "verification"
         description = "SENDS invented notes to the model and costs money: files them (app/build/reports/filer/)."
@@ -155,6 +160,8 @@ afterEvaluate {
 
 tasks.withType<Test>().configureEach { exclude("**/AssistantScoreRun*") }
 tasks.withType<Test>().configureEach { exclude("**/FilerScoreRun*") }
+// Card 49: only the gate, and only when given a recording.
+tasks.withType<Test>().configureEach { if (name != "understandingGate" || !project.hasProperty("filed")) exclude("**/FiledScorecardRun*") }
 
 // Card 25 spike: Spike25MlKit.kt needed the ML Kit GenAI library, which card 26d removed; a stand-in replaces it.
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {

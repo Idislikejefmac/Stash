@@ -77,6 +77,11 @@ class ExtractionPipeline(
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     /** False at the monthly spending limit: a note is then treated as it is with no network (card 46). */
     private val canSpend: () -> Boolean = { true },
+    /**
+     * Only a note made at or after this may go to the model (card 49): turning filing on never sends an earlier note,
+     * even one read again. Null: nothing may go.
+     */
+    private val sendFrom: () -> Long? = { Long.MIN_VALUE },
 ) {
     suspend fun runPass(): PassResult {
         val db = (store() as? Store.Ready)?.db ?: run {
@@ -101,7 +106,8 @@ class ExtractionPipeline(
                 // Already filed by the rules; reading it again before the limit lifts would change nothing.
                 if (atLimit()) { waitingForLimit = true; continue }
                 if (c.extractAttempts == 0) {
-                    if (!online) { needsNetwork = true; continue }
+                    // Only worth waiting for while the model may still read it; otherwise the rules settle it now.
+                    if (!online && hostedOn()) { needsNetwork = true; continue }
                 } else {
                     val wait = c.updatedAt + RetryPolicy.backoffMs(c.extractAttempts) - clock.now()
                     if (wait > 0) { later(wait); continue }
@@ -142,7 +148,8 @@ class ExtractionPipeline(
             // Card 31: the note and its context, with every long number blanked. Null for a Private note.
             val sendable = Sensitivity.sendable(capture, ctx)
             val hosted = hostedExtractor()
-            if (local !is ExtractResult.Ok || sendable == null || hosted == null || !hostedOn()) {
+            val from = sendFrom()
+            if (local !is ExtractResult.Ok || sendable == null || hosted == null || !hostedOn() || from == null || capture.createdAt < from) {
                 return@readWith ExtractionRunner.Produced(rules.name, local)
             }
             // A hosted read is possible. Without a key nothing more can be done; without a network, wait for one.

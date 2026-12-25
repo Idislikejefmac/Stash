@@ -12,6 +12,7 @@ import app.stash.capture.InboundSink
 import app.stash.data.CaptureSource
 import app.stash.data.CorrectionEntity
 import app.stash.domain.Capability
+import app.stash.domain.FilingWords
 import app.stash.domain.SensitiveReason
 import app.stash.data.CaptureWithRecords
 import app.stash.data.PictureStats
@@ -339,6 +340,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lockedMicBlocked.value = settings.lockedMicBlocked // the capture screen may have set it
         refreshSpeechReady()
         refreshLeaves()
+        refreshFiling()
     }
 
     // --- card 26g: the voice-note settings ---
@@ -415,6 +417,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** "Turn everything off": every sending capability off in one tap; the app keeps working on the phone. */
     fun turnEverythingOff() {
         app.stash.domain.LeavesMyPhone.turnEverythingOff { c, on -> container.capabilities.setSwitch(c, on) }
+        container.scheduler.enqueueNow()
         refreshCapabilities()
     }
 
@@ -433,8 +436,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         setCapability(c, false)
     }
 
+    // --- card 49: filing ---
+
+    /** The state line under "Let the model sort new notes". */
+    val filingState = MutableStateFlow(FilingWords.OFF)
+
+    /** The waiting line of the main screen, or null to draw nothing. */
+    val filingWaiting = MutableStateFlow<String?>(null)
+
+    fun refreshFiling() {
+        viewModelScope.launch {
+            val (state, waiting) = withContext(Dispatchers.IO) {
+                FilingWords.stateLine(
+                    on = container.capabilities.isOn(Capability.MODEL_FILING),
+                    modelSwitchOn = container.capabilities.isOn(Capability.HOSTED_MODEL),
+                    keyAdded = settings.apiKey != null,
+                    atLimit = container.spend.atLimit(),
+                    sortedThisMonth = container.sortedThisMonth(),
+                ) to container.filingWaiting()
+            }
+            filingState.value = state
+            filingWaiting.value = waiting
+        }
+    }
+
     fun setCapability(c: Capability, on: Boolean) {
         container.capabilities.setSwitch(c, on)
+        // Card 49: a note waiting for the model is settled, or sent, at once when the model's switches change.
+        if (c in app.stash.domain.ExplanationTexts.NEEDS_KEY) container.scheduler.enqueueNow()
         if (c == Capability.CAPTURE_NOTIFICATION) NoteNotification.sync(getApplication(), container.capabilities.isOn(c))
         // Card 16f item 12: turning picture reading on reads the pictures that were stored without it.
         if (c == Capability.PICTURE_TEXT && on) viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
@@ -659,6 +688,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun saveKey(key: String) {
         settings.apiKey = key.ifBlank { null }
         hasKey.value = settings.apiKey != null
+        container.scheduler.enqueueNow()
+        refreshFiling()
     }
 
     /** Card 10: held by the container, so a backup or restore goes on when the screen is left. */

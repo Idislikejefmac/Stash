@@ -204,6 +204,10 @@ interface ExtractionDao {
     @Query("SELECT * FROM extraction WHERE capture_id = :captureId ORDER BY at")
     suspend fun forCapture(captureId: String): List<ExtractionEntity>
 
+    /** Card 49: how many notes the model has filed since [since]. */
+    @Query("SELECT COUNT(DISTINCT capture_id) FROM extraction WHERE extractor LIKE 'anthropic-filer%' AND status IN ('CURRENT', 'REPLACED') AND at >= :since")
+    suspend fun filedByModelSince(since: Long): Int
+
     @Query("DELETE FROM extraction WHERE capture_id = :captureId")
     suspend fun deleteForCapture(captureId: String)
 

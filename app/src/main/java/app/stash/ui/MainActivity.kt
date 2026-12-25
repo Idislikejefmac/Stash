@@ -210,6 +210,13 @@ private fun App(vm: MainViewModel) {
                 return@Column
             }
             ScreenNameLine(listOf("Ask", "Notes", "To do", "Readings", "Settings").getOrElse(tab) { "Main" })
+            // Card 49: the waiting line, on the two main screens. Looked at again when the notes or the tab change.
+            if (tab <= 1) {
+                val notesNow by vm.notes.collectAsState()
+                val waiting by vm.filingWaiting.collectAsState()
+                androidx.compose.runtime.LaunchedEffect(notesNow, tab) { vm.refreshFiling() }
+                waiting?.let { Text(it, Modifier.padding(top = 24.dp).testTag("filing-waiting"), style = MaterialTheme.typography.bodyMedium) }
+            }
             when (tab) {
                 0 -> AskScreen(vm, onOpenChanges = { showChanges = true }, onOpenLists = { showLists = true })
                 1 -> NotesScreen(vm)
@@ -588,6 +595,8 @@ private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.N
     val hasKey by vm.hasKey.collectAsState()
     val privateWords by vm.alwaysPrivate.collectAsState()
     val capRows by vm.capabilityRows.collectAsState()
+    val filingState by vm.filingState.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshFiling() }
     val closeSetting by vm.closeSetting.collectAsState()
     val pictureSize by vm.pictureSize.collectAsState()
     val nudge by vm.nudge.collectAsState()
@@ -680,7 +689,8 @@ private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.N
             val c = row.capability
             val permission = c.permissions.firstOrNull()
             val approximate = c == Capability.LOCATION_AT_CAPTURE && row.on && !precise
-            val stateLine = if (approximate) app.stash.domain.CardState.APPROXIMATE
+            val stateLine = if (c == Capability.MODEL_FILING) filingState
+            else if (approximate) app.stash.domain.CardState.APPROXIMATE
             else app.stash.domain.CardState.line(row.switchOn, row.on, permission, row.permissionGranted, c in refused && !row.switchOn)
             app.stash.ui.explain.ExplanationCard(
                 app.stash.domain.ExplanationTexts.of(c, vm.cardLive()),
@@ -694,7 +704,7 @@ private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.N
                     else if (permission != null) askPermission.launch(permission)
                 },
                 extra = {
-                    if (c == Capability.HOSTED_MODEL) {
+                    if (c in app.stash.domain.ExplanationTexts.NEEDS_KEY) {
                         Text(vm.provider.line(), style = MaterialTheme.typography.bodySmall)
                         if (vm.provider.needsRecheck(java.time.LocalDate.now())) {
                             Text(vm.provider.recheckLine(), style = MaterialTheme.typography.bodyMedium)

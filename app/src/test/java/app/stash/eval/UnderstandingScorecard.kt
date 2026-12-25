@@ -10,12 +10,15 @@ import app.stash.capture.Inbound
 import app.stash.capture.InboundSink
 import app.stash.data.CaptureSource
 import app.stash.data.DueKind
+import app.stash.data.ExtractState
+import app.stash.data.ExtractionStatus
 import app.stash.data.StashDatabase
 import app.stash.data.Store
 import app.stash.data.WrittenBy
 import app.stash.domain.CloseSetting
 import app.stash.model.rules.RulesExtractor
 import app.stash.pipeline.ExtractionPipeline
+import app.stash.pipeline.FilingHook
 import app.stash.pipeline.ReadingHook
 import app.stash.pipeline.TaskHook
 import kotlinx.coroutines.runBlocking
@@ -37,6 +40,9 @@ data class RunResult(val notes: List<NoteScore>, val questions: List<QuestionRes
  *
  * As on the phone, each note is saved and read at its own time, oldest first. The daily task upkeep (which expires old
  * tasks) and the reminders are not run.
+ *
+ * With a [Filing] (card 49) the notes that may be sent are filed by the real filer over that filing's poster, which in
+ * the gate only ever gives recorded replies back.
  */
 object UnderstandingScorecard {
     /** The audit's "today": its notes resolve "today" to 10 November for a note 14 days old. */
@@ -47,11 +53,11 @@ object UnderstandingScorecard {
     /** [loop] is null for the gate: no model. [before] and [after] go round each question (card 42's scoring run). */
     fun run(
         notes: List<EvalCorpus.Note>, questions: List<EvalCorpus.Question>, loop: (Lookups) -> AskLoop? = { null },
-        before: (EvalCorpus.Question) -> Boolean = { true }, after: (QuestionResult) -> Unit = {},
+        before: (EvalCorpus.Question) -> Boolean = { true }, after: (QuestionResult) -> Unit = {}, filing: Filing? = null,
     ): RunResult {
         val db = TestSupport.memoryDb()
         try {
-            return runBlocking { run(db, notes, questions, loop, before, after) }
+            return runBlocking { run(db, notes, questions, loop, before, after, filing) }
         } finally {
             db.close()
         }
@@ -59,17 +65,25 @@ object UnderstandingScorecard {
 
     private suspend fun run(
         db: StashDatabase, notes: List<EvalCorpus.Note>, questions: List<EvalCorpus.Question>, loop: (Lookups) -> AskLoop?,
-        before: (EvalCorpus.Question) -> Boolean, after: (QuestionResult) -> Unit,
+        before: (EvalCorpus.Question) -> Boolean, after: (QuestionResult) -> Unit, filing: Filing?,
     ): RunResult {
         val clock = FakeClock(NOW)
         val repo = TestSupport.repo(db, clock)
         val zone = { ZoneOffset.UTC }
         val store = { Store.Ready(db) }
         val sink = DirectSink(repo.captures, { emptyList() })
+        var maySend = false
         val pipeline = ExtractionPipeline(
-            store = store, rules = RulesExtractor(), hostedExtractor = { null }, hostedOn = { false }, hasKey = { false },
-            networkAvailable = { false },
-            hooks = { listOf(TaskHook(store, { CloseSetting.parse(null) }, clock, zone = zone), ReadingHook(store, clock)) },
+            store = store, rules = RulesExtractor(), hostedExtractor = { filing?.filer }, hostedOn = { maySend }, hasKey = { filing != null },
+            networkAvailable = { filing != null }, canSpend = { filing?.canSpend() ?: true },
+            hooks = {
+                listOfNotNull(
+                    TaskHook(store, { CloseSetting.parse(null) }, clock, zone = zone),
+                    // As the app does it, so that a filed note's link is carried out.
+                    filing?.let { FilingHook(store, clock, zone = zone) },
+                    ReadingHook(store, clock),
+                )
+            },
             clock = clock, zone = zone,
         )
 
@@ -79,7 +93,14 @@ object UnderstandingScorecard {
             val item = Inbound.Capture.now(n.text, repo.correct(n.text).trim(), CaptureSource.VOICE, false, "test", clock, "UTC")
             val saved = sink.accept(item) as? InboundSink.Result.Saved ?: error("${n.id} was not saved")
             captureOf[n.id] = saved.capture.id
+            // A note the corpus calls Private is never offered to the model, whether or not the phone marked it.
+            maySend = filing != null && n.privacy == "no"
             check(pipeline.runPass().processed == 1) { "${n.id} was not read" }
+            if (filing != null) {
+                // One request a note: one that was not answered keeps the rules' records and is not tried again.
+                if (db.captures().get(saved.capture.id)?.extractState == ExtractState.RETRY) repo.captures.markDone(saved.capture.id)
+                if (db.extractions().forCapture(saved.capture.id).any { it.status == ExtractionStatus.CURRENT && it.extractor == filing.filer.name }) filing.filed++
+            }
         }
         clock.t = NOW
 

@@ -38,7 +38,10 @@ import kotlin.system.exitProcess
  * corpus's invented notes to Anthropic and costs money. No question is read, and no held-out or Private note.
  */
 object FilerScore {
-    /** [set]: `corpus`, or `kinds` for card 52's sentences with their expected results ([KindsScore]), all of them unless [cases] says. */
+    /**
+     * [set]: `corpus`, or `kinds` for card 52's sentences with their expected results ([KindsScore]), all of them unless
+     * [cases] says; or `scorecard` (card 49), which records every request the filed scorecard gate will make.
+     */
     data class Options(val cases: Int = 20, val maxCents: Int = 10, val replay: File? = null, val set: String = "corpus") {
         companion object {
             fun parse(args: Array<String>): Options {
@@ -47,9 +50,11 @@ object FilerScore {
                 require(unknown.isEmpty()) { "unknown option $unknown" }
                 val d = Options()
                 val set = m["set"] ?: d.set
-                require(set in setOf("corpus", "kinds")) { "unknown set $set" }
-                val cases = m["cases"]?.toInt() ?: if (set == "kinds") Int.MAX_VALUE else d.cases
-                return Options(cases, m["maxCents"]?.toInt() ?: d.maxCents, m["replay"]?.let(::File), set)
+                require(set in setOf("corpus", "kinds", "scorecard")) { "unknown set $set" }
+                require(set != "scorecard" || "cases" !in m && "replay" !in m) { "the scorecard set records the whole corpus: no cases or replay" }
+                val cases = m["cases"]?.toInt() ?: if (set == "corpus") d.cases else Int.MAX_VALUE
+                val cents = m["maxCents"]?.toInt() ?: if (set == "scorecard") FiledScorecard.MAX_CENTS else d.maxCents
+                return Options(cases, cents, m["replay"]?.let(::File), set)
             }
         }
     }
@@ -128,6 +133,18 @@ class FilerScoreRun {
         val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
         val lines = mutableListOf<String>()
         val say = { s: String -> println(s); lines += s }
+        if (o.set == "scorecard") {
+            val key = checkNotNull(System.getenv(KEY)?.takeIf { it.isNotBlank() }) { "$KEY is not set" }
+            val recording = FiledScorecard.Recording(UrlConnectionPoster())
+            try {
+                // No question is read, and nothing of a note is printed: the corpus has held-out notes.
+                FiledScorecard.record(EvalCorpus.notes(), recording, key, o.maxCents, say)
+            } finally {
+                File(dir, "replies-scorecard-$stamp.json").also { it.writeText(recording.json()); println("replies recorded in $it") }
+                File(dir, "report-$stamp.txt").writeText(lines.joinToString("\n"))
+            }
+            return
+        }
         val replay = o.replay?.let { AssistantScore.Replayer(it.readText()) }
         val recorder = AssistantScore.Recorder(UrlConnectionPoster())
         val key = if (replay != null) "replay" else checkNotNull(System.getenv(KEY)?.takeIf { it.isNotBlank() }) { "$KEY is not set" }

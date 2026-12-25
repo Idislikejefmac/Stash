@@ -30,6 +30,15 @@ enum class Capability(
         "Use a hosted model to answer questions", emptyList(),
         "The phone answers what it can by itself, and otherwise shows a list of matching notes.",
     ),
+    /**
+     * Card 49: new notes are filed by the model. Off until the owner turns it on: the owner's phone already has a key and
+     * the model switch on. It also needs [HOSTED_MODEL], which is the switch for the key.
+     */
+    MODEL_FILING(
+        "Let the model sort new notes", emptyList(),
+        "The phone sorts each note by its own rules, as it does now.",
+        defaultOn = false,
+    ),
     REMINDERS(
         "Reminders", listOf("android.permission.POST_NOTIFICATIONS"),
         "Things to do are only shown on the \"To do\" screen.",

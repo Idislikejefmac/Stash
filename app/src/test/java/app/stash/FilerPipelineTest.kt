@@ -1,5 +1,8 @@
 package app.stash
 
+import org.junit.Assert.assertNull
+import app.stash.domain.NudgePlan
+import app.stash.data.DueKind
 import app.stash.data.CaptureEntity
 import app.stash.data.CaptureSource
 import app.stash.data.ExtractState
@@ -98,6 +101,28 @@ class FilerPipelineTest {
         assertTrue(r.otherWords, r.otherWords.contains("gadget"))
         assertEquals("anthropic-filer-f4", current(c).extractor)
         assertEquals(ExtractState.DONE, state(c).extractState)
+    }
+
+    /** Cards 45 and 49: a time with no day gives no due day, so today's time-based nudges never pick it up. */
+    @Test fun aReminderWithATimeAndNoDayIsNeverNudged() = runBlocking {
+        answer = { asked ->
+            listOf(
+                item(asked.getString("note"), type = "reminder").put(
+                    "when", JSONObject("""{"said":"at 3","named":"","weekday":"","which":"","n":null,"unit":"","month":null,"day":null,"year":null,"strictness":"","time":"15:00"}"""),
+                ),
+            )
+        }
+        val c = say("Remind me to ring the dentist at 3")
+        pipeline().runPass()
+        val task = db.tasks().get(db.records().forCapture(c.id).single().id)!!
+        assertTrue(task.remind)
+        assertTrue(task.remindAt != null)
+        assertEquals(DueKind.NONE, task.dueKind)
+        assertNull(task.nextNudgeOn)
+        val said = java.time.Instant.ofEpochMilli(c.createdAt).atZone(ZoneOffset.UTC).toLocalDate()
+        assertNull(NudgePlan.firstNudgeOn(task, said))
+        assertNull(NudgePlan.nextAfter(task, said))
+        for (days in 0L..400L) assertFalse(NudgePlan.isDue(task, said.plusDays(days)))
     }
 
     @Test fun privateNotesAndNotesNamingAPrivateSubjectAreNeitherSentNorOffered() = runBlocking {

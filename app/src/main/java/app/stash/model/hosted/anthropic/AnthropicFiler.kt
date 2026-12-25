@@ -28,8 +28,8 @@ import java.util.concurrent.atomic.AtomicReference
 /**
  * Card 46 item 5: files one note with one request. It does not try again by itself: the pipeline's `RetryPolicy` does.
  *
- * **Nothing in the app makes one.** Card 49 plugs it in, behind its own switch; until then a test (`FilerStaysOffTest`)
- * fails if any file of the app does.
+ * Only `Container` makes one (card 49). Its requests pass the poster only while "Let the model sort new notes" is on
+ * (`FilerOffByDefaultTest`).
  */
 class AnthropicFiler(
     private val poster: GatedPoster,

@@ -12,8 +12,8 @@ enum class Outbound(
     val sends: String,
 ) {
     EXTRACT_NOTE(
-        Capability.HOSTED_MODEL, "The hosted model you chose (Anthropic)",
-        "The words of one note and your word list. Never a Private note, never audio, places or times.",
+        Capability.MODEL_FILING, "The hosted model you chose (Anthropic)",
+        ExplanationTexts.FILING_SENDS,
     ),
     ANSWER_QUESTION(
         Capability.HOSTED_MODEL, "The hosted model you chose (Anthropic)",

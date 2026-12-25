@@ -6,7 +6,7 @@ Written 2026-11-11 for the owner, and for anyone he shows the app to; extended t
 
 - Everything you say is stored **on your phone only**. There is no account, no server of ours, and no company holding your notes.
 - Your voice is turned into text **on the phone**, and the audio is never sent anywhere. *(Changed 2026-11-12, decision D77.)* As designed, a voice note also **keeps its recording**, on the phone only, encrypted like a picture, until you delete the note or the recording, so that a wrongly written word can be heard and put right. One switch turns that off; then no sound is kept, as before. Today's prototype keeps no sound at all. See "Recordings of voice notes".
-- To answer a question the phone cannot answer by itself, the app can send **your question and the words of your notes** to a language model run by Anthropic. This is optional: it needs a key you add and a switch. Your voice, your location, pictures and notes marked Private are never sent. The day a note was made is sent; the time of day is not. Anthropic's terms for this service say it does not train its models on that text and deletes it within 30 days, with exceptions listed below.
+- To answer a question the phone cannot answer by itself, the app can send **your question and the words of your notes** to a language model run by Anthropic. It can also have the model **sort each new note** as you make it. Both are optional: they need a key you add and a switch each, and sorting is off until you turn it on. Your voice, your location, pictures and notes marked Private are never sent. The day a note was made is sent; the time of day is not. Anthropic's terms for this service say it does not train its models on that text and deletes it within 30 days, with exceptions listed below.
 - With that option switched off, **no note or question leaves the phone**, and the app still captures, searches and reminds. It answers fewer questions in a sentence.
 - If the phone is lost, the notes are lost, unless you have made an encrypted backup. That is the price of not having a company hold them.
 - Pictures you add are kept **inside the app**, not in your gallery, and are never sent anywhere. The app does not look at what they show.
@@ -24,7 +24,7 @@ Brought up to date 2026-11-24 from the code and the experiment log.
 | The database | A plain, unencrypted file in the app's private storage. Android's own storage encryption protects it while the phone is off, and other apps cannot read it. It stays this way, on purpose, while the app is a development build ([STORAGE.md](STORAGE.md) says why). | Card 14 |
 | Opening the app | No fingerprint or PIN of its own. Anyone holding the phone unlocked can read every note, including a Private one after tapping Show. | Card 02 |
 | Private notes | Marked by saying so, by button, by your own words, or automatically for secrets and for long numbers that are not phone numbers. They are left out of anything that could be sent. The automatic marking can miss: say "private note" when it matters. | Built (cards 13, 31); the second unlock is card 02 |
-| What is sent | *(Card 42, 2026-12-23.)* With a key saved and the switch on, a question the phone cannot answer sends what "What does leave" lists. With no key, nothing is sent. Sorting a note sends nothing in any case. Google's on-phone text reader sends Google usage figures (see "Pictures"). | Built (card 42) |
+| What is sent | *(Card 42, 2026-12-23.)* With a key saved and the switch on, a question the phone cannot answer sends what "What does leave" lists. With no key, nothing is sent. Sorting a note sends nothing until its own switch is turned on *(card 49, 2026-12-25; not yet on the phone)*. Google's on-phone text reader sends Google usage figures (see "Pictures"). | Built (card 42) |
 | The build | A debug build. A computer you have authorised for USB or wireless debugging can read the app's files. A debug-only switch allows screenshots, and is on at present. | A release build, when wanted |
 | Backups | Built 2026-12-23, not yet on the phone: one encrypted file in a folder you choose, opened only by your recovery code. It holds everything, Private notes, pictures and recordings included. Android's own backup is switched off for the app, on purpose. Copies of the database made on the development PC before installs hold real notes. | Card 10 |
 | Losing everything by accident | The app is signed with this PC's own debug key. Installing a build made elsewhere means uninstalling first, and an uninstall deletes every note. | A kept signing key (Q38) |
@@ -67,21 +67,26 @@ On the phone, in one encrypted database in the app's private storage:
 
 *Rewritten 2026-12-23 with card 42 (decisions D95 to D98) and card 43 (D102). It describes what the app does.*
 
-Only if you have entered an API key **and** left the hosted model switched on:
+Only if you have entered an API key **and** left the hosted model switched on. Sorting notes also needs its own switch, "Let the model sort new notes", which is off until you turn it on:
 
 1. **When you ask a question the app cannot answer from its own records:**
    - the question, today's date and the day of the week. A spoken question is sent like a typed one (D102): as the phone heard it, before you have seen it. If a Private name is heard wrongly it may not be recognised, so the question naming it would be sent (Private notes are still never sent);
    - your notes of the last 30 days (up to 60, each cut at 500 characters) and your open to-dos (up to 40);
    - any older notes the model then searches for: up to 15 for each search, 40 for a list, 20 for the history of one thing, or one note in full. It can make up to 10 such lookups for one question.
 
-   Each note goes with a short number made up for that question, the day it was made, its type (such as "to do" or "loan"), and whether it is done or replaced. **Notes about health and money are sent like any other** (D98); mark a note Private to keep it back. A note is also kept back when it is about, or names, a person or thing you marked Private, and so is a question that names one. Numbers of six or more digits are taken out first. A note that is only a picture is not sent, and neither are the words in any picture.
+   Each note goes with a short number made up for that question, the day it was made, its type (such as "to do" or "loan"), any topic it was filed under (a word from the app's own fixed list, such as "car"), and whether it is done or replaced. **Notes about health and money are sent like any other** (D98); mark a note Private to keep it back. A note is also kept back when it is about, or names, a person or thing you marked Private, and so is a question that names one. Numbers of six or more digits are taken out first. A note that is only a picture is not sent, and neither are the words in any picture.
 
    If the model's answer fails the app's word check, the app asks once more: the question and the notes already sent go out a second time, with one fixed instruction saying whether a word or a number was wrong. The answer that failed is not sent back, and nothing more is looked up.
 
    "Why this answer?" under each answer lists every search and every note that was sent.
-2. **When a note is filed:** nothing. Filing with a model is not built. This page changes before it is.
+2. **When you add a note, with "Let the model sort new notes" on** *(card 49)*:
+   - the words of the new note, the day you made it and the day of the week;
+   - your word list (up to 150 words);
+   - up to ten earlier items that look related, or are open to-dos: for each, its type, the day its note was made, whether it is still open, its short title and your words (cut at 300 characters). Up to three of them are notes from the three hours before, so that "got it there" can be tied to "I am at the shop".
 
-Stash stops asking the model for the rest of the month when its answers have cost $2. If you cancel a question, what was already sent stays sent.
+   No topic, no place name the app has worked out, and no list of your people or things is sent beside these words. Numbers of six or more digits are taken out first. A Private note is never sent, nor offered as a related item; a note that names a person or thing you marked Private is kept back too. A note is sent **without your having seen its words** when you speak it: if a Private name is heard wrongly it may not be recognised. Health and money notes are sent like any other (D98). Only notes made after you turn the switch on are sent, even if an older one is read again. Without a network, without room under the monthly limit, or after a failed try, the phone's own rules sort the note and the model is asked later; the main screen says how many are waiting.
+
+Stash stops asking the model for the rest of the month when its answers and sorting together have cost $2. If you cancel a question, what was already sent stays sent.
 
 Things that go along with any internet request and that this app cannot prevent: Anthropic's servers see **when the request arrived** and **the IP address** it came from, which usually reveals your internet provider and rough area. The request is tied to your API key, and the key to the account you paid with. So Anthropic can know that *your account* sent *this text* at *this moment*. It is not anonymous.
 

@@ -13,6 +13,9 @@ object SettingsBackup {
     const val PRIVATE_WORDS = "always_private_words"
     private const val HOSTED = "hosted_enabled"
 
+    /** Card 49: when filing was turned on, on this phone. */
+    const val FILING_FROM = "model_filing_from"
+
     val BACKED_UP: Map<String, Kind> = buildMap {
         put(HOSTED, Kind.BOOLEAN)
         put("notification_enabled", Kind.BOOLEAN)
@@ -27,7 +30,7 @@ object SettingsBackup {
     }
 
     /** About this phone or this moment. */
-    val NOT_BACKED_UP = setOf("seeded", "locked_mic_blocked", "nudge_paused_notice", "precise_location_asked")
+    val NOT_BACKED_UP = setOf("seeded", "locked_mic_blocked", "nudge_paused_notice", "precise_location_asked", FILING_FROM)
 
     /** Only what the owner has changed is stored, so only that is here. */
     fun read(prefs: SharedPreferences): Map<String, Any> = prefs.all.mapNotNull { (k, v) ->

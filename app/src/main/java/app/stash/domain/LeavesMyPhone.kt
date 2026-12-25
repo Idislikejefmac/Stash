@@ -45,8 +45,15 @@ object LeavesMyPhone {
     ): List<Row> = Outbound.entries.map { k ->
         val t = ExplanationTexts.row(k)
         val switchOn = isOn(k.capability)
-        if (switchOn && !keyAdded && k.capability == Capability.HOSTED_MODEL) {
-            Row(k, t.title, ExplanationTexts.destination(k, provider), t.sent, false, NO_KEY_STATE)
+        // Filing goes with the model's key, which is not handed out while the model switch is off (card 49).
+        val blocked = when {
+            !switchOn -> null
+            k.capability == Capability.MODEL_FILING && !isOn(Capability.HOSTED_MODEL) -> FilingWords.MODEL_OFF
+            !keyAdded && k.capability in ExplanationTexts.NEEDS_KEY -> NO_KEY_STATE
+            else -> null
+        }
+        if (blocked != null) {
+            Row(k, t.title, ExplanationTexts.destination(k, provider), t.sent, false, blocked)
         } else {
             Row(k, t.title, ExplanationTexts.destination(k, provider), t.sent, switchOn, state(switchOn, stats(k), nowMs, zone))
         }

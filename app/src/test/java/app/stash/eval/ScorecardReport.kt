@@ -15,18 +15,21 @@ class Scorecard(val probe: RunResult, val full: RunResult) {
     fun marks(results: List<QuestionResult>): Map<Mark, Int> = Mark.entries.associateWith { m -> results.count { it.marked.mark == m } }
 
     companion object {
+        /** Both runs, with the notes filed from [filing] when there is one. */
+        fun of(filing: Filing?): Scorecard {
+            val notes = EvalCorpus.notes()
+            val questions = EvalCorpus.questions()
+            return Scorecard(
+                UnderstandingScorecard.run(notes.filter { it.probe }, questions.filter { it.probe }, filing = filing),
+                UnderstandingScorecard.run(notes, questions, filing = filing),
+            )
+        }
+
         /** The audit's own marks for its 60 questions. It had no never-noted question: its "5 N" were misses (M here). */
         val AUDIT: Map<Mark, Int> = mapOf(Mark.A to 10, Mark.B to 26, Mark.C to 15, Mark.N to 0, Mark.P to 2, Mark.M to 5, Mark.W to 2, Mark.I to 0)
 
         /** Computed once per test JVM: the run is the same every time. */
-        val today: Scorecard by lazy {
-            val notes = EvalCorpus.notes()
-            val questions = EvalCorpus.questions()
-            Scorecard(
-                UnderstandingScorecard.run(notes.filter { it.probe }, questions.filter { it.probe }),
-                UnderstandingScorecard.run(notes, questions),
-            )
-        }
+        val today: Scorecard by lazy { of(null) }
     }
 }
 
@@ -34,10 +37,11 @@ class Scorecard(val probe: RunResult, val full: RunResult) {
 object ScorecardReport {
     val DIR = File("build/reports/understanding")
 
-    fun write(card: Scorecard, failures: List<String>, dir: File = DIR) {
+    /** [name] keeps a filed run's report (card 49) beside the ordinary one; [preface] says how it was filed. */
+    fun write(card: Scorecard, failures: List<String>, dir: File = DIR, name: String = "scorecard", preface: String = "") {
         dir.mkdirs()
-        File(dir, "scorecard.md").writeText(markdown(card, failures))
-        File(dir, "scorecard.json").writeText(json(card, failures).toString(2))
+        File(dir, "$name.md").writeText((if (preface.isEmpty()) "" else "$preface\n\n") + markdown(card, failures))
+        File(dir, "$name.json").writeText(json(card, failures).toString(2))
     }
 
     private fun percent(f: Figure) = if (f.outOf == 0) "-" else "${Math.round(100.0 * f.value / f.outOf)}%"

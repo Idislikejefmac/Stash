@@ -76,6 +76,19 @@ object ExplanationTexts {
     const val NOTHING_LEAVES = "Nothing leaves your phone."
     const val NOTHING = "Nothing"
 
+    /** Card 49, "what it sends" for filing: on the card, in "What leaves my phone" and in the register. */
+    const val FILING_SENDS =
+        "The words of each new note, the day you made it, your word list, and up to ten of your earlier notes that look " +
+            "related (your words and their dates). Never a Private note, never audio, pictures or your location. Numbers " +
+            "of six or more digits are blanked first."
+
+    /** Who receives it, and Anthropic's keeping: the sentences of the card for questions, shared by both cards. */
+    private fun goesTo(live: CardLive) =
+        "They go to ${live.provider}, under that company's terms${if (live.termsLink.isBlank()) "" else " (${live.termsLink})"}. " +
+            KEPT
+
+    private const val KEPT = "It deletes them within 30 days, or keeps them for up to 2 years if it flags them as breaking its rules."
+
     /**
      * Voice notes, "What it sends": the sentence "We have not yet confirmed this on your phone model." is shown until the
      * aeroplane-mode test in docs/EXPERIMENT_LOG.md is recorded as passed. Not recorded yet (2026-11-24).
@@ -130,23 +143,30 @@ object ExplanationTexts {
             },
         )
 
-        // OWNER REVIEW (card 42, D95 to D98): what a question sends. Sorting notes with the model is not built, and these
-        // lines say so.
+        // OWNER REVIEW (card 42, D95 to D98): what a question sends. Sorting notes is the next card, with its own switch.
         Capability.HOSTED_MODEL -> CardText(
             title = "A model to answer your questions",
             youGet = "When the phone cannot answer a question by itself, a model reads your notes and answers in a few sentences, with your " +
-                "own words and their dates underneath. It only reads: it cannot change a note. It does not sort your notes yet.",
+                "own words and their dates underneath. It only reads: it cannot change a note.",
             sends = "For each question the phone cannot answer: the question, today's date, your notes of the last 30 days, your open to-dos, and any " +
                 "older notes the model searches for, each with its date. A spoken question is sent as the phone heard it, before you " +
-                "have seen it. They go to ${live.provider}, under that company's terms" +
-                "${if (live.termsLink.isBlank()) "" else " (${live.termsLink})"}. It deletes them within 30 days, or keeps them for up to 2 years if it " +
-                "flags them as breaking its rules. Notes about health and money are sent like any other unless you mark them " +
+                "have seen it. ${goesTo(live)} Notes about health and money are sent like any other unless you mark them " +
                 "Private. Numbers of six or more digits are taken out first. Never your voice, your location, pictures or the words " +
                 "in them, or anything marked Private.",
             ifOff = "Nothing is sent. The phone still answers what it can by itself, such as where you put something or what is on your " +
                 "list. For other questions it shows the notes that match.",
             costs = "You pay ${live.provider} with your own API key; your chat subscription does not cover this. Stash stops asking the model " +
                 "for the rest of the month once its answers have cost \$2.",
+        )
+
+        // Card 49. The wording is the card's table; the last two sentences of "What it sends" are the question card's.
+        Capability.MODEL_FILING -> CardText(
+            title = "Let the model sort new notes",
+            youGet = "Each new note is sorted into to-dos, reminders, ideas, musings and more, with a topic, and with extra words so " +
+                "that loose questions find it. A note that finishes or corrects an older one is linked to it.",
+            sends = "$FILING_SENDS ${goesTo(live)}",
+            ifOff = "Notes are still saved and sorted by the phone. Nothing is sent when you add a note.",
+            costs = "About a fifteenth of a cent a note, from your own key. It shares the \$2 monthly limit with questions.",
         )
 
         // OWNER REVIEW: the page's "What you get" and "If it's off" also promise outings and the shopping list at the shop
@@ -233,8 +253,7 @@ object ExplanationTexts {
     data class RowText(val title: String, val sent: String)
 
     fun row(kind: Outbound): RowText = when (kind) {
-        // Nothing sorts notes with the model yet, so nothing is sent for it, whatever the switch says.
-        Outbound.EXTRACT_NOTE -> RowText("Sorting a note", "nothing yet: this version does not sort notes with the model")
+        Outbound.EXTRACT_NOTE -> RowText("Sorting a note", FILING_SENDS)
         Outbound.ANSWER_QUESTION -> RowText(
             "Answering a question",
             "your question (typed, or spoken as the phone heard it), today's date, your notes of the last 30 days, your open to-dos, and older notes the model searches for, with their dates",
@@ -248,7 +267,10 @@ object ExplanationTexts {
 
     /** Where a kind goes: the hosted model's company for a hosted kind, otherwise the register's own words. */
     fun destination(kind: Outbound, provider: String): String =
-        if (kind.capability == Capability.HOSTED_MODEL) provider else kind.destination
+        if (kind.capability in NEEDS_KEY) provider else kind.destination
+
+    /** The capabilities that need the owner's key: each sends to the hosted model's company. */
+    val NEEDS_KEY = setOf(Capability.HOSTED_MODEL, Capability.MODEL_FILING)
 }
 
 /** Android's own names for the permissions a capability asks for, as its permission screens show them. */

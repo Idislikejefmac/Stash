@@ -246,6 +246,7 @@ class BackupServiceTest {
         closeSetting = app.stash.domain.CloseSetting.entries.last(); lifetimes = app.stash.domain.TaskLifetimes(1, 2, 3, 4)
         nudge = app.stash.domain.NudgeSettings(dailyOn = false); pausedNoticePending = true; preciseLocationAsked = true
         Capability.entries.forEach { setSwitch(it, false) }
+        setSwitch(Capability.MODEL_FILING, true) // on, so that the moment it came on is stored too
     }
 
     @Test fun everySettingIsOnAListAndNoKeyIsInTheBackup() {

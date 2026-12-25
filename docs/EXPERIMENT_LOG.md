@@ -1350,3 +1350,26 @@ Checked by the owner the same day: the count beside To do matches the screen. Th
 - **Limit found:** a file made with this phone's own code is opened with the stored key, so no code is asked. That is as built, but it means nothing on this phone can test the code the owner wrote down; set-up checks only its last 4 characters.
 - The handoff's "106 recordings" at the version 6 install was 106 attachments, pictures included.
 - Not checked: saving the readable file, a cloud folder, a restore on another phone or emulator.
+
+## 2026-12-25: card 49 built on the PC (filing switch; scorecard with filed notes)
+
+No request was made and nothing was installed. 1455 unit tests, 0 failed, 2 skipped; the gate passed, totals unchanged.
+
+- Turning a switch on is not enough to keep "only new notes": any re-read of an old note would have sent it. The pipeline now compares the note's time with the time the switch came on.
+- A recording made by `scoreFiler` for the corpus cannot drive the scorecard: it leaves out held-out notes, so related items (and the reply's link numbers) would differ. `scoreFiler -Pset=scorecard` records through the scorecard's own run and keeps each reply under its whole request; a replay with any other request is counted and fails the gate. On the whole corpus, with a pretend service, the requests came out the same each run.
+- The filed run makes up to 171 requests (58 probe, 113 whole corpus), about 12 cents. Not yet run.
+- Filing sends no topics; a question's notes do (fixed-list words). `PRIVACY.md` says so.
+
+## 2026-12-25: the scorecard with model-filed notes: better overall, never-noted floor missed
+
+Lead rerun of card 49's build: 1455 unit tests, 0 failed, 2 skipped; ordinary gate passes, totals unchanged. Then, with the owner's yes ("run ok"), `scoreFiler -Pset=scorecard -PmaxCents=15`: 171 requests, all answered, $0.108. The recording is kept as `app/src/test/resources/filer/scorecard-replies-20261225.json` (invented notes) so the run need not be paid for again while the request stays the same.
+
+| Whole corpus, 112 | A | B | C | N | P | M | W | I |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Phone's rules only | 39 | 24 | 13 | 5 | 7 | 24 | 0 | 0 |
+| Notes filed by the model | 44 | 39 | 6 | 3 | 7 | 13 | 0 | 0 |
+
+- **The filed gate fails one floor: `total.N` 3 of 15, floor 5.** Two more never-noted questions now get a list of notes in place of "I don't have a note about that". Likely cause, not confirmed: the extra search words the model adds make unrelated notes match. Every other floor holds; confidently wrong and invented stay at zero. **Card 49 is not installed until this passes;** the floor is not lowered.
+- `./gradlew.bat :app:understandingGate -Pfiled=app/src/test/resources/filer/scorecard-replies-20261225.json` repeats it, sending nothing. A failing run prints question ids, held-out ones included: read the totals only.
+- The first recording attempt sent 171 requests with a key that was refused (401) and cost nothing: the session's environment held the key from before the owner replaced it. Read the user variable fresh for a paid run. The recorder should stop at the first refused key; it does not.
+- Baseline correction: the suite was 1439 before card 49, not 1437.

@@ -3,12 +3,12 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-25, after the first backup and restore on the phone.
-2. **Running:** nothing. Daemons ended; phone disconnected.
-3. **Held for the owner:** push; whether to build "Check my code"; card 49's filing wording when built.
-4. **Committed since the last handoff:** To do rename and count (`72fde44`, installed), checks recorded.
-5. **Next action:** get the owner's answer on "Check my code", then card 49: run the gate with topics and kinds filled, build the switch, show its wording before installing.
-6. **Only this session knows:** nothing.
+1. **Written:** 2026-12-25, after card 49 was built on the PC and the scorecard was run with model-filed notes.
+2. **Running:** nothing. Daemons ended. The phone is still connected over wireless adb (it was at the start of this session too).
+3. **Held for the owner:** push; the rest of card 49's wording (listed in the card); card 49's filing wording when built.
+4. **Committed since the last handoff:** first backup and restore (`a7f4460`); card 49 built on the PC, **not installed**.
+5. **Next action:** make the filed scorecard pass: with model-filed notes `total.N` is 3 against a floor of 5 (log, 2026-12-25). Find why two more never-noted questions list notes (tuning questions only, never the held-out ones), fix, rerun `:app:understandingGate -Pfiled=app/src/test/resources/filer/scorecard-replies-20261225.json`. Then the open items in card 49's last section, safety copy, install, and the owner turns the switch on.
+6. **Only this session knows:** nothing. Owner, 2026-12-25: development mode, keep friction low; "Check my code" for backups declined for now; questions to Anthropic are fine; no picture leaves the phone without their approval (memory notes).
 
 Open: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)? Card 48 lists already hide them.
 
@@ -17,13 +17,13 @@ Open: should reminders and To handle also hide a note that only names a Private 
 | | State on 2026-12-23 |
 | --- | --- |
 | Branch | `card-26h`; the phone has the newest code (`72fde44`). Nothing has been pushed. |
-| Unit tests | 1437 run, 0 failed, 2 skipped (lead rerun); scorecard gate passes, totals unchanged. |
+| Unit tests | 1455 run, 0 failed, 2 skipped (lead rerun 2026-12-25); scorecard gate passes, totals unchanged. With model-filed notes: A 44, B 39, C 6, N 3, P 7, M 13, W 0, I 0, and the N floor (5) is missed. |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
 | On the phone | `9ad8b62`, installed over the top 2026-12-25: database version 6, same counts (135 notes, 106 attachments), no crash. Key `Stash phone`, expires 2027-01-22. Latest safety copy: `C:\jeffsource\stash-safety-46` |
 | Checked on the phone | Cards 28, 29 and 31 with typed notes and questions, 2026-11-24: they behave as built; three noise problems found (`EXPERIMENT_LOG.md`, "Cards 28, 29 and 31: phone check"). Not checked: spoken questions, source-line tap, largest text, card 30's offer |
 | Hosted model | Card 42 calls it for questions the phone cannot answer. Run on invented notes 2026-12-23 (A 58, W 0 of 95; about $0.25 spent in all); **installed 2026-12-23; the key is on the phone.** The switch is on by default, so saving a key starts sending |
 
-Built: cards 42, 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a to 16g, 23, 26a to 26h, 26j, 26k, 27 to 31, 44 to 48, 51, 52, 53 (A and B), 54a. Not built: 02, 04, 09 to 12, 14, 15, 16h to 16l, 17 to 22, 26i, 26l, 32 to 41, 49, 50, 53 (C, D, scorecard group), 54b. "Built" means tested on the PC; what has been seen on the phone is in the log.
+Built: cards 49 (PC only, switch off, not installed), 42, 01, 03, 05, 06 (first pass), 07 (pass 1), 08 (pass 1), 13, 16a to 16g, 23, 26a to 26h, 26j, 26k, 27 to 31, 44 to 48, 51, 52, 53 (A and B), 54a. Not built: 02, 04, 09 to 12, 14, 15, 16h to 16l, 17 to 22, 26i, 26l, 32 to 41, 50, 53 (C, D, scorecard group), 54b. "Built" means tested on the PC; what has been seen on the phone is in the log.
 
 ## Next
 Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replaces the old order of cards 32 to 41.
@@ -36,7 +36,7 @@ Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replac
 5. Still unchecked: the three noise fixes installed 2026-11-25.
 
 ## Filer (cards 44 to 50)
-- 44 to 48 built, 49 and 50 not. Card 49 (switch and wording) must not be installed before the owner reads its wording; nothing sends notes for filing until then.
+- 44 to 49 built, 50 not. Card 49 is on the PC only; the phone's code cannot file by the model. Main wording approved 2026-12-25 ("wording ok"); the rest is listed in the card.
 - Before card 49 goes on: run the scorecard with topics filled (the topic names "home" and "work" may match ordinary words); `PRIVACY.md` must list topics as sent; a reminder time with no day is never nudged.
 - "When did I last", "did I", notes on a date, "about" and readings can still quote a corrected note as current (card 47).
 

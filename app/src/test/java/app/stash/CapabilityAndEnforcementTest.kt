@@ -90,7 +90,7 @@ class CapabilityAndEnforcementTest {
     }
 
     @Test fun aKindWhoseCapabilityIsOffIsRefusedBeforeAnyConnectionAndNotCounted() {
-        val switches = MemorySwitches().also { it.setSwitch(Capability.HOSTED_MODEL, false) }
+        val switches = MemorySwitches().also { it.setSwitch(Capability.MODEL_FILING, false) }
         val counter = MemoryOutboundCounter()
         var connected = false
         val poster = GatedPoster(CapabilityGate(Capabilities(switches, PermissionCheck { true }), counter, FakeClock()), HttpPoster { connected = true; HttpReply(200, "x") })
@@ -107,7 +107,8 @@ class CapabilityAndEnforcementTest {
     @Test fun countsRiseByKindThisMonthAndRestartNextMonth() {
         val clock = FakeClock(1_794_398_400_000L) // 2026-11-11
         val counter = MemoryOutboundCounter()
-        val gate = CapabilityGate(Capabilities(MemorySwitches(), PermissionCheck { true }), counter, clock)
+        val switches = MemorySwitches().also { it.setSwitch(Capability.MODEL_FILING, true) }
+        val gate = CapabilityGate(Capabilities(switches, PermissionCheck { true }), counter, clock)
         val poster = GatedPoster(gate, HttpPoster { HttpReply(200, "ok") })
         repeat(2) { poster.post(Outbound.EXTRACT_NOTE, "u", emptyMap(), OutBody("{}", emptyList())) }
         poster.post(Outbound.ANSWER_QUESTION, "u", emptyMap(), OutBody("{}", emptyList()))
