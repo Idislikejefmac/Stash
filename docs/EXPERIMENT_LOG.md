@@ -1339,3 +1339,5 @@ Two spoken test notes with invented words, precise location already allowed. Ind
 ## 2026-12-25: Lists on the phone
 
 The owner opened Lists, To do: fine, but the row led to a screen named "To handle". Renamed to "To do" and the row now counts that screen's rows (card 48). 1439 unit tests, 0 failed, 2 skipped.
+
+Checked by the owner the same day: the count beside To do matches the screen. The Lists button (outline only) was easy to miss; the owner chose to leave it.

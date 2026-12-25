@@ -3,11 +3,11 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-25, after installing version 6.
-2. **Running:** nothing. Daemons ended; adb may still be connected (wireless).
-3. **Held for the owner:** push; first backup; card 49's filing wording when built. Waiting wording approved (D106).
-4. **Committed since the last handoff:** the install record.
-5. **Next action:** the owner checks that the To do screen and the count on Lists agree (installed `72fde44`); card 54a passed on the phone.
+1. **Written:** 2026-12-25, after the version 6 install and the phone checks of cards 54a and 48.
+2. **Running:** nothing. Daemons ended; phone disconnected.
+3. **Held for the owner:** push; first backup; card 49's filing wording when built.
+4. **Committed since the last handoff:** To do rename and count (`72fde44`, installed), checks recorded.
+5. **Next action:** offer the first backup (one step at a time), then card 49: run the gate with topics and kinds filled, build the switch, show its wording before installing.
 6. **Only this session knows:** nothing.
 
 Open: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)? Card 48 lists already hide them.
