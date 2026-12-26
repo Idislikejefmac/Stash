@@ -1415,3 +1415,11 @@ Tried and rejected, each measured on the filed scorecard:
 - `HOSTED_SETTINGS` and the question card's cost line now say that sorting notes also sends and shares the $2 limit (wording awaiting the owner).
 - 1467 tests, 0 failed, 2 skipped. Both scorecards unchanged: ordinary A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0; filed A 44, B 39, C 6, N 5, P 7, M 11, W 0, I 0, with all 171 recorded requests still replaying.
 - `PRIVACY.md` checked against the code: a note's topic goes with a question and is listed; no topic goes when a note is sorted, as the page says.
+
+## 2026-12-25: the design audit, and card 55 (the walks read the whole note)
+
+- **Audit** (`docs/DESIGN_AUDIT_2026-12-25.md`), the first to read the real notes (owner's approval the same day). The linked store is the right shape and is empty on the phone: `act` null on every item, no thing rows. The invented test notes are far shorter and cleaner than real speech (median 9 words against 22). The router recognises 11 of 44 natural wordings of a "last time" question. Cards 55 to 62 come from it.
+- **Card 55, fault reproduced first:** a newer model-filed note that names the thing outside any stored quote was invisible to the walk, which then gave the older date with no warning. Now the words of a note that none of its items quote are read by the doubt checks and by "No note says ...".
+- Two things the card did not foresee, both in `Lookups.walk`: a note with a Private item is never quoted whole (only its non-Private item's quote); a to-do pointed out as a newer note had its age written twice.
+- Open, to be measured when real notes are filed: the place alone in unquoted words raises the doubt even when a thing was asked ("I'm at the shop. Got bread", with only the second sentence quoted). If the model often leaves the shop out of its quotes this will be noisy; a narrowing is to ignore the place when an item of that note is already filed there.
+- 1477 tests, 0 failed, 2 skipped (10 added). Both scorecards unchanged; all 171 recorded requests replay.

@@ -1,6 +1,6 @@
 # 55 · The walks read the whole note, not only the stored quote
 
-**Status: written 2026-12-25, not built.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F2. Read [00-READ-FIRST.md](00-READ-FIRST.md) and card [53](53-walks-questions-names.md) first.
+**Status: written and built on the PC 2026-12-25 (see the end), not installed.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F2. Read [00-READ-FIRST.md](00-READ-FIRST.md) and card [53](53-walks-questions-names.md) first.
 
 | | |
 | --- | --- |
@@ -58,3 +58,23 @@ No new sentence. Rule 2 reuses "A newer note also mentions Costco:" / "... menti
 
 - More answers open with "A newer note, shown below, may change this." That is the intended direction; rule 5 keeps it to words nothing filed.
 - A long note is quoted whole under the doubt line, as unsorted notes already are.
+
+## What was built, and what differs
+
+Built 2026-12-25 on the PC. Not installed, nothing sent. 1477 unit tests, 0 failed, 2 skipped (10 new, all in `WalksTest`; no existing expectation changed). Both gates pass with totals unchanged: A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0; with the filed recording A 44, B 39, C 6, N 5, P 7, M 11, W 0, I 0, and 0 requests not recorded.
+
+| Part | Where |
+| --- | --- |
+| Words no item quotes (rule 1) | `Walks.unquoted` in `ask/Walk.kt`, kept as separate runs so that words either side of a quote are not read as one name |
+| Pointing out, and "No note says" (rules 2, 4) | `placeUnquoted` and `thingUnquoted`, read in `doubt()` and `none()` |
+| The whole note in the line (rule 3) | `DoubtNote.whole`, read by `WalkWords` |
+
+**Differs from the card: two small changes in `Lookups.walk`** (`ask/Lookups.kt`)
+
+- **A note with a Private item is not quoted whole.** Its Private item is not among the walk's rows, so the whole note would have shown those words. It is still pointed out, with the quote of the item that is not Private.
+- **A to-do pointed out as a newer note** would have had its age written twice, because the age of "On your list" lines is added there. It is now added only to a line that has none.
+
+**Limits**
+
+- As the card says, the place alone is enough, also when a thing was asked. "I'm at Costco. Got bread", with only "Got bread" quoted, is pointed out for "When did I last buy chicken at Costco?", though its item is already filed at Costco. For the same reason it stops "No note says you bought chicken at Costco". How often depends on how the model quotes; not measured.
+- A place name cut in two by a quote, or an ordinary-word place whose "at" is inside the quote, is not seen.

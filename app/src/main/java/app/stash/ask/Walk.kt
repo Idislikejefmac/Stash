@@ -11,6 +11,7 @@ import app.stash.domain.SubjectResolver
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Collections
 
 /** The place a question names: one place, or any place of a kind ("any grocery store"). */
 sealed interface PlaceAsked {
@@ -82,8 +83,11 @@ data class Walked(
 /** Why a note may change the answer above it. */
 enum class Doubt { UNSORTED, GUESSED_PLACE, NO_PLACE, NO_DAY, CORRECTS, NO_KIND, MENTIONS }
 
-/** [strong]: it could well be the answer, so the headline says so. [name] is the place or thing it is about. */
-data class DoubtNote(val row: NoteRow, val why: Doubt, val name: String, val strong: Boolean = true)
+/**
+ * [strong]: it could well be the answer, so the headline says so. [name] is the place or thing it is about. [whole]: the
+ * words that raised it are in no item's quote, so the line shows the whole note (card 55).
+ */
+data class DoubtNote(val row: NoteRow, val why: Doubt, val name: String, val strong: Boolean = true, val whole: Boolean = false)
 
 sealed interface WalkFound {
     /** [heads]: every item of the newest day. [tookAs]: the name in the notes that the asked one only sounds like. */
@@ -118,6 +122,7 @@ class Walks(
         private val VISITS = setOf(Act.VISITED, Act.BOUGHT, Act.ATE_OR_DRANK)
         private val EARLIEST = LocalDate.of(1900, 1, 1).toEpochDay()
         private val BEFORE_A_PLACE = setOf("at", "from", "to", "in", "near")
+        private val WORD = Regex("[\\p{L}\\p{N}]+")
 
         private fun plain(s: String) = s.replace("'", "").replace("\u2019", "")
         private fun key(s: String) = SubjectResolver.normalise(plain(s))
@@ -136,6 +141,8 @@ class Walks(
     private val byId = names.associateBy { it.id }
     private val byRecord = rows.filter { it.recordId != null }.associateBy { it.recordId!! }
     private val live = rows.filter { !it.superseded }
+    private val byCapture by lazy { rows.groupBy { it.captureId } }
+    private val unquoted = mutableMapOf<String, List<String>>()
     private val NoteRow.f: Filed get() = filed ?: Filed(byFiler = false)
 
     fun run(walk: Walk): WalkFound? {
@@ -208,17 +215,50 @@ class Walks(
 
         fun namesPlace(r: NoteRow) = place != null && (r.f.placeId in place.ids || r.f.placeId in place.alike || place.spellings.any { says(r, it) })
         fun namesThing(r: NoteRow) = thing != null && (of(r) || r.f.things.any { it in broader } || stems(text(r)).containsAll(thing))
+
+        /** Whether the words of its note that no item quotes say the place, or the thing. Only of a filed row. */
+        fun placeUnquoted(r: NoteRow) = place != null && place.spellings.any { says(unquoted(r), it) }
+        fun thingUnquoted(r: NoteRow) = thing != null && stems(unquoted(r).joinToString(" ")).containsAll(thing)
         fun shownThings(r: NoteRow) = r.f.things.filter { thing == null || it in thingIds }.mapNotNull { byId[it]?.name }.distinct()
     }
 
     private fun text(r: NoteRow) = if (r.f.byFiler) "${r.title} ${r.quote}" else r.captureText
 
-    /** Whether a note says a place's name. One made of ordinary words ("target") only after "at", "from" and the like. */
-    private fun says(r: NoteRow, name: List<String>): Boolean {
-        val have = keys(text(r))
+    /**
+     * Card 55: the runs of words of [r]'s note that no item of that note quotes, matched as `ExtractionChecks.quoteInText`
+     * does. All of the note when one of the quotes is not in it.
+     */
+    private fun unquoted(r: NoteRow): List<String> = unquoted.getOrPut(r.captureId) {
+        val words = WORD.findAll(r.captureText).toList()
+        val said = words.map { it.value.lowercase() }
+        val quoted = BooleanArray(words.size)
+        for (row in byCapture.getValue(r.captureId)) {
+            val quote = Searcher.tokens(row.quote)
+            val at = if (quote.isEmpty()) -1 else Collections.indexOfSubList(said, quote)
+            if (at < 0) return@getOrPut listOf(r.captureText)
+            quoted.fill(true, at, at + quote.size)
+        }
+        val runs = mutableListOf<String>()
+        var i = 0
+        while (i < words.size) {
+            if (quoted[i]) { i++; continue }
+            val from = i
+            while (i < words.size && !quoted[i]) i++
+            runs += r.captureText.substring(words[from].range.first, words[i - 1].range.last + 1)
+        }
+        runs
+    }
+
+    private fun says(r: NoteRow, name: List<String>) = says(listOf(text(r)), name)
+
+    /** Whether one of [texts] says a place's name. One made of ordinary words ("target") only after "at", "from" and the like. */
+    private fun says(texts: List<String>, name: List<String>): Boolean {
+        if (name.isEmpty()) return false
         val ordinary = name.all(CommonWords::has)
-        return have.windowed(name.size).withIndex().any { (i, w) ->
-            w == name && (!ordinary || have.take(i).dropLastWhile { it == "the" || it == "a" }.lastOrNull() in BEFORE_A_PLACE)
+        return texts.map(::keys).any { have ->
+            have.windowed(name.size).withIndex().any { (i, w) ->
+                w == name && (!ordinary || have.take(i).dropLastWhile { it == "the" || it == "a" }.lastOrNull() in BEFORE_A_PLACE)
+            }
         }
     }
 
@@ -275,10 +315,13 @@ class Walks(
         fun about(onPlace: Boolean) = if (onPlace) place else thing ?: "it"
         return when {
             !f.byFiler -> when {
-                a.namesPlace(r) -> DoubtNote(r, Doubt.UNSORTED, a.place!!.shown ?: placeSaid(a.place, r))
+                a.namesPlace(r) -> DoubtNote(r, Doubt.UNSORTED, a.place!!.shown ?: placeSaid(a.place, r.f.placeId) { says(r, it) })
                 a.namesThing(r) -> DoubtNote(r, Doubt.UNSORTED, "")
                 else -> null
             }
+            // Words nothing quotes are nobody's: not even a to-do's.
+            a.placeUnquoted(r) -> DoubtNote(r, Doubt.MENTIONS, a.place!!.shown ?: placeSaid(a.place) { says(unquoted(r), it) }, whole = true)
+            a.thingUnquoted(r) -> DoubtNote(r, Doubt.MENTIONS, "it", whole = true)
             r.kind == RecordKind.TASK -> null
             a.matches(r) -> when {
                 a.place != null && f.placeGuessed -> DoubtNote(r, Doubt.GUESSED_PLACE, place)
@@ -296,9 +339,9 @@ class Walks(
         }
     }
 
-    /** The place of a kind that an unsorted note says. */
-    private fun placeSaid(p: Places, r: NoteRow): String =
-        names.firstOrNull { n -> n.id in p.ids && (n.id == r.f.placeId || n.spellings.any { says(r, keys(it)) }) }?.name ?: p.ofKind?.let { WalkWords.one(it.said) }.orEmpty()
+    /** The place of a kind that a note says, or that it is known to be at ([at]). */
+    private fun placeSaid(p: Places, at: String? = null, says: (List<String>) -> Boolean): String =
+        names.firstOrNull { n -> n.id in p.ids && (n.id == at || n.spellings.any { says(keys(it)) }) }?.name ?: p.ofKind?.let { WalkWords.one(it.said) }.orEmpty()
 
     /**
      * An item that would have been the answer, or a newer one, but was corrected by a note that names no place ("No, it
@@ -327,6 +370,7 @@ class Walks(
         if (corrections(a, null)?.isEmpty() != true) return null
         val doubts = mutableListOf<DoubtNote>()
         for (r in live) {
+            if (r.f.byFiler && (a.placeUnquoted(r) || a.thingUnquoted(r))) return null
             if (!a.namesThing(r) || (r.kind == RecordKind.TASK && r.f.byFiler)) continue
             when {
                 r.f.byFiler && r.f.sure && a.matches(r) && r.f.placeGuessed -> doubts += DoubtNote(r, Doubt.GUESSED_PLACE, byId[r.f.placeId]?.name.orEmpty())

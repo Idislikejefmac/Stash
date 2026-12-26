@@ -26,6 +26,8 @@ object WalkWords {
     private fun source(r: NoteRow, age: (NoteRow) -> String) =
         SourceNote(r.recordId ?: r.captureId, r.captureId, r.title, r.quote.ifBlank { r.captureText }, age(r))
 
+    private fun source(d: DoubtNote, age: (NoteRow) -> String) = source(d.row, age).let { if (d.whole) it.copy(quote = d.row.captureText) else it }
+
     fun doubt(d: DoubtNote): String = when (d.why) {
         Doubt.UNSORTED -> if (d.name.isEmpty()) "A newer note mentions it and is not sorted yet:" else "A newer note mentions ${d.name} and is not sorted yet:"
         Doubt.GUESSED_PLACE -> "Probably at ${d.name} (you did not name the place):"
@@ -62,12 +64,12 @@ object WalkWords {
             val lead = took(placeOf(walk), found.tookAs) + if (found.doubts.any { it.strong }) "$MAY_CHANGE " else ""
             Answer(
                 lead + claim(walk, found, today) + counted + sorted(found.unsorted, newer = true),
-                found.heads.map { source(it, age) }, found.doubts.map { extra(doubt(it), source(it.row, age)) }, usedBy(found.counted),
+                found.heads.map { source(it, age) }, found.doubts.map { extra(doubt(it), source(it, age)) }, usedBy(found.counted),
             )
         }
         is WalkFound.None -> {
             walk as Walk.LastOf
-            val extras = found.doubts.map { extra(doubt(it), source(it.row, age)) } +
+            val extras = found.doubts.map { extra(doubt(it), source(it, age)) } +
                 extra("The last purchase you noted at ${found.other.place ?: found.place}:", source(found.other, age)) +
                 found.todos.map { extra("On your list:", SourceNote(it.record.id, it.capture.id, it.record.title, it.record.quote, "")) }
             Answer("${took(walk.place, found.tookAs)}No note says you bought ${walk.thing} at ${found.place}.", emptyList(), extras)

@@ -10,6 +10,7 @@ import app.stash.ask.Router
 import app.stash.ask.Walk
 import app.stash.ask.WalkWords
 import app.stash.data.*
+import app.stash.domain.Attention
 import app.stash.domain.NameKind
 import app.stash.domain.RecordKind
 import kotlinx.coroutines.runBlocking
@@ -273,6 +274,144 @@ class WalksTest {
         assertTrue(r.text, r.text.startsWith(WalkWords.MAY_CHANGE) && "bin bags" in r.text); assertEquals(2, r.extras.size)
         note("bought chicken", 20, things = listOf("chicken"))
         assertTrue(ask(lastChicken).extras.any { it.text.startsWith("This note does not say where:") })
+    }
+
+    // ---------------------------------------------------------------- card 55: words of a filed note that no item quotes
+
+    private val longTrip = "at Costco we got bread walnuts soup and detergent and then later some chicken"
+
+    /** Chicken on the 5th, and a longer trip on the 12th whose item stops quoting before the chicken. */
+    private suspend fun shortQuote(change: (RecordEntity) -> RecordEntity = { it }) {
+        note("got chicken at Costco", 5, "Costco", listOf("chicken"))
+        note(longTrip, 12, "Costco", listOf("bread", "walnuts", "soup", "detergent")) {
+            change(it.copy(title = "Costco shopping", quote = "at Costco we got bread walnuts soup and detergent"))
+        }
+    }
+
+    private suspend fun chickenOnTheFifthMayChange() {
+        for ((q, head) in listOf(
+            "When did I last buy chicken at Costco?" to "The last time you noted buying chicken at Costco: Saturday 5 December: chicken.",
+            "When did I last buy chicken" to "The last time you noted buying chicken: Saturday 5 December: chicken, at Costco.",
+        )) {
+            val r = ask(q)
+            assertEquals("${WalkWords.MAY_CHANGE} $head", r.text)
+            assertEquals("A newer note also mentions it: \"$longTrip\" \u00b7 8 days ago", r.extras.single().text)
+        }
+    }
+
+    @Test fun aNewerFiledNoteThatSaysTheThingOutsideItsQuoteIsPointedOut() = runBlocking {
+        shortQuote()
+        chickenOnTheFifthMayChange()
+    }
+
+    @Test fun aNewerFiledNoteThatSaysThePlaceOutsideItsQuoteIsPointedOut() = runBlocking {
+        shops()
+        note("Got rope at Costco", 12, "Costco", listOf("rope"))
+        val text = "picked up a prescription and then stopped at Costco for coffee"
+        note(text, 13, "Walgreens", listOf("prescription")) { it.copy(quote = "picked up a prescription") }
+        for (q in listOf(lastAtCostco, "What did I last buy at a grocery store?")) {
+            val r = ask(q)
+            assertTrue(r.text, r.text.startsWith(WalkWords.MAY_CHANGE) && "rope" in r.text && "Saturday 12 December" in r.text)
+            assertEquals("A newer note also mentions Costco: \"$text\" \u00b7 7 days ago", r.extras.single().text)
+        }
+    }
+
+    /** A purchase of milk and a to-do for chicken, filed from one note on the 14th. Returns the to-do's id. */
+    private suspend fun milkAndToDo(text: String = "Bought milk at Costco, need chicken next time", todoQuote: String = "need chicken next time", privateToDo: Boolean = false): String {
+        val at = Instant.parse("2026-12-14T12:00:00Z").toEpochMilli()
+        val c = repo.captures.insertCapture(text, text, createdAt = at, zone = "UTC", sensitive = false)
+        val costco = name("Costco", SubjectType.PLACE)
+        val bought = RecordEntity("bought", c.id, "", 0, RecordKind.EVENT, "Bought milk", "Bought milk at Costco", createdAt = at, updatedAt = at, placeSubjectId = costco)
+            .copy(act = Act.BOUGHT, day = LocalDate.of(2026, 12, 14).toEpochDay(), saidNow = false)
+        val todo = RecordEntity("todo", c.id, "", 1, RecordKind.TASK, "Buy it next time", todoQuote, createdAt = at, updatedAt = at).copy(saidNow = false)
+        repo.records.replaceRecordsFor(
+            c.id, ExtractionEntity("xpair", c.id, at, "model", 2, "h", "{}", ExtractionStatus.CURRENT),
+            listOf(
+                RecordBundle(bought, things = listOf(name("milk", SubjectType.THING))),
+                RecordBundle(
+                    todo, task = TaskEntity("todo", atPlaceSubjectId = costco, atPlaceText = "Costco", lastActiveAt = at, createdAt = at, updatedAt = at),
+                    things = listOf(if (privateToDo) name("secret parcel", SubjectType.THING, private = true) else name("chicken", SubjectType.THING)),
+                ),
+            ),
+        )
+        return todo.id
+    }
+
+    @Test fun wordsAnItemQuotesAreThatItemsBusiness() = runBlocking {
+        note("got chicken at Costco", 5, "Costco", listOf("chicken"))
+        val without = ask("When did I last buy chicken at Costco?")
+        milkAndToDo()
+        val r = ask("When did I last buy chicken at Costco?")
+        assertEquals("The last time you noted buying chicken at Costco: Saturday 5 December: chicken.", without.text)
+        assertEquals(without.text, r.text); assertTrue(r.extras.toString(), r.extras.isEmpty())
+    }
+
+    @Test fun wordsOutsideAToDosQuoteAreNotTheToDosWords() = runBlocking {
+        note("got chicken at Costco", 5, "Costco", listOf("chicken"))
+        val text = "need foil next time, and I got chicken today"
+        note(text, 14, "Costco", listOf("foil"), kind = RecordKind.TASK) { it.copy(quote = "need foil next time") }
+        val r = ask("When did I last buy chicken at Costco?")
+        assertTrue(r.text, r.text.startsWith(WalkWords.MAY_CHANGE))
+        assertEquals("the age is said once", "A newer note also mentions it: \"$text\" \u00b7 6 days ago", r.extras.single().text)
+    }
+
+    @Test fun anOlderNoteOrOneWhoseOtherWordsNameNeitherIsNotShown() = runBlocking {
+        note("got soup at Sprouts and then some chicken", 3, "Sprouts", listOf("soup")) { it.copy(quote = "got soup at Sprouts") }
+        note("got chicken at Costco", 5, "Costco", listOf("chicken"))
+        note("got soup at Sprouts and the car park was full", 12, "Sprouts", listOf("soup")) { it.copy(quote = "got soup at Sprouts") }
+        val r = ask("When did I last buy chicken at Costco?")
+        assertEquals("The last time you noted buying chicken at Costco: Saturday 5 December: chicken.", r.text); assertTrue(r.extras.toString(), r.extras.isEmpty())
+    }
+
+    @Test fun noNoteSaysIsNotSaidWhenOtherWordsOfAFiledNoteNameTheThingOrThePlace() = runBlocking {
+        note("Got bin bags at Costco", 12, "Costco", listOf("bin bags"))
+        suspend fun denied() = ask("When did I last buy chicken at Costco?").text.startsWith("No note says")
+        assertTrue(denied())
+        val room: List<suspend () -> String> = listOf(
+            { note(longTrip, 10, "Costco", listOf("bread")) { it.copy(title = "Costco shopping", quote = "at Costco we got bread walnuts soup and detergent") } },
+            { note("got soup at Sprouts and then went to Costco", 10, "Sprouts", listOf("soup")) { it.copy(quote = "got soup at Sprouts") } },
+        )
+        for ((i, make) in room.withIndex()) {
+            val id = make()
+            assertFalse("$i", denied())
+            repo.captures.purge(db.records().get(id)!!.captureId)
+            assertTrue("$i", denied())
+        }
+    }
+
+    @Test fun aPartlyFiledNoteNeedsNoRuleOfItsOwn() = runBlocking {
+        note("got soup at Sprouts, then a long talk about gardens, fences, paint and weather", 13, "Sprouts", listOf("soup")) {
+            it.copy(quote = "got soup at Sprouts", attention = Attention.PARTLY_FILED)
+        }
+        shortQuote { it.copy(attention = Attention.PARTLY_FILED) }
+        chickenOnTheFifthMayChange()
+    }
+
+    @Test fun anOrdinaryWordPlaceOutsideTheQuoteCountsOnlyAfterAt() = runBlocking {
+        note("Got socks at Target", 10, "Target", listOf("socks"))
+        val q = "What did I last buy at Target?"
+        note("got soup at Sprouts and my target weight is 70", 18, "Sprouts", listOf("soup")) { it.copy(quote = "got soup at Sprouts") }
+        assertEquals("The last purchase you noted at Target: socks. Thursday 10 December.", ask(q).text)
+        note("got soup at Sprouts and gloves at the Target", 19, "Sprouts", listOf("soup")) { it.copy(quote = "got soup at Sprouts") }
+        assertEquals("A newer note also mentions Target: \"got soup at Sprouts and gloves at the Target\" \u00b7 yesterday", ask(q).extras.single().text)
+    }
+
+    @Test fun aQuoteThatIsNotInTheNoteLeavesAllOfItUnquoted() = runBlocking {
+        note("got chicken at Costco", 5, "Costco", listOf("chicken"))
+        val id = note("GOT soup, and chicken!", 12, "Sprouts", listOf("soup")) { it.copy(title = "Soup", quote = "got soup and chicken") }
+        assertTrue("case and punctuation are ignored", ask("When did I last buy chicken at Costco?").extras.isEmpty())
+        repo.captures.purge(db.records().get(id)!!.captureId)
+        note("got soup and chicken", 12, "Sprouts", listOf("soup")) { it.copy(title = "Soup", quote = "bought soup with chicken") }
+        assertEquals("A newer note also mentions it: \"got soup and chicken\" \u00b7 8 days ago", ask("When did I last buy chicken at Costco?").extras.single().text)
+    }
+
+    @Test fun aNoteWithAnItemThatIsPrivateIsPointedOutWithoutItsOtherWords() = runBlocking {
+        note("got chicken at Costco", 5, "Costco", listOf("chicken"))
+        milkAndToDo("Bought milk at Costco, some chicken, and collect the secret parcel", "collect the secret parcel", privateToDo = true)
+        val r = ask("When did I last buy chicken at Costco?")
+        assertTrue(r.text, r.text.startsWith(WalkWords.MAY_CHANGE))
+        assertEquals("A newer note also mentions it: \"Bought milk at Costco\" \u00b7 6 days ago", r.extras.single().text)
+        assertFalse("secret" in repo.traces.get(r.traceId)!!.stepsJson)
     }
 
     // ---------------------------------------------------------------- Private, deleted

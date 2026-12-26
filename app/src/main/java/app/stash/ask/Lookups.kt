@@ -379,7 +379,12 @@ class Lookups(
         val tasks = if (walk is Walk.LastOf && walk.place != null) {
             source.tasks(includeSensitive).filter { (it.task.state == TaskState.OPEN || it.task.state == TaskState.SNOOZED) && !TaskSections.isFolded(it) }
         } else emptyList()
-        val found = Walks(rows, names, tasks, today, zone()).run(walk) ?: return null
+        var found = Walks(rows, names, tasks, today, zone()).run(walk) ?: return null
+        if (found is WalkFound.Last && !includeSensitive && found.doubts.any { it.whole }) {
+            // A note with an item that is Private is quoted by the item that is not, never whole (card 55).
+            val hidden = source.privateNotesForCounting().map { it.captureId }.toSet()
+            found = found.copy(doubts = found.doubts.map { if (it.row.captureId in hidden) it.copy(whole = false) else it })
+        }
         // "No note says" would not be true of a Private one, which may not be spoken of.
         if (found is WalkFound.None && privateMatchCount((walk as Walk.LastOf).thing) > 0) return null
         fun usedBy(counted: List<String>) = counted.mapNotNull { name ->
@@ -388,7 +393,8 @@ class Lookups(
         }
         val tasksAt = tasks.associate { it.record.id to it.capture.createdAt }
         val a = WalkWords.answer(walk, found, today, ::usedBy) { age(it.capturedAt) }
-        return a.copy(extras = a.extras.map { e -> tasksAt[e.source.id]?.let { t -> e.copy(text = e.text + age(t), source = e.source.copy(age = age(t))) } ?: e })
+        // Only the "On your list" lines are still without an age: a to-do can also be pointed out as a newer note.
+        return a.copy(extras = a.extras.map { e -> tasksAt[e.source.id]?.takeIf { e.source.age.isEmpty() }?.let { t -> e.copy(text = e.text + age(t), source = e.source.copy(age = age(t))) } ?: e })
     }
 
     // ---- newer notes (card 29)
