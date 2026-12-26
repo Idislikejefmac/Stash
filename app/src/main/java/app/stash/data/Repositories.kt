@@ -109,9 +109,9 @@ class CaptureRepository(
     /** Does any record of this capture belong to the owner (pinned)? */
     suspend fun hasPinnedRecord(captureId: String): Boolean = db.records().forCapture(captureId).any { it.pinned }
 
-    /** Text hash of the extraction that is current for this capture, if any. */
-    suspend fun currentTextHash(captureId: String): String? =
-        db.extractions().forCapture(captureId).lastOrNull { it.status == ExtractionStatus.CURRENT }?.textHash
+    /** The extraction whose records stand for this capture, if any. */
+    suspend fun currentExtraction(captureId: String): ExtractionEntity? =
+        db.extractions().forCapture(captureId).lastOrNull { it.status == ExtractionStatus.CURRENT }
 
     /** Nothing new to learn from reading it again: the state goes to DONE and nothing else changes. */
     suspend fun markDone(captureId: String) = db.withTransaction {

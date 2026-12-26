@@ -9,6 +9,7 @@ import app.stash.domain.ExtractionChecks
 import app.stash.domain.CheckedRecord
 import app.stash.ask.Lookups
 import app.stash.domain.BlankedRecords
+import app.stash.domain.NudgePlan
 import app.stash.domain.PrivateNames
 import app.stash.domain.RelatedCandidate
 import app.stash.domain.RelatedPicker
@@ -16,6 +17,7 @@ import app.stash.domain.ItemRecordRef
 import app.stash.domain.ProjectionContext
 import app.stash.domain.Projector
 import app.stash.domain.RecordsFromPictures
+import app.stash.domain.TaskRules
 import app.stash.model.ExtractContext
 import app.stash.model.ExtractResult
 import app.stash.model.KnownSubject
@@ -70,6 +72,9 @@ class ExtractionRunner(
             val state: ExtractState = ExtractState.DONE,
             val attempts: Int = 0,
         ) : Outcome
+
+        /** Nothing was stored: the records the capture had still stand (card 50 item 12). [state] as in [Stored]. */
+        data class Kept(val state: ExtractState, val attempts: Int) : Outcome
         data class Failed(val reason: String, val retryable: Boolean) : Outcome
         data object NoSuchCapture : Outcome
     }
@@ -105,24 +110,35 @@ class ExtractionRunner(
         val sent: app.stash.domain.SendableText? = null,
         /** Card 31: the rules' own result for the same note, kept for any record that needed a blanked number. */
         val rules: ExtractResult.Ok? = null,
+        /**
+         * Card 50 item 12: the model gave nothing, and what the capture already has is better than [result]. Its records
+         * stay exactly as they are; only its state and the failed try, if there was one, are written.
+         */
+        val keep: Boolean = false,
     )
 
-    /** Like [run], but [produce] chooses the extractor name and may report a hosted failure. It may throw. */
+    /**
+     * Like [run], but [produce] chooses the extractor name and may report a hosted failure. It may throw. [earlier]: a note
+     * the owner asked to have sorted long after he made it (card 50). It is offered only what he said in the hours before
+     * it, it closes and corrects nothing, and a to-do first found in it is quiet.
+     */
     suspend fun readWith(
         captureId: String,
         fallbackName: String = "unknown",
+        earlier: Boolean = false,
         produce: suspend (CaptureEntity, ExtractContext) -> Produced,
     ): Outcome {
         val capture = db.captures().get(captureId)?.takeIf { it.deletedAt == null } ?: return Outcome.NoSuchCapture
-        val (context, openTaskIds, relatedIds) = buildContext(capture)
+        val (context, openTaskIds, relatedIds) = buildContext(capture, earlier)
         var extractorName = fallbackName
         return try {
             val produced = produce(capture, context)
             extractorName = produced.extractorName
+            if (produced.keep) return keep(capture, produced)
             when (val result = produced.result) {
                 is ExtractResult.Failed -> fail(capture, extractorName, result.reason, result.retryable)
                 is ExtractResult.Ok -> try {
-                    store(capture, extractorName, result, context, openTaskIds, relatedIds, produced)
+                    store(capture, extractorName, result, context, openTaskIds, relatedIds, produced, earlier)
                 } catch (e: Exception) {
                     fail(capture, extractorName, "store_" + e.javaClass.simpleName, retryable = true)
                 }
@@ -142,16 +158,18 @@ class ExtractionRunner(
         openTaskIds: Map<String, String>,
         relatedIds: Map<String, String>,
         produced: Produced? = null,
+        earlier: Boolean = false,
     ): Outcome {
+        val found = if (earlier) ok.records.map { it.copy(closes = null, link = it.link?.takeIf { l -> l.kind == LinkKind.ADDS_TO }) } else ok.records
         // Card 16f: a picture-only note's record quotes the picture's words, not his text, so the "quote is in his
         // text" check cannot apply to it (there is no text of his). Every other extractor is checked as before.
         val sent = produced?.sent
         val checked = if (RecordsFromPictures.isPictureText(extractorName)) {
-            ok.records.map { CheckedRecord(it, null) }
+            found.map { CheckedRecord(it, null) }
         } else if (sent != null) {
-            BlankedRecords.settle(ok.records, sent, produced?.rules?.records.orEmpty(), capture.text, context.taskLabels, relatedIds.keys)
+            BlankedRecords.settle(found, sent, produced?.rules?.records.orEmpty(), capture.text, context.taskLabels, relatedIds.keys)
         } else {
-            ExtractionChecks.check(ok.records, capture.text, context.taskLabels, relatedIds.keys)
+            ExtractionChecks.check(found, capture.text, context.taskLabels, relatedIds.keys)
         }
         val blankedHits = checked.count { it.attention == app.stash.domain.Attention.NUMBER_BLANKED }
         if (blankedHits > 0) Dbg.event(DbgComponent.CHECKS, DbgCode.NUMBER_BLANKED, n1 = blankedHits, refId = capture.id)
@@ -167,25 +185,9 @@ class ExtractionRunner(
             outputJson = ok.rawJson, status = ExtractionStatus.CURRENT, tokensIn = ok.tokensIn, tokensOut = ok.tokensOut,
         )
         val failure = produced?.hostedFailure
-        val attemptsBefore = db.captures().get(capture.id)?.extractAttempts ?: 0
-        val attemptsAfter = if (failure?.retryable == true) attemptsBefore + 1 else attemptsBefore
-        val finalState = when {
-            failure != null && failure.retryable -> RetryPolicy.stateAfterFailure(attemptsAfter)
-            failure != null -> ExtractState.DONE
-            produced?.waitingForNetwork == true -> ExtractState.RETRY
-            else -> ExtractState.DONE
-        }
+        val (finalState, attemptsAfter) = endOf(produced, db.captures().get(capture.id)?.extractAttempts ?: 0)
         val ids = db.withTransaction {
-            if (failure != null) {
-                // The attempt that failed is written down: a code, never the model's reply or the words.
-                db.extractions().insert(
-                    ExtractionEntity(
-                        id = Ids.new(), captureId = capture.id, at = now, extractor = produced?.hostedName ?: "hosted",
-                        schemaVersion = EXTRACTION_SCHEMA_VERSION, textHash = Repository.sha256(capture.text),
-                        outputJson = "", status = ExtractionStatus.FAILED, error = failure.reason.take(80),
-                    ),
-                )
-            }
+            if (failure != null) writeFailedTry(capture, produced.hostedName, failure)
             // Card 47: a link the owner has seen or settled is on a pinned record; reading again never makes it twice.
             val settled = db.records().forCapture(capture.id).filter { it.pinned && it.linkState != null }.mapNotNull { it.linkRecordId }
             val related = relatedIds.filterValues { it !in settled }
@@ -194,7 +196,10 @@ class ExtractionRunner(
                 ProjectionContext(
                     existingSubjects = db.subjects().all(),
                     existingMetrics = db.metrics().all(),
-                    currentItemRecords = db.whereabouts().currentItemRecords(capture.id).map {
+                    currentItemRecords = db.whereabouts().currentItemRecords(capture.id).filter {
+                        // Card 50: what an earlier note gave back was not a loan made after it.
+                        !earlier || it.capturedAt <= capture.createdAt
+                    }.map {
                         ItemRecordRef(it.recordId, it.captureId, it.itemSubjectId, it.kind, it.direction, it.copyLabel, it.returnedAt, it.capturedAt)
                     },
                     openTasks = openTaskIds,
@@ -205,7 +210,7 @@ class ExtractionRunner(
             projection.newSubjects.forEach { db.subjects().insert(it) }
             projection.changedSubjects.forEach { db.subjects().update(it) }
             projection.newMetrics.forEach { db.metrics().insert(it) }
-            val written = records.replaceRecordsFor(capture.id, extraction, projection.bundles, finalState, attemptsAfter)
+            val written = records.replaceRecordsFor(capture.id, extraction, if (earlier) quietly(capture, projection.bundles) else projection.bundles, finalState, attemptsAfter)
             projection.olderToPin.forEach { db.records().pinBySystem(it, now) }
             projection.returned.forEach { db.whereabouts().markReturned(it.loanRecordId, it.returnedAt, now) }
             if (projection.photoHint) {
@@ -216,6 +221,63 @@ class ExtractionRunner(
             written
         }
         return Outcome.Stored(ids.size, extractionId, ids, finalState, attemptsAfter)
+    }
+
+    /** The state a capture ends in, and its count of failed tries. */
+    private fun endOf(produced: Produced?, attempts: Int): Pair<ExtractState, Int> {
+        val failure = produced?.hostedFailure
+        return when {
+            failure != null && failure.retryable -> RetryPolicy.stateAfterFailure(attempts + 1) to attempts + 1
+            failure != null -> ExtractState.DONE to attempts
+            produced?.waitingForNetwork == true -> ExtractState.RETRY to attempts
+            else -> ExtractState.DONE to attempts
+        }
+    }
+
+    /** The attempt that failed is written down: a code, never the model's reply or the words. */
+    private suspend fun writeFailedTry(capture: CaptureEntity, hostedName: String?, failure: ExtractResult.Failed) = db.extractions().insert(
+        ExtractionEntity(
+            id = Ids.new(), captureId = capture.id, at = clock.now(), extractor = hostedName ?: "hosted",
+            schemaVersion = EXTRACTION_SCHEMA_VERSION, textHash = Repository.sha256(capture.text),
+            outputJson = "", status = ExtractionStatus.FAILED, error = failure.reason.take(80),
+        ),
+    )
+
+    /** Card 50 item 12: only the capture's state changes. */
+    private suspend fun keep(capture: CaptureEntity, produced: Produced): Outcome = db.withTransaction {
+        val c = db.captures().get(capture.id) ?: return@withTransaction Outcome.NoSuchCapture
+        produced.hostedFailure?.let { writeFailedTry(capture, produced.hostedName, it) }
+        val (state, attempts) = endOf(produced, c.extractAttempts)
+        db.captures().update(c.copy(extractState = state, extractAttempts = attempts).stamped(clock))
+        Outcome.Kept(state, attempts)
+    }
+
+    /**
+     * Card 50 item 6: a to-do first found in an earlier note is quiet, so that sorting old notes starts no reminders. One
+     * the note already had, and that was being asked about, goes on as it was. Call before its records are replaced.
+     */
+    private suspend fun quietly(capture: CaptureEntity, bundles: List<RecordBundle>): List<RecordBundle> {
+        val had = db.records().forCapture(capture.id)
+            .mapNotNull { r -> db.tasks().get(r.id)?.takeIf { it.state == TaskState.OPEN && !it.quiet }?.let { r to it } }
+        val zone = capture.zone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: defaultZone()
+        val today = Instant.ofEpochMilli(clock.now()).atZone(zone).toLocalDate()
+        val only = had.size == 1 && bundles.count { it.task != null } == 1
+        return bundles.map { b ->
+            val t = b.task ?: return@map b
+            val old = had.firstOrNull { (r, _) ->
+                only || ExtractionChecks.quoteInText(r.quote, b.record.quote) || ExtractionChecks.quoteInText(b.record.quote, r.quote)
+            }?.second ?: return@map b.copy(task = t.copy(quiet = true, nextNudgeOn = null))
+            val sameDue = t.dueKind == old.dueKind && t.dueFrom == old.dueFrom && t.dueTo == old.dueTo && TaskRules.hasPlace(t) == TaskRules.hasPlace(old)
+            // Another due day may be long past: it does not make the to-do due at once.
+            val next = if (sameDue) old.nextNudgeOn
+            else NudgePlan.firstNudgeOn(t, today)?.takeIf { !it.isBefore(today) }?.toString() ?: old.nextNudgeOn
+            b.copy(
+                task = t.copy(
+                    nextNudgeOn = next, nudgeCount = old.nudgeCount, ignoredInARow = old.ignoredInARow,
+                    lastActiveAt = maxOf(t.lastActiveAt, old.lastActiveAt),
+                ),
+            )
+        }
     }
 
     /** A failed run: the capture and its records stay as they were; the attempt is written down. No words in the error. */
@@ -246,11 +308,11 @@ class ExtractionRunner(
         operator fun component3() = relatedIds
     }
 
-    private suspend fun buildContext(capture: CaptureEntity): Context {
+    private suspend fun buildContext(capture: CaptureEntity, earlier: Boolean): Context {
         val metrics = db.metrics().all().groupBy { it.subjectId }
         val subjects = db.subjects().all().filter { !it.sensitive && it.mergedIntoId == null }
             .map { KnownSubject(it.name, metrics[it.id].orEmpty().map { m -> m.label }) }
-        val open = db.tasks().openTasks(capture.id, MAX_TASK_LABELS)
+        val open = if (earlier) emptyList() else db.tasks().openTasks(capture.id, MAX_TASK_LABELS)
         val labelled = open.mapIndexed { i, t -> "T${i + 1}" to t }
         val zone = capture.zone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: defaultZone()
         val base = ExtractContext(
@@ -263,7 +325,7 @@ class ExtractionRunner(
         val openIds = labelled.associate { (label, t) -> label to t.recordId }
         if (!hostedMayRead() || capture.sensitive) return Context(base, openIds, emptyMap())
         return try {
-            val (checked, ids) = forSending(capture, base)
+            val (checked, ids) = forSending(capture, base, earlier)
             Context(checked, openIds, ids)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -275,9 +337,9 @@ class ExtractionRunner(
 
     /**
      * Card 46 items 1 and 2: whether the note must be kept back, by the rule [Lookups.sendable] uses, and the earlier
-     * items that may go with it, each label with its record id.
+     * items that may go with it, each label with its record id. With an [earlier] note only those of the hours before it.
      */
-    private suspend fun forSending(capture: CaptureEntity, base: ExtractContext): Pair<ExtractContext, Map<String, String>> {
+    private suspend fun forSending(capture: CaptureEntity, base: ExtractContext, earlier: Boolean): Pair<ExtractContext, Map<String, String>> {
         val source = AskRepository(db, SearchIndex(db), ReadingRepository(db))
         val lookups = Lookups(source, clock::now, defaultZone)
         val private = PrivateNames(source.privateNames())
@@ -293,6 +355,7 @@ class ExtractionRunner(
             }
         }
         val picked = if (candidates.isEmpty()) emptyList()
+        else if (earlier) RelatedPicker.recentOnly(capture.text, candidates, capture.createdAt)
         else RelatedPicker.pick(capture.text, candidates, lookups.matching(capture.text), capture.createdAt)
         val labelled = picked.mapIndexed { i, c -> "R${i + 1}" to c }
         val context = base.copy(

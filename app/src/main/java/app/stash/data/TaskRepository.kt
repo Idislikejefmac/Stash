@@ -127,7 +127,9 @@ class TaskRepository(
         val r = db.records().get(newRecordId) ?: return@withTransaction false
         val now = clock.now()
         db.tasks().update(finish(TaskRules.drop(t, now)))
-        db.tasks().update(finish(TaskRules.touch(existing, now)))
+        val touched = TaskRules.touch(existing, now)
+        // Card 50: a quiet to-do came from an earlier note. Said again in one that is nudged, it is nudged too.
+        db.tasks().update(finish(if (existing.quiet && !t.quiet) withFirstNudge(touched.copy(quiet = false)) else touched))
         db.records().update(r.copy(attention = app.stash.domain.Attention.DUPLICATE_OF_PREFIX + existingRecordId).stamped(clock))
         true
     }

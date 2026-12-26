@@ -1438,3 +1438,12 @@ Tried and rejected, each measured on the filed scorecard:
 - **Fix, in `ask/Walk.kt` only:** a place's name is compared word by word in its possessive, plural and bare forms ("-es" after ch, sh, x, z; "Ross's"). Still different: Finch's and Finley's, Prince's and Princess; an ordinary word still counts as a place only after at, from, to, in or near. Storage is unchanged: the two heard forms stay two rows and are joined only when a question is asked. Not covered: "Thomas's" for a stored "Thomas", "-y" names heard as "-ies".
 - The group after the fix: A 11, B 3, C 1, P 1, M 1, W 0, I 0 of 17.
 - 1497 tests, 0 failed, 2 skipped. The old scorecards are unchanged; all 171 recorded requests replay.
+
+## 2026-12-26: card 50 pass 1 (earlier notes: the queue and the pipeline), PC only
+
+- Built with a pretend service; nothing sent. No database change. `data/EarlierNotes.kt` (which notes may be sorted, the queue, the cost sums) and the pipeline (`ExtractionPipeline`, `ExtractionRunner`): an earlier note is sent with only the related items of the three hours before it, keeps only `adds_to` links, and its to-dos start quiet. At most 25 requests a pass.
+- **A note sorted again never ends with a poorer filing:** when the model fails, gives nothing, or cannot be reached, the filing it had stays (the test was seen failing first). Stop, and turning the switch off, mark the waiting notes done with the filing they have.
+- Lead's rulings: a new note merely waiting for the model is not an "earlier note"; re-sending a model-sorted note when the owner corrects a word or taps "Read it again" is built switched off (`EarlierNotes.RESEND_SORTED_NOTES`), awaiting the owner. While off, correcting a word in a model-sorted note sends it back to the phone's rules.
+- The builder went beyond the card in five places (card, "Pass 1, part 2", differences 1 to 5): what is kept when the model gives nothing; nudged to-dos keep their nudges; a quiet to-do said again is nudged; `adds_to` links follow the quoted words; an earlier "gave it back" no longer marks a later loan returned (no test of its own). Sent for an independent review.
+- Not built yet: the screen, the words, "Put it back" (pass 2). Not tested: the worker running again when more notes wait; a real restore.
+- 1527 tests, 0 failed, 2 skipped. All gates unchanged; the 171 recorded requests replay.

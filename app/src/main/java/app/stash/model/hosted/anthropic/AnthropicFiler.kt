@@ -39,7 +39,7 @@ class AnthropicFiler(
     private val io: Executor = Dispatchers.IO.asExecutor(),
     private val timeoutMs: Long = TIMEOUT_MS,
 ) : Extractor {
-    override val name = "anthropic-filer-${FilerScript.VERSION}"
+    override val name = FilerScript.SIGNED + FilerScript.VERSION
 
     override suspend fun extract(text: SendableText): ExtractResult {
         // A missing or unusable key can be put right, so the note is left to be tried again, as a refused key is.

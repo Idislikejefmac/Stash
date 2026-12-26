@@ -131,3 +131,69 @@ In the same change as part 3:
 - The second case of item 4 widens what card 49 built by one case. It is listed for the owner as a choice and is easy to leave out.
 
 ## What was built, and what differs
+
+### Pass 1, part 1 (2026-12-25, PC only; nothing sent, nothing installed)
+
+| What | Where |
+| --- | --- |
+| Eligibility and counts (item 1; item 11) | `data/EarlierNotes.kt`: `unsorted()`, `sortedUnderAnOlderInstruction()`, each an `EarlierSurvey` (notes oldest first; Private, pinned, put back) |
+| Queue (item 2) | `CaptureIdList`, `PrefsCaptureIdList`, `MemoryCaptureIdList`; `queueFirst/Rest/Again`, `queued`, `isQueued`, `leave`, `emptyQueue`, `rememberPutBack` |
+| First batch (item 7) and sums (items 8, 11) | `EarlierRules` (pure); `meanNoteNanos(ids)` |
+| Tests | `EarlierNotesTest`, 8 new; no other test changed |
+
+Results: 1505 unit tests, 0 failed, 2 skipped; ordinary gate and the filed gate pass with unchanged totals, 0 requests not recorded. No database change.
+
+Differences and choices:
+
+- No schema, pipeline, `Container`, screen or wording change. Nothing constructs `EarlierNotes` yet, so nothing can be queued.
+- Each left-out note is counted once: Private, then put back, then pinned. Notes already queued are neither offered nor counted.
+- With no measured cost, the first batch's estimate also uses $0.00065 a note.
+- `rememberPutBack` only remembers; filing the note again by the rules is not built.
+- Item 1 as written also offers a new note that is still waiting for the model (no filer extraction yet). Queued, it would get the three-hour related items only.
+
+For part 2, which must not assume:
+
+- `Container` must make the two lists (preferences files of their own, so not in a backup), empty the queue on restore and on the switch off, and supply `asked`.
+- An id leaves the queue only by `leave`. A queued note that is then binned, purged, made Private or pinned stays in the queue until the pipeline takes it out; a pinned one with unchanged words is marked done without a read.
+- `emptyQueue` touches no note. A model-filed note left PENDING or RETRY by Stop would be true for `asked`'s second case and be sent again: item 12's Stop case needs it settled (for example marked done when its current extraction is the model's and the words are unchanged).
+- Queueing does not ask the worker to run.
+- For part 3: the ids of the first batch are returned by `queueFirst` and stored nowhere.
+
+### Pass 1, part 2 (2026-12-26, PC only; nothing sent, nothing installed)
+
+| What | Where |
+| --- | --- |
+| Which notes go (item 4) | `EarlierQueue` in `pipeline/ExtractionPipeline.kt` (default: no notes); `EarlierNotes` is it |
+| Related items, links, quiet to-dos (items 3, 6) | `ExtractionRunner.readWith(earlier = true)`; `RelatedPicker.recentOnly` |
+| No finishing (item 6) | `AfterProjection.afterEarlier`, overridden by `TaskHook` |
+| 25 a pass, `moreWaiting` (item 5) | `ExtractionPipeline.MAX_REQUESTS`; `ExtractionWorker` |
+| The earlier sorting stays (item 12) | `ExtractionPipeline.keeps`, `ExtractionRunner.Outcome.Kept` |
+| Wiring, the switch turned off, a restore | `Container.earlierNotes`, `Settings.onFilingOff`, `EarlierNotes.stop`, `forgetAfterRestore` |
+
+**The owner's choice (item 4, second case): `EarlierNotes.RESEND_SORTED_NOTES`, set to `false`.** Both settings are tested.
+
+Results: 1527 unit tests, 0 failed, 2 skipped (22 more than part 1: `EarlierPipelineTest` 16, `EarlierContainerTest` 2, `EarlierSpokenTest` 1, `EarlierNotesTest` 3 more; no test of another card changed). Both gates pass with unchanged totals; 0 requests not recorded. No database change. The item 12 test was seen to fail first.
+
+**Stop.** `emptyQueue()` is now `stop()`: it sends nothing more and moves the queue to a second list. The next pass marks each of those notes done with the sorting it has, before the question of sending is asked. So it holds with the owner's choice set either way. The switch turned off does the same, also when it is turned on again before a pass.
+
+Differences and choices:
+
+- A new note still waiting for the model is not offered as an earlier note (lead's ruling; changes part 1).
+- Item 12 is wider than written. A queued note keeps the **rules'** sorting too when the model gives nothing: reading it again by the rules would start its reminders afresh. A **new** note the model sorted also keeps that sorting when it is read again and the model cannot. A sorting that quotes words no longer in the note is not kept.
+- While offline or at the limit a queued note stays `PENDING` and untouched.
+- The limit of 25 counts every request, but holds back earlier notes only.
+- "First found" (item 6): a to-do the note already had, open and nudged, keeps its nudges. One the phone had stopped asking about comes back quiet.
+- Two rules added because `quiet` was never set before: a quiet to-do said again in a new note is nudged from then on (`TaskRepository.foldInner`), and so is one brought back from "Stopped asking" (`TaskRules.bringBack`).
+- An earlier "gave it back" does not mark a later loan returned.
+- An `adds_to` link now follows an older note that was sorted again under another title, by its quoted words, so a carried place is not lost half way (`RecordLinks.follow`). This holds for every note.
+- With the owner's choice on, such a note is treated as a queued one: three hours, no finishing.
+
+For pass 2, which must not assume:
+
+- **Ask for a pass** (`container.scheduler.enqueueNow()`) after queueing and after `earlierNotes.stop()`. Neither does it. Turning the switch off in Settings already does.
+- **"Put it back" is not built.** `rememberPutBack` only remembers. `ExtractionRunner.runLocal` alone runs no hooks and gives the to-dos fresh nudges counted from the day of the note, which may be long past. The card's checks for it are open.
+- **Leaving the queue does not mean sorted.** A note also leaves when it gave up, turned Private, was changed by the owner, or there is no key. Count sorted notes by their current extraction. The ids of a run are stored nowhere.
+- With no key, or the model switch off, a pass empties the queue without sorting.
+- `FilingWaiting` leaves queued notes out, so the screen needs its own reason for waiting.
+- The Notes list says "Filed by simple rules. Will try a model again later." for any note in `RETRY`. That is untrue of one that kept the model's sorting (`ui/MainActivity.kt`).
+- The put-back list is not in a backup and is not cleared by a restore.

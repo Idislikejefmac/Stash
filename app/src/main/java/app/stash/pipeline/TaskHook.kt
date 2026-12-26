@@ -40,7 +40,12 @@ class TaskHook(
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     private val changed: () -> Unit = {},
 ) : AfterProjection {
-    override suspend fun afterProjection(captureId: String, recordIds: List<String>) {
+    override suspend fun afterProjection(captureId: String, recordIds: List<String>) = settle(captureId, recordIds, mayClose = true)
+
+    /** Card 50 item 6: a repeated to-do is still folded into the open one, but what an earlier note says finishes nothing. */
+    override suspend fun afterEarlier(captureId: String, recordIds: List<String>) = settle(captureId, recordIds, mayClose = false)
+
+    private suspend fun settle(captureId: String, recordIds: List<String>, mayClose: Boolean) {
         val db = (store() as? Store.Ready)?.db ?: return
         val records = RecordRepository(db, SearchIndex(db), clock)
         val tasks = TaskRepository(db, clock, lifetimes, zone, changed)
@@ -72,6 +77,7 @@ class TaskHook(
                     DuplicateVerdict.None -> {}
                 }
             }
+            if (!mayClose) continue
             if (r.claimsToCloseRecordId == null && r.kind != RecordKind.EVENT) continue
             val open = others.map { TaskToClose(it.record.id, it.record.title, it.record.quote, it.task.state, it.record.subjectId) }
             val spoken = SpokenRecord(r.id, r.kind, r.title, r.quote, r.confidence, r.claimsToCloseRecordId, r.subjectId)

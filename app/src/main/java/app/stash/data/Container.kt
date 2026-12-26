@@ -249,11 +249,16 @@ class Settings(
     val filingFrom: Long?
         get() = if (prefs.getBoolean("cap_" + Capability.MODEL_FILING.name, false) && prefs.contains(SettingsBackup.FILING_FROM)) prefs.getLong(SettingsBackup.FILING_FROM, 0) else null
 
+    /** Card 50: what else stops with filing. Set by [Container]. */
+    var onFilingOff: () -> Unit = {}
+
     /** Writes the moment filing came on, once; turning it off forgets it. */
     private fun markFiling(on: Boolean) {
         val name = SettingsBackup.FILING_FROM
-        if (!on) prefs.edit().remove(name).apply()
-        else if (!prefs.contains(name)) prefs.edit().putLong(name, now()).apply()
+        if (!on) {
+            prefs.edit().remove(name).apply()
+            onFilingOff()
+        } else if (!prefs.contains(name)) prefs.edit().putLong(name, now()).apply()
     }
 
     /** The key to use right now, or null if the hosted model is off or there is no key. */
@@ -711,6 +716,7 @@ class Container(
             workDir = java.io.File(app.noBackupFilesDir, "backup"),
             appVersion = version,
             afterRestore = {
+                earlierNotes.forgetAfterRestore()
                 scheduler.enqueueNow()
                 transcriptionScheduler.requestNow()
                 reminders.scheduleAlarms()
@@ -769,6 +775,21 @@ class Container(
         }
     }
 
+    /**
+     * Card 50: the earlier notes the owner asks to have sorted. Its lists are preferences files of their own, so no backup
+     * holds them. After queueing or [EarlierNotes.stop], ask [scheduler] for a pass.
+     */
+    val earlierNotes: EarlierNotes by lazy {
+        EarlierNotes(
+            database(), repo.captures, queue = PrefsCaptureIdList(app, "earlier_queue"), stopped = PrefsCaptureIdList(app, "earlier_stopped"),
+            putBack = PrefsCaptureIdList(app, "earlier_put_back"), prices = AnthropicApi.PRICES, from = { settings.filingFrom },
+        )
+    }
+
+    init {
+        settings.onFilingOff = { earlierNotes.stop() }
+    }
+
     val pipeline: ExtractionPipeline by lazy {
         ExtractionPipeline(
             store = ::store,
@@ -781,6 +802,7 @@ class Container(
             force = forceList,
             canSpend = { !spend.atLimit() },
             sendFrom = { settings.filingFrom },
+            earlier = earlierNotes,
         )
     }
 
@@ -791,7 +813,7 @@ class Container(
     suspend fun filingWaiting(): String? {
         val from = settings.filingFrom ?: return null
         if (!capabilities.isOn(Capability.MODEL_FILING) || settings.activeKey() == null) return null
-        return FilingWaiting.line(database(), from, spend.atLimit(), hasNetwork())
+        return FilingWaiting.line(database(), from, spend.atLimit(), hasNetwork(), earlierNotes.queued())
     }
 
     /** Card 49: how many notes the model has sorted this month. */

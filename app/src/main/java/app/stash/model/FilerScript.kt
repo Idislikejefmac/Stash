@@ -11,6 +11,12 @@ import app.stash.domain.Topics
 object FilerScript {
     const val VERSION = "f4"
 
+    /** What an extraction by the filer is signed with, before the version of its instruction. */
+    const val SIGNED = "anthropic-filer-"
+
+    /** Whether [extractor] is the filer's name, under any version. */
+    fun isFiler(extractor: String?): Boolean = extractor?.startsWith(SIGNED) == true
+
     val INSTRUCTION: String = """
         You file one note that the user of a personal voice-notes app has just said to their phone. You are given JSON:
         note_day and weekday (the day the note was made), note (its words), word_list (names and words they use, to

@@ -48,4 +48,11 @@ object RelatedPicker {
         val open = candidates.filter { it.open && it.recordId !in taken }.sortedByDescending { it.capturedAt }
         return first + open.take(FilerShape.MAX_RELATED - first.size)
     }
+
+    /**
+     * Card 50 item 3: what goes with an earlier note the owner asked to have sorted. Only the items [pick] calls recent:
+     * nothing the word search found and no to-do for being open.
+     */
+    fun recentOnly(noteText: String, candidates: List<RelatedCandidate>, noteAt: Long): List<RelatedCandidate> =
+        pick(noteText, candidates.map { it.copy(open = false) }, emptyList(), noteAt).map { c -> candidates.first { it.recordId == c.recordId } }
 }

@@ -7,6 +7,7 @@ import app.stash.domain.ChangesWords
 import app.stash.domain.Dbg
 import app.stash.domain.DbgCode
 import app.stash.domain.DbgComponent
+import app.stash.domain.ExtractionChecks
 import app.stash.domain.LinkRules
 import app.stash.domain.LinkTarget
 import app.stash.domain.RecordKind
@@ -292,6 +293,9 @@ internal class RecordLinks(private val db: StashDatabase, private val clock: Clo
         for (r in linked.mapNotNull { db.records().get(it.id) }) {
             val old = gone.first { it.id == r.linkRecordId }
             val now = new.filter { it.kind == old.kind && Titles.norm(it.title) == Titles.norm(old.title) }.singleOrNull()
+                // Card 50: the model seldom words a title twice alike. A link that only adds follows the words quoted.
+                ?: new.takeIf { r.linkKind == LinkKind.ADDS_TO }
+                    ?.filter { it.kind == old.kind && (ExtractionChecks.quoteInText(it.quote, old.quote) || ExtractionChecks.quoteInText(old.quote, it.quote)) }?.singleOrNull()
             if (now == null) { lost += r; continue }
             // The earlier note may name another place now, or none.
             val carried = r.linkKind == LinkKind.ADDS_TO && r.placeFrom == PlaceFrom.EARLIER_NOTE

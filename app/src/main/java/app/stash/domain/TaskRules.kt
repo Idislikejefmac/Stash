@@ -83,8 +83,8 @@ object TaskRules {
         state = TaskState.EXPIRED, closedAt = now, closedHow = ClosedHow.EXPIRED, closedByRecordId = null, snoozedUntil = null,
     )
 
-    /** From "Stopped asking" back to the list, with a fresh life. */
-    fun bringBack(t: TaskEntity, now: Long): TaskEntity = reopen(t, now)
+    /** From "Stopped asking" back to the list, with a fresh life: one that was quiet (card 50) is nudged from now on. */
+    fun bringBack(t: TaskEntity, now: Long): TaskEntity = reopen(t, now).copy(quiet = false)
 
     /** Something happened to this task that shows it is still wanted (a duplicate was folded into it). */
     fun touch(t: TaskEntity, now: Long): TaskEntity = t.copy(lastActiveAt = now)

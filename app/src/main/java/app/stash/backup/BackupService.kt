@@ -94,7 +94,7 @@ class BackupService(
     /** Holds the encrypted file while it is made. Never anything readable. */
     private val workDir: File,
     private val appVersion: String?,
-    private val afterRestore: () -> Unit = {},
+    private val afterRestore: suspend () -> Unit = {},
     private val clock: Clock = Clock.System,
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
 ) {

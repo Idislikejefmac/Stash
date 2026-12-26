@@ -54,6 +54,7 @@ class ExtractionWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val container = (applicationContext as StashApp).container
         val pass = container.pipeline.runPass()
         if (!pass.storeAvailable) return Result.retry()
+        if (pass.moreWaiting) container.scheduler.enqueueNow()
         if (pass.needsNetwork) container.scheduler.enqueueLater(0, needsNetwork = true)
         else pass.nextDelayMs?.let { container.scheduler.enqueueLater(it, needsNetwork = false) }
         return Result.success()
