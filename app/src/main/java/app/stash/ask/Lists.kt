@@ -31,7 +31,10 @@ data class ReminderWhen(val day: LocalDate?, val until: LocalDate?, val time: Lo
     companion object {
         private fun date(s: String?): LocalDate? = s?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
-        /** [zone] is where the note was made. A time with no day has its day in `remind_at` alone. */
+        /**
+         * [zone] is where the note was made. A time with no day now has its day as the due day too; an older row may have
+         * it in `remind_at` alone, hence the fallback.
+         */
         fun of(item: TaskItem, zone: ZoneId): ReminderWhen {
             val t = item.task
             val at = t.remindAt?.let { Instant.ofEpochMilli(it).atZone(zone) }

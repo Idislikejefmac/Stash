@@ -87,12 +87,13 @@ Differences from the card, and cases it left open:
 - A waiting note whose try failed for another reason than network, limit or key says "(it will try again)" (new wording).
 - With filing on and the model switch off, the "What leaves my phone" row shows the card's state line for that.
 - A note waiting for a network is now settled by the rules at once when filing is off, not only when the network returns. A change to either model switch or the key asks for a pass at once.
-- **A reminder with a time and no day** ("at 3") is never nudged (test added; behaviour unchanged). Card 45 said something must handle this before this card is turned on: still open.
+- **A reminder with a time and no day** ("at 3") was never nudged. Fixed 2026-12-25: it is due on the day that time next comes (that day if still ahead of the note, else the next), so the daily reminder picks it up (`Projector.taskRow`; log).
 
 ### Lead check and the owner's word (2026-12-25)
 
 - The owner was shown the switch name and the "what you get", "what it sends" and cost lines (with "a fifteenth of a cent"), and the spoken-note limit, and typed: "wording ok". Not shown yet, so not approved: the "without it" and "if it's off" lines, the state and waiting lines, the singular forms, "(it will try again)", and the removal of "It does not sort your notes yet." from the question card.
 - Tests rerun by the lead: 1455, 0 failed, 2 skipped; ordinary gate passes.
 - The never-noted floor: missed at first with notes filed by the model (N 3, floor 5), **met after a fix on 2026-12-25** (N 5; A 44, B 39, C 6, P 7, M 11, W 0, I 0; log, "the filed scorecard passes"). A note's added search words no longer count as the note mentioning a place, nor make it a closest note for a "when did I last" or "did I" question about something else.
-- **Still open before the install:** a reminder with a time and no day is never nudged (card 45); `HOSTED_SETTINGS` and the question card's cost line speak only of questions; the wording not yet shown to the owner (above); a safety copy.
+- Done 2026-12-25 (second session): the reminder with a time and no day (above); `HOSTED_SETTINGS` gains "If "Let the model sort new notes" is on, each new note goes too, with up to ten earlier notes that look related."; the question card's cost line ends "once questions and note sorting together have cost $2." 1467 tests, 0 failed, 2 skipped; both scorecards pass with unchanged totals.
+- The owner was shown, in that session, everything listed above as not shown, and the two changed sentences. **Still open before the install:** the owner's `wording ok` for those; a safety copy; the owner's `install ok`.
 - Measured cost: $0.108 for 171 requests, about a sixteenth of a cent each.

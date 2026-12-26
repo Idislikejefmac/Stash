@@ -1407,3 +1407,11 @@ Tried and rejected, each measured on the filed scorecard:
 - **The related notes sent with a new note are chosen by the same ranking (`Lookups.matching`).** Any change to how `rank` scores or drops changes the filing requests, and the recording then no longer replays: the first form of the fix made 139 of 171 requests differ, and the scorecard quietly fell back to the phone's rules for those notes (the `recording` line in the failures is the sign). The final fix leaves `matching` as it was.
 - The never-noted floor is met exactly, as with the phone's rules: 10 of the 15 never-noted questions still get a list. The two held-out ones that pass did so before the fix.
 - Held-out exposure this session: the gate's failure line was printed once and names the ids of the never-noted questions that miss, held-out ones included (ids only, no text); two held-out note ids were seen as listed, their text not read.
+
+## 2026-12-25: card 49, a reminder with a time and no day; the question wording names sorting
+
+- **"Remind me at 3" was never nudged**: it had `remind_at` but no due day (card 45's open point). Now `Projector.taskRow` makes it due on the day that time next comes, in the zone the note was made in: that day if the time is still ahead of the note, else the next day. A reminder with no time, or "someday at 3", is unchanged (no day, no nudge). One with a place and a time is now nudged by time too.
+- Only the model's replies ever carry a time (`Extraction.kt`, `Filing.kt`); the phone's own rules never set one, so no stored row needs changing and none was.
+- `HOSTED_SETTINGS` and the question card's cost line now say that sorting notes also sends and shares the $2 limit (wording awaiting the owner).
+- 1467 tests, 0 failed, 2 skipped. Both scorecards unchanged: ordinary A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0; filed A 44, B 39, C 6, N 5, P 7, M 11, W 0, I 0, with all 171 recorded requests still replaying.
+- `PRIVACY.md` checked against the code: a note's topic goes with a question and is listed; no topic goes when a note is sorted, as the page says.

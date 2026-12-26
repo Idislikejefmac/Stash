@@ -103,26 +103,32 @@ class FilerPipelineTest {
         assertEquals(ExtractState.DONE, state(c).extractState)
     }
 
-    /** Cards 45 and 49: a time with no day gives no due day, so today's time-based nudges never pick it up. */
-    @Test fun aReminderWithATimeAndNoDayIsNeverNudged() = runBlocking {
+    /** Cards 45 and 49: a time with no day is due on the day it next comes, so it is nudged then. */
+    @Test fun aReminderWithATimeAndNoDayIsNudgedOnTheDayItComes() = runBlocking {
+        var time = ""
         answer = { asked ->
             listOf(
                 item(asked.getString("note"), type = "reminder").put(
-                    "when", JSONObject("""{"said":"at 3","named":"","weekday":"","which":"","n":null,"unit":"","month":null,"day":null,"year":null,"strictness":"","time":"15:00"}"""),
+                    "when", JSONObject("""{"said":"at that time","named":"","weekday":"","which":"","n":null,"unit":"","month":null,"day":null,"year":null,"strictness":"","time":"$time"}"""),
                 ),
             )
         }
-        val c = say("Remind me to ring the dentist at 3")
-        pipeline().runPass()
-        val task = db.tasks().get(db.records().forCapture(c.id).single().id)!!
-        assertTrue(task.remind)
-        assertTrue(task.remindAt != null)
-        assertEquals(DueKind.NONE, task.dueKind)
-        assertNull(task.nextNudgeOn)
-        val said = java.time.Instant.ofEpochMilli(c.createdAt).atZone(ZoneOffset.UTC).toLocalDate()
-        assertNull(NudgePlan.firstNudgeOn(task, said))
-        assertNull(NudgePlan.nextAfter(task, said))
-        for (days in 0L..400L) assertFalse(NudgePlan.isDue(task, said.plusDays(days)))
+        // The clock reads just after noon: 15:00 is still to come that day, 09:00 has passed.
+        for ((said, daysOn) in listOf("15:00" to 0L, "09:00" to 1L)) {
+            time = said
+            val c = say("Remind me to ring the dentist at $said")
+            pipeline().runPass()
+            val task = db.tasks().get(db.records().forCapture(c.id).single().id)!!
+            assertTrue(task.remind)
+            val day = java.time.Instant.ofEpochMilli(c.createdAt).atZone(ZoneOffset.UTC).toLocalDate().plusDays(daysOn)
+            assertEquals(day, java.time.Instant.ofEpochMilli(task.remindAt!!).atZone(ZoneOffset.UTC).toLocalDate())
+            assertEquals(DueKind.ON, task.dueKind)
+            assertEquals(day.toString(), task.dueFrom)
+            assertNull(task.dueTo)
+            assertEquals(day.toString(), task.nextNudgeOn)
+            assertFalse(NudgePlan.isDue(task, day.minusDays(1)))
+            assertTrue(NudgePlan.isDue(task, day))
+        }
     }
 
     @Test fun privateNotesAndNotesNamingAPrivateSubjectAreNeitherSentNorOffered() = runBlocking {

@@ -14,6 +14,7 @@ import app.stash.data.SubjectEntity
 import app.stash.data.SubjectType
 import app.stash.data.TaskEntity
 import app.stash.data.WhereaboutsEntity
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -193,7 +194,10 @@ object Projector {
         capture: CaptureEntity,
         ctx: ProjectionContext,
     ): TaskEntity {
-        val due = DateResolver.resolveDue(r.due, ctx.today)
+        val remindAt = if (r.remind == true) DateResolver.remindAt(r.due, capture.createdAt, ctx.zone) else null
+        val resolved = DateResolver.resolveDue(r.due, ctx.today)
+        // Cards 45 and 49: a reminder with a time and no day is due on the day it comes, so that it is nudged.
+        val due = if (resolved == Due.None && remindAt != null) Due.On(Instant.ofEpochMilli(remindAt).atZone(ctx.zone).toLocalDate()) else resolved
         val (kind, from, to) = when (due) {
             Due.None -> Triple(DueKind.NONE, null, null)
             Due.Soon -> Triple(DueKind.SOON, null, null)
@@ -205,7 +209,7 @@ object Projector {
             recordId = recordId, dueKind = kind, dueFrom = from, dueTo = to, dueText = r.due?.said,
             atPlaceSubjectId = atPlace?.id, atPlaceText = r.atPlace, perishable = r.perishable == true,
             lastActiveAt = capture.createdAt, createdAt = ctx.now, updatedAt = ctx.now,
-            remind = r.remind == true, remindAt = if (r.remind == true) DateResolver.remindAt(r.due, capture.createdAt, ctx.zone) else null,
+            remind = r.remind == true, remindAt = remindAt,
         )
         // Card 06 A1: when time first nudges this task (never, for some).
         return task.copy(nextNudgeOn = NudgePlan.firstNudgeOn(task, ctx.today)?.toString())

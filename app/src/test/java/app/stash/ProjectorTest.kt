@@ -216,6 +216,18 @@ class ProjectorTest {
         assertEquals(DueKind.NONE, taskFor(DateExpr("someday", named = "someday")).dueKind)
     }
 
+    @Test fun aReminderWithNoTimeOrOnlySomedayGetsNoDayAndNoNudge() {
+        for (e in listOf(DateExpr("whenever"), DateExpr("someday at 3", named = "someday", time = "15:00"))) {
+            val r = CheckedRecord(ExtractedRecord(RecordKind.TASK, "t", "t", remind = true, due = e))
+            val t = Projector.project(capture("t"), "x", listOf(r), ctx()).bundles.single().task!!
+            assertTrue(t.remind)
+            assertNull(e.said, t.remindAt)
+            assertEquals(e.said, DueKind.NONE, t.dueKind)
+            assertNull(e.said, t.dueFrom)
+            assertNull(e.said, t.nextNudgeOn)
+        }
+    }
+
     @Test fun datesAreResolvedAgainstTheDayOfTheCaptureNotTheDayOfProjection() {
         val earlier = capture("t", at = NOON_WED - 7 * 24 * 3600_000L) // the Wednesday before
         val p = Projector.project(

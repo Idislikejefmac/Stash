@@ -70,7 +70,7 @@ When he removes recordings:
 - **What you get:** When the phone cannot answer a question by itself, a model reads your notes and answers in a few sentences, with your own words and their dates underneath. It only reads: it cannot change a note.
 - **What it sends:** For each question the phone cannot answer: the question, today's date, your notes of the last 30 days, your open to-dos, and any older notes the model searches for, each with its date. They go to **<provider>**, under that company's terms (<link>). It deletes them within 30 days, or keeps them for up to 2 years if it flags them as breaking its rules. Notes about health and money are sent like any other unless you mark them Private. Numbers of six or more digits are taken out first. Never your voice, your location, pictures or the words in them, or anything marked Private.
 - **If it's off:** Nothing is sent. The phone still answers what it can by itself, such as where you put something or what is on your list. For other questions it shows the notes that match.
-- **What it costs:** You pay <provider> with your own API key; your chat subscription does not cover this. Stash stops asking the model for the rest of the month once its answers have cost $2.
+- **What it costs:** You pay <provider> with your own API key; your chat subscription does not cover this. Stash stops asking the model for the rest of the month once questions and note sorting together have cost $2.
 
 Under it, when a provider is being chosen:
 

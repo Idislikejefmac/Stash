@@ -155,8 +155,9 @@ object ExplanationTexts {
                 "in them, or anything marked Private.",
             ifOff = "Nothing is sent. The phone still answers what it can by itself, such as where you put something or what is on your " +
                 "list. For other questions it shows the notes that match.",
+            // OWNER REVIEW (card 49): the second sentence.
             costs = "You pay ${live.provider} with your own API key; your chat subscription does not cover this. Stash stops asking the model " +
-                "for the rest of the month once its answers have cost \$2.",
+                "for the rest of the month once questions and note sorting together have cost \$2.",
         )
 
         // Card 49. The wording is the card's table; the last two sentences of "What it sends" are the question card's.
@@ -260,10 +261,12 @@ object ExplanationTexts {
         )
     }
 
-    /** Beside the key and the switch in Settings (card 42). OWNER REVIEW. */
+    /** Beside the key and the switch in Settings (card 42). */
+    // OWNER REVIEW (card 49)
     const val HOSTED_SETTINGS =
         "With an Anthropic API key, a question the phone cannot answer, typed or spoken, goes to a model, with your notes of the last 30 days, your open to-dos " +
-            "and any older notes it searches for. Never audio, location, pictures or Private notes. Without a key everything stays on the phone."
+            "and any older notes it searches for. If \"Let the model sort new notes\" is on, each new note goes too, with up to ten earlier notes " +
+            "that look related. Never audio, location, pictures or Private notes. Without a key everything stays on the phone."
 
     /** Where a kind goes: the hosted model's company for a hosted kind, otherwise the register's own words. */
     fun destination(kind: Outbound, provider: String): String =
