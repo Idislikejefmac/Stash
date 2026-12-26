@@ -160,10 +160,32 @@ afterEvaluate {
         args = listOf("cases", "maxCents", "replay", "set").mapNotNull { k -> (project.findProperty(k) as String?)?.let { "$k=$it" } }
         outputs.upToDateWhen { false }
     }
+    // The rehearsal (design audit 2026-12-25): sorts a COPY of the phone's database as card 50 would. With -Psend=yes it is
+    // SENDING REAL NOTES to Anthropic and COSTS money, with the key in STASH_ANTHROPIC_KEY. Without it nothing is sent.
+    // Paths are full paths; `out` is outside the repository and holds real note text afterwards.
+    //   gradlew :app:rehearseFiler -Pdb=<folder> -Pout=<folder>                                  counts and cost; sends nothing
+    //   gradlew :app:rehearseFiler -Pdb=<folder> -Pout=<folder> -Psend=yes -PmaxCents=20          SENDS, and records the replies
+    //   gradlew :app:rehearseFiler -Pdb=<folder> -Pout=<folder> -Preplay=<recorded file>          sorts from the replies
+    //   and with any of them -Pquestions=<file, one a line> or -Pquestions=asked
+    tasks.register<JavaExec>("rehearseFiler") {
+        group = "verification"
+        description = "With -Psend=yes: SENDING REAL NOTES to the model, which costs money. Sorts a copy of the phone's database."
+        val base = unit.get()
+        dependsOn(base.classpath)
+        classpath = base.classpath
+        javaLauncher.set(base.javaLauncher)
+        jvmArgs = base.jvmArgs
+        systemProperties = base.systemProperties
+        workingDir = projectDir
+        mainClass.set("app.stash.eval.RehearsalKt")
+        args = listOf("db", "out", "send", "maxCents", "replay", "questions").mapNotNull { k -> (project.findProperty(k) as String?)?.let { "$k=$it" } }
+        outputs.upToDateWhen { false }
+    }
 }
 
 tasks.withType<Test>().configureEach { exclude("**/AssistantScoreRun*") }
 tasks.withType<Test>().configureEach { exclude("**/FilerScoreRun*") }
+tasks.withType<Test>().configureEach { exclude("**/RehearsalRun*") }
 // Card 49: only the gate, and only when given a recording.
 tasks.withType<Test>().configureEach { if (name != "understandingGate" || !project.hasProperty("filed")) exclude("**/FiledScorecardRun*") }
 
