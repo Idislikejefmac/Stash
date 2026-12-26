@@ -238,6 +238,16 @@ class Walks(
         /** Whether the words of its note that no item quotes say the place, or the thing. Only of a filed row. */
         fun placeUnquoted(r: NoteRow) = place != null && place.spellings.any { says(unquoted(r), it) }
         fun thingUnquoted(r: NoteRow) = thing != null && stems(unquoted(r).joinToString(" ")).containsAll(thing)
+
+        /**
+         * Card 55b: whether [placeUnquoted] could change the answer. It does when nothing of the note is filed as happened
+         * there, at a place he named and not since replaced: the words may be all that says he went. With a thing asked it
+         * does too when [r] is that thing and that act with no place of its own.
+         */
+        fun placeUnquotedCounts(r: NoteRow) = placeUnquoted(r) && (
+            byCapture.getValue(r.captureId).none { it.kind == RecordKind.EVENT && it.f.placeId in place!!.ids && !it.f.placeGuessed && !it.superseded } ||
+                thing != null && done(r) && of(r) && r.f.placeId == null
+            )
         fun shownThings(r: NoteRow) = r.f.things.filter { thing == null || it in thingIds }.mapNotNull { byId[it]?.name }.distinct()
     }
 
@@ -339,7 +349,7 @@ class Walks(
                 else -> null
             }
             // Words nothing quotes are nobody's: not even a to-do's.
-            a.placeUnquoted(r) -> DoubtNote(r, Doubt.MENTIONS, a.place!!.shown ?: placeSaid(a.place) { says(unquoted(r), it) }, whole = true)
+            a.placeUnquotedCounts(r) -> DoubtNote(r, Doubt.MENTIONS, a.place!!.shown ?: placeSaid(a.place) { says(unquoted(r), it) }, whole = true)
             a.thingUnquoted(r) -> DoubtNote(r, Doubt.MENTIONS, "it", whole = true)
             r.kind == RecordKind.TASK -> null
             a.matches(r) -> when {
@@ -389,7 +399,7 @@ class Walks(
         if (corrections(a, null)?.isEmpty() != true) return null
         val doubts = mutableListOf<DoubtNote>()
         for (r in live) {
-            if (r.f.byFiler && (a.placeUnquoted(r) || a.thingUnquoted(r))) return null
+            if (r.f.byFiler && (a.placeUnquotedCounts(r) || a.thingUnquoted(r))) return null
             if (!a.namesThing(r) || (r.kind == RecordKind.TASK && r.f.byFiler)) continue
             when {
                 r.f.byFiler && r.f.sure && a.matches(r) && r.f.placeGuessed -> doubts += DoubtNote(r, Doubt.GUESSED_PLACE, byId[r.f.placeId]?.name.orEmpty())

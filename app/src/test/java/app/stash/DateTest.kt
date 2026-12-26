@@ -72,6 +72,37 @@ class DateResolverTest {
             assertEquals(e.said, DateResolver.resolveHappened(e, wed), DateResolver.resolveHappenedInNote(e, wed))
     }
 
+    @Test fun aTimeWithNoDayIsOfTheNotesDay() {
+        val zone = java.time.ZoneId.of("America/Phoenix")
+        val nine = wed.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+        fun same(e: DateExpr?) = DateResolver.sameDay(e, nine, zone)
+        // Card 56b's rows.
+        assertEquals(true, same(DateExpr("at seven thirty", time = "07:30")))
+        assertEquals("not later than the note", true, same(DateExpr("at nine", time = "09:00")))
+        assertEquals("later than the note", false, same(DateExpr("at seven thirty", time = "19:30")))
+        assertEquals(false, DateResolver.sameDay(DateExpr("at seven thirty", time = "07:30"), wed.atTime(6, 0).atZone(zone).toInstant().toEpochMilli(), zone))
+        assertEquals(false, same(DateExpr("at eleven last night", time = "23:00")))
+        assertEquals(false, same(DateExpr("ages ago")))
+        assertEquals(false, same(null))
+        assertEquals(false, same(DateExpr("at seven", time = "7:00")))
+        // Each word that puts it on another day, though the time alone would do.
+        for (w in listOf(
+            "last", "yesterday", "ago", "before", "earlier this week", "week", "month", "year", "weekend",
+            "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Mondays",
+            "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
+        )) assertEquals(w, false, same(DateExpr("at seven $w", time = "07:00")))
+        assertEquals("a whole word only", true, same(DateExpr("at seven, everlasting", time = "07:00")))
+        // With no time, only these words.
+        for (s in listOf("this morning", "This Morning.", "this afternoon", "this evening", "earlier today", "today", "earlier", "just now"))
+            assertEquals(s, true, same(DateExpr(s)))
+        for (s in listOf("tonight", "in the morning", "at night", "a while back", "earlier this week")) assertEquals(s, false, same(DateExpr(s)))
+        // Any day part, and it is not this rule's business.
+        for (e in listOf(
+            DateExpr("x", named = "today"), DateExpr("x", weekday = "mon"), DateExpr("x", which = "this"), DateExpr("x", n = 1),
+            DateExpr("x", unit = "day"), DateExpr("x", month = 11), DateExpr("x", day = 11), DateExpr("x", year = 2026),
+        )) assertEquals(e.toString(), false, same(e.copy(time = "07:00")))
+    }
+
     @Test fun nothingSaidIsNone() {
         assertEquals(Due.None, due(null))
         assertEquals(Due.None, due(DateExpr("sometime-ish")))

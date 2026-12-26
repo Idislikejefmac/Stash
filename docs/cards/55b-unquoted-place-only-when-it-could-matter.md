@@ -1,6 +1,6 @@
 # 55b · A place in unquoted words counts only when it could change the answer
 
-**Status: written 2026-12-25, not built.** A fix to card [55](55-walk-guards-whole-note.md) as built (the lead's question (a), 2026-12-25). Read card 55 first.
+**Status: written 2026-12-25, built on the PC 2026-12-26 (see the end), not installed.**
 
 **Buildable tonight on the PC with nothing sent: yes.** **Needs from the owner:** nothing (no new sentence).
 
@@ -48,4 +48,13 @@ Both gates: no bar moves. Card 58's spoken set: `w03` and `w05` keep their marks
 
 ## What was built, and what differs
 
-(For the builder.)
+Built 2026-12-26: `placeUnquotedCounts` in `ask/Walk.kt`, used by `doubt()` and `none()`. PC only, nothing sent.
+
+**2026-12-26, lead's ruling:** a flat "No note says" must not be said when a note's unfiled words say he went to the place and nothing of that note is filed there; a hedge is cheap and a wrong "no" is not. This replaces ruling 1 and the Scope's formula where they differ:
+
+1. With a thing asked, the unquoted place also counts when no item of that note happened at that place (as well as the card's own exception). So check 5 holds: card 55's tests pass unchanged.
+2. A replaced (superseded) item filed at the place does not account for the unquoted name.
+
+So the formula is now one test for both questions (nothing of the note happened there), plus the thing-with-no-place case. New tests in `WalksTest`: the four checks, `aThingAskedStillHedgesWhenNothingOfTheNoteIsFiledAtThePlace` and `aReplacedItemAtThePlaceDoesNotAccountForTheUnquotedName`.
+
+Results: unit 1536 run, 0 failed, 2 skipped; both gates unchanged; filed replay "0 requests not recorded"; spoken group unchanged, `w03` and `w05` still A.

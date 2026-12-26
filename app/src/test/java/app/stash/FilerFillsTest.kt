@@ -1,6 +1,8 @@
 package app.stash
 
 import app.stash.TestSupport.rows
+import app.stash.ask.AskEngine
+import app.stash.ask.Lookups
 import app.stash.data.*
 import app.stash.domain.CloseSetting
 import app.stash.domain.DateExpr
@@ -151,6 +153,37 @@ class FilerFillsTest {
         assertEquals(listOf(r), ExtractionJson.parse(ExtractionJson.serialise(listOf(r))))
         val old = ExtractionJson.parse("""{"records":[{"kind":"event","title":"t","quote":"q"}]}""")!!.single()
         assertEquals(ExtractedRecord(RecordKind.EVENT, "t", "q"), old); assertNull(old.now)
+    }
+
+    // ---------------------------------------------------------------- card 56b: a time with no day is the note's day
+
+    @Test fun aTimeWithNoDayIsTheNotesDay() = runBlocking {
+        val noted = LocalDate.of(2026, 11, 11)
+        suspend fun pill(e: DateExpr, at: String = "09:00"): RecordEntity {
+            clock.t = Instant.parse("2026-11-11T$at:00Z").toEpochMilli()
+            return say("Took the allergy pill ${e.said}", event(things = listOf("allergy pill"), act = Act.TOOK).copy(whenExpr = e), minutes = 0)
+        }
+        fun dayOf(r: RecordEntity) = r.day to r.happenedOn
+        val wanted = noted.toEpochDay() to noted.toString()
+        val none = null to null
+        val first = pill(DateExpr("at seven thirty", time = "07:30"))
+        assertEquals(wanted, dayOf(first))
+        // And so it heads the answer.
+        val asked = AskEngine(Lookups(repo.ask, clock::now, { ZoneOffset.UTC }), repo.traces, clock::now, { ZoneOffset.UTC }, "test", null)
+            .ask("How long ago did I take the allergy pill?")
+        assertEquals("The last time you noted taking allergy pill: Wednesday 11 November: allergy pill.", asked.text)
+        assertEquals(listOf("Took the allergy pill at seven thirty"), asked.sources.map { it.quote }); assertTrue(asked.extras.toString(), asked.extras.isEmpty())
+        assertEquals("the time is later than the note", none, dayOf(pill(DateExpr("at seven thirty", time = "07:30"), "06:00")))
+        assertEquals(none, dayOf(pill(DateExpr("at eleven last night", time = "23:00"))))
+        assertEquals(wanted, dayOf(pill(DateExpr("this morning"))))
+        assertEquals(none, dayOf(pill(DateExpr("ages ago"))))
+        // A measurement follows the happened day; a to-do's `when` stays as it was.
+        clock.t = Instant.parse("2026-11-11T09:00:00Z").toEpochMilli()
+        val weighed = say("I weighed 9 at seven", ExtractedRecord(RecordKind.READING, "", "", readings = listOf(ExtractedReading("weight", "9", 9.0)), whenExpr = DateExpr("at seven", time = "07:00"), now = false), minutes = 0)
+        assertEquals(wanted, dayOf(weighed))
+        assertEquals(Instant.parse("2026-11-11T12:00:00Z").toEpochMilli(), db.readings().forRecord(weighed.id).single().measuredAt)
+        val todo = say("Buy rope this morning", ExtractedRecord(RecordKind.TASK, "", "", whenExpr = DateExpr("this morning"), now = false), minutes = 0)
+        assertEquals(none, dayOf(todo))
     }
 
     // ---------------------------------------------------------------- the place of an earlier note

@@ -215,6 +215,28 @@ object DateResolver {
     fun resolveDay(expr: DateExpr, today: LocalDate): LocalDate? = (looseDay(expr, today) ?: resolveHappenedInNote(expr, today))
         ?.takeUnless { it.isAfter(today) || expr.which == "next" }
 
+    /**
+     * Card 56b: whether a past thing told with a time of day and no day ("at seven thirty", "this morning") is of the day
+     * of its note, made at [noteAt] in [zone]. Not when a time is later than the note, nor when the words put it earlier.
+     */
+    fun sameDay(expr: DateExpr?, noteAt: Long, zone: ZoneId): Boolean {
+        if (expr == null) return false
+        if (listOf(expr.named, expr.weekday, expr.which, expr.n, expr.unit, expr.month, expr.day, expr.year).any { it != null }) return false
+        val said = expr.said.lowercase()
+        if (ANOTHER_DAY.containsMatchIn(said)) return false
+        val time = expr.time ?: return said.trim().trimEnd('.', ',', '!') in OF_THE_DAY
+        if (!TIME.matches(time)) return false
+        return !LocalTime.parse(time).isAfter(Instant.ofEpochMilli(noteAt).atZone(zone).toLocalTime())
+    }
+
+    private val OF_THE_DAY = setOf("this morning", "this afternoon", "this evening", "earlier today", "today", "earlier", "just now")
+
+    /** Words that put a time on another day, or on no single one. */
+    private val ANOTHER_DAY = Regex(
+        "\\b(last|yesterday|ago|before|(week|weekend|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?|" +
+            "january|february|march|april|may|june|july|august|september|october|november|december)\\b",
+    )
+
     private fun looseDay(e: DateExpr, today: LocalDate): LocalDate? {
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         when (e.named) {

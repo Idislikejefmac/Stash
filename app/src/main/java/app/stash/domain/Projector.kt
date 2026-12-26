@@ -106,7 +106,9 @@ object Projector {
             }
             (placeSubject ?: atPlaceSubject)?.let { if (r.sure != Confidence.LOW) subjects.giveKinds(it.id, r.placeKinds) }
 
-            val happened = DateResolver.resolveHappenedInNote(r.whenExpr, ctx.today)
+            // Card 56b: a time with no day ("at seven thirty") is of the note's day, which [ProjectionContext.today] is.
+            val ofTheNote = r.kind != RecordKind.TASK && DateResolver.sameDay(r.whenExpr, capture.createdAt, ctx.zone)
+            val happened = if (ofTheNote) ctx.today else DateResolver.resolveHappenedInNote(r.whenExpr, ctx.today)
             var supersedes: String? = null
             if ((r.kind == RecordKind.PLACED || r.kind == RecordKind.LOAN) && itemSubject != null) {
                 if (r.kind == RecordKind.LOAN && r.direction == Direction.RETURNED) {
@@ -155,7 +157,7 @@ object Projector {
                 linkKind = r.link?.kind.takeIf { linkedTo != null }, linkRecordId = linkedTo,
                 act = r.act, saidNow = r.now,
                 // Only an item the filer filed has one. Null too when he said a time that is no past day ("ages ago").
-                day = if (r.now == null) null else (if (r.whenExpr == null) ctx.today else DateResolver.resolveDay(r.whenExpr, ctx.today))?.toEpochDay(),
+                day = if (r.now == null) null else (if (r.whenExpr == null || ofTheNote) ctx.today else DateResolver.resolveDay(r.whenExpr, ctx.today))?.toEpochDay(),
             )
 
             val whereabouts = if (r.kind == RecordKind.PLACED || r.kind == RecordKind.LOAN) {

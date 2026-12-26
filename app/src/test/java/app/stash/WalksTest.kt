@@ -50,17 +50,17 @@ class WalksTest {
 
     private var n = 0
 
-    /** A note made on [on] (December 2026) at [hour], filed as given; `filed = false` leaves it as the phone's rules would. */
+    /** A note made on [on] (December 2026, or [month]) at [hour], filed as given; `filed = false` leaves it as the phone's rules would. */
     private suspend fun note(
         text: String, on: Int, place: String? = null, things: List<String> = emptyList(), act: Act? = Act.BOUGHT, filed: Boolean = true, kind: RecordKind = RecordKind.EVENT,
-        hour: Int = 12, private: Boolean = false, change: (RecordEntity) -> RecordEntity = { it },
+        hour: Int = 12, private: Boolean = false, month: Int = 12, change: (RecordEntity) -> RecordEntity = { it },
     ): String {
         val id = "r${++n}"
-        val at = Instant.parse("2026-12-%02dT%02d:00:00Z".format(on, hour)).toEpochMilli()
+        val at = Instant.parse("2026-%02d-%02dT%02d:00:00Z".format(month, on, hour)).toEpochMilli()
         val c = repo.captures.insertCapture(text, text, createdAt = at, zone = "UTC", sensitive = private)
         val placeId = place?.let { name(it, SubjectType.PLACE) }
         val r = RecordEntity(id, c.id, "", 0, kind, text, text, createdAt = at, updatedAt = at, placeSubjectId = placeId.takeIf { kind != RecordKind.TASK }).let {
-            if (filed) it.copy(act = act, day = LocalDate.of(2026, 12, on).toEpochDay(), saidNow = false) else it
+            if (filed) it.copy(act = act, day = LocalDate.of(2026, month, on).toEpochDay(), saidNow = false) else it
         }
         repo.records.replaceRecordsFor(
             c.id, ExtractionEntity("x$id", c.id, at, "model", 2, "h", "{}", ExtractionStatus.CURRENT),
@@ -524,6 +524,88 @@ class WalksTest {
             row("a", text, 10, Filed(true, Act.BOUGHT, LocalDate.of(2026, 12, 10).toEpochDay(), placeId = "p")), newer?.let { row("b", it, 18, null) },
         )
         return Walks(rows, listOf(NameRow("p", "p", true, stored, listOf(stored), emptyList())), emptyList(), today, ZoneOffset.UTC).run(Router.walk("What did I last buy at $asked?")!!)
+    }
+
+    // ---------------------------------------------------------------- card 56b
+
+    @Test fun aPillTakenAtATimeWithNoDayIsAnsweredWithTheNotesDay() = runBlocking {
+        // Stored as the projector stores a time with no day (FilerFillsTest): the note's day, and his words for it.
+        val text = "Took the allergy pill at seven thirty"
+        note(text, 11, things = listOf("allergy pill"), act = Act.TOOK, hour = 9, month = 11) { it.copy(happenedText = "at seven thirty", happenedOn = "2026-11-11") }
+        val r = ask("How long ago did I take the allergy pill?")
+        assertEquals("The last time you noted taking allergy pill: Wednesday 11 November: allergy pill.", r.text)
+        assertTrue(r.extras.toString(), r.extras.isEmpty()); assertFalse("you said" in r.text)
+    }
+
+    // ---------------------------------------------------------------- card 55b: a place in unquoted words
+
+    /** Chicken at Halloran's on the 5th, then bread there on the 12th, its item not quoting the words that name the place. */
+    private suspend fun hallorans() {
+        note("Got chicken at Halloran's", 5, "Halloran's", listOf("chicken"))
+        note("I'm at Halloran's. Got bread", 12, "Halloran's", listOf("bread")) { it.copy(title = "Bread", quote = "Got bread") }
+    }
+
+    @Test fun aPlaceInUnquotedWordsRaisesNothingForAnotherThing() = runBlocking {
+        hallorans()
+        val r = ask("When did I last buy chicken at Halloran's?")
+        assertEquals("The last time you noted buying chicken at Halloran's: Saturday 5 December: chicken.", r.text)
+        assertTrue(r.extras.toString(), r.extras.isEmpty())
+    }
+
+    @Test fun aPlaceInUnquotedWordsDoesNotStopNoNoteSays() = runBlocking {
+        hallorans()
+        assertEquals("No note says you bought saffron at Halloran's.", ask("When did I buy saffron at Halloran's?").text)
+    }
+
+    @Test fun aThingFiledWithNoPlaceMayHaveTheUnquotedOne() = runBlocking {
+        note("Got chicken at Halloran's", 5, "Halloran's", listOf("chicken"))
+        val text = "Stopped at Halloran's on the way home. Got chicken"
+        note(text, 12, things = listOf("chicken")) { it.copy(title = "Chicken", quote = "Got chicken") }
+        val r = ask("When did I last buy chicken at Halloran's?")
+        assertEquals("A newer note also mentions Halloran's: \"$text\" \u00b7 8 days ago", r.extras.single().text)
+    }
+
+    @Test fun withOnlyAPlaceAskedAnItemThereAccountsForTheUnquotedName() = runBlocking {
+        note("Got chicken at Halloran's", 5, "Halloran's", listOf("chicken"))
+        val q = "What did I last buy at Halloran's?"
+        val text = "got soup at Sprouts and then went to Halloran's"
+        val elsewhere = note(text, 12, "Sprouts", listOf("soup")) { it.copy(quote = "got soup at Sprouts") }
+        assertEquals("A newer note also mentions Halloran's: \"$text\" \u00b7 8 days ago", ask(q).extras.single().text)
+        repo.captures.purge(db.records().get(elsewhere)!!.captureId)
+        note("I'm at Halloran's. Got bread", 13, "Halloran's", listOf("bread")) { it.copy(title = "Bread", quote = "Got bread", day = null, happenedText = "ages ago") }
+        assertEquals("This note gives no clear day: \"Got bread\" \u00b7 7 days ago", ask(q).extras.single().text)
+    }
+
+    @Test fun aThingAskedStillHedgesWhenNothingOfTheNoteIsFiledAtThePlace() = runBlocking {
+        note("Got chicken at Halloran's", 5, "Halloran's", listOf("chicken"))
+        val text = "got soup at Sprouts and then went to Halloran's"
+        val elsewhere = note(text, 12, "Sprouts", listOf("soup")) { it.copy(quote = "got soup at Sprouts") }
+        suspend fun chicken() = ask("When did I last buy chicken at Halloran's?")
+        suspend fun saffron() = ask("When did I buy saffron at Halloran's?").text
+        assertEquals("A newer note also mentions Halloran's: \"$text\" \u00b7 8 days ago", chicken().extras.single().text)
+        assertFalse(saffron().startsWith("No note says"))
+        repo.captures.purge(db.records().get(elsewhere)!!.captureId)
+        note("got soup and then went back to Halloran's", 12, "Halloran's", listOf("soup")) { it.copy(quote = "got soup") }
+        assertTrue(chicken().extras.toString(), chicken().extras.isEmpty())
+        assertEquals("No note says you bought saffron at Halloran's.", saffron())
+    }
+
+    @Test fun aReplacedItemAtThePlaceDoesNotAccountForTheUnquotedName() = runBlocking {
+        note("Got rope at Costco", 10, "Costco", listOf("rope"))
+        val text = "got soup at Sprouts, got string at Costco, went back to Costco after"
+        val at = Instant.parse("2026-12-14T12:00:00Z").toEpochMilli()
+        val c = repo.captures.insertCapture(text, text, createdAt = at, zone = "UTC", sensitive = false)
+        suspend fun item(id: String, seq: Int, quote: String, place: String, thing: String) = RecordBundle(
+            RecordEntity(id, c.id, "", seq, RecordKind.EVENT, quote, quote, createdAt = at, updatedAt = at, placeSubjectId = name(place, SubjectType.PLACE))
+                .copy(act = Act.BOUGHT, day = LocalDate.of(2026, 12, 14).toEpochDay(), saidNow = false),
+            things = listOf(name(thing, SubjectType.THING)),
+        )
+        repo.records.replaceRecordsFor(
+            c.id, ExtractionEntity("xtwo", c.id, at, "model", 2, "h", "{}", ExtractionStatus.CURRENT),
+            listOf(item("soup", 0, "got soup at Sprouts", "Sprouts", "soup"), item("string", 1, "got string at Costco", "Costco", "string")),
+        )
+        note("No, the string was from Sprouts", 15, "Sprouts", listOf("string")) { it.copy(placeFrom = PlaceFrom.CORRECTED, supersedesRecordId = "string") }
+        assertEquals("A newer note also mentions Costco: \"$text\" \u00b7 6 days ago", ask(lastAtCostco).extras.single().text)
     }
 
     // ---------------------------------------------------------------- kinds

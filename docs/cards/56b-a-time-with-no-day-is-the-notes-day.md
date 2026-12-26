@@ -1,6 +1,6 @@
 # 56b · "At seven thirty" with no day means the day of the note
 
-**Status: written 2026-12-25, not built.** A fix beside card [56](56-date-to-come.md) (the lead's question (b), 2026-12-25). Seen while writing card 58's data (`s21`, question `w17`).
+**Status: written 2026-12-25, built on the PC 2026-12-26 (see the end), not installed.**
 
 **Buildable tonight on the PC with nothing sent: yes.** **Needs from the owner:** nothing (no new sentence).
 
@@ -60,4 +60,8 @@ Both gates: no bar moves. The saved filing recording replays (no request changes
 
 ## What was built, and what differs
 
-(For the builder.)
+Built 2026-12-26, as scoped: `DateResolver.sameDay` and three lines in `Projector`. PC only, nothing sent.
+
+- The listed words are matched as whole words, with their plurals; "weekend" counts as "week". "May" and "March" count as month names, so "this may be seven" gets no day. A `time` not written as `HH:MM` gives no day.
+- The `WalksTest` case stores the record as the projector now leaves it (it passes without the fix too); the same question is also asked end to end in `FilerFillsTest.aTimeWithNoDayIsTheNotesDay`, which failed first.
+- Results: unit 1530 run, 0 failed, 2 skipped; both gates unchanged; filed replay "0 requests not recorded". Spoken group: `w17` B to A (A 11 to 12, B 3 to 2); floor A raised 11 to 12.
