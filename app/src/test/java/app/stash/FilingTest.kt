@@ -233,13 +233,14 @@ class FilingTest {
         assertNull(unsaid.items.single().place); assertTrue(unsaid.items.single().placeKinds.isEmpty())
     }
 
-    @Test fun aThingMustBeSaidIsKeptOnceAndEightAtMost() {
+    @Test fun aThingMustBeSaidIsKeptOnceAndTwentyFourAtMost() {
         val f = check(item().copy(things = listOf("the blue tent", "kayak", "Tents", "blue tent", "spare key", "").map { ExtractedThing(it) }))
         assertEquals(listOf("the blue tent", "spare key"), f.items.single().things.map { it.name })
         assertEquals("the kayak, the plural and the empty one", List(3) { FilingCode.NOT_SAID }, f.codes)
-        val nine = (1..9).map { "thing$it" }
-        val g = check(item(quote = "thing1").copy(things = nine.map { ExtractedThing(it) }), nine.joinToString(" "))
-        assertEquals(nine.take(8), g.items.single().things.map { it.name })
+        val many = (1..25).map { "thing$it" }
+        val g = check(item(quote = "thing1").copy(things = many.map { ExtractedThing(it) }), many.joinToString(" "))
+        assertEquals(many.take(24), g.items.single().things.map { it.name })
+        assertEquals("what the instruction asks for is unchanged", 8, FilerShape.MAX_THINGS)
     }
 
     @Test fun anActIsOnlyOnWhatHappenedOrIsToBeDone() {

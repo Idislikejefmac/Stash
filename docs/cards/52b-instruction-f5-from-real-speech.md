@@ -1,6 +1,6 @@
 # 52b · The filer's instruction, version f5, from how he really speaks
 
-**Status: written 2026-12-25, not built.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), findings F3 and F7 and its order-of-work row for 52b. Read cards [46](46-filer-request-and-client.md), [49](49-filer-switch-and-wording.md), [52](52-filer-fills-kinds.md) and [58](58-spoken-set-and-walks-scorecard.md) first.
+**Status: written 2026-12-25; part A built on the PC 2026-12-26 (see the end); part B not started: it needs the owner's yes and about 16 cents.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), findings F3 and F7 and its order-of-work row for 52b. Read cards [46](46-filer-request-and-client.md), [49](49-filer-switch-and-wording.md), [52](52-filer-fills-kinds.md) and [58](58-spoken-set-and-walks-scorecard.md) first.
 
 **Buildable tonight on the PC with nothing sent: part A only.** Part B changes the instruction and needs two paid runs.
 **Needs from the owner:** a yes to change the instruction and to spend about 16 cents on invented notes (part B). No new sentence on screen.
@@ -110,4 +110,12 @@ None on screen. The instruction's new sentences are in the table above.
 
 ## What was built, and what differs
 
-(For the builder.)
+### Part A
+
+Built 2026-12-26 on the PC. `FilerShape.KEEP_THINGS = 24` is what the check keeps; `MAX_THINGS` stays 8 and `FilerScript.kt` is untouched, so the requests are the same (`AnthropicFilerTest` unchanged; the filed gate finds every recorded request). Only the number kept changed: the other hand-written replies were already handled, and their tests (in `FilerMappingTest`, from the reply to the rows) passed before the change. The outing test is there too, since card 59 is built.
+
+- `SpokenScorecardTest`: `s37` has fourteen things. `w04` went from B to A; the spoken floor for A is 13 (it was 12).
+- `FilingTest` also expected eight things at most, which the card did not name; it now expects 24.
+- The `remark` on `s37` in `spoken/filed.jsonl` still says the check keeps eight. It is out of date; the data files were not the builder's to change.
+
+**Part B is not started.** It needs the owner's yes to change the instruction and to spend about 16 cents: the new instruction and `VERSION` "f5", `MAX_THINGS` 24 (`KEEP_THINGS` then goes), the new sentences `k73` on with `remind` and `at_place`, the pinned request made again, and the two paid runs in the order given above.

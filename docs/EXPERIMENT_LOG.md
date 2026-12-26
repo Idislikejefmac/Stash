@@ -1486,3 +1486,10 @@ Tried and rejected, each measured on the filed scorecard:
 - Found, not fixed: notes made while two names were joined stay under the kept name after Separate; only the walks and the outing card read a join, not plain search or other question shapes; after a join, a new note on the same outing may show the outing card again.
 - Not checked: the phone, TalkBack, the Settings, Lists and Back wiring in `MainActivity` (compiled only).
 - 1643 tests, 0 failed, 2 skipped (28 added). All gates unchanged; the 171 recorded requests replay; the debug app builds.
+
+## 2026-12-26: card 62 (built switched off) and card 52b part A
+
+- **Card 62**, behind `WalkRules.EARLIER_PLACE_LEADS = false`: a place he said himself in a note within the hour before may head an answer, with "You named <shop> 12 minutes earlier, in another note."; a guess from location still never does. Off, the app answers exactly as before (a test pins it). Run once with it on: spoken `w01` from C to A, nothing else moved (that run was before two later small changes; the gates were not run with it on).
+- **Before it is turned on:** an earlier note about another day ("yesterday I was at ..."), or one that only mentions the shop, would also make the next item "bought there". No guard was built; add one first.
+- **Card 52b part A:** the check on the model's reply keeps up to 24 things (`Filing.KEEP_THINGS`); the instruction text still says eight and is unchanged, so every recorded request replays. Spoken `w04` from B to A: the group is A 13, B 1, C 1, P 1, M 1, W 0, I 0 and its A floor is 13. `FilingTest`'s "eight at most" expectation became 24 (the card had not named it). The `remark` on `s37` in `spoken/filed.jsonl` still says eight are kept.
+- 1659 tests, 0 failed, 2 skipped. Old scorecards unchanged; the debug app builds.

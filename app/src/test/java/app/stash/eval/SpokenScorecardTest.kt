@@ -34,8 +34,7 @@ class SpokenScorecardTest {
         val stored = run.stored
         assertFalse(stored.getValue("s45").byFiler)
         assertEquals("s23 records", 1, stored.getValue("s23").records)
-        // Card 52b changes this number.
-        assertEquals("s37 things", 8, stored.getValue("s37").things)
+        assertEquals("s37 things", 14, stored.getValue("s37").things)
         for (id in listOf("s20", "s38")) assertEquals(id, listOf<PlaceFrom?>(PlaceFrom.EARLIER_NOTE), stored.getValue(id).placeFrom)
         assertEquals(listOf<PlaceFrom?>(null), stored.getValue("s39").placeFrom)
         assertEquals(listOf<String?>("Halloran's"), stored.getValue("s39").places)

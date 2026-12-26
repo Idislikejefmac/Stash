@@ -56,7 +56,11 @@ data class Filing(val items: List<FiledItem>, val codes: List<FilingCode>)
 object FilerShape {
     const val MAX_ITEMS = 8
     const val MAX_RELATED = 10
+    /** What the instruction asks for: it is part of the request, so a change here is card 52b part B. */
     const val MAX_THINGS = 8
+
+    /** What is kept of a reply that gives more than it was asked for (card 52b). */
+    const val KEEP_THINGS = 24
 
     /** How a reply says there is no act: a fixed value, not a null, because of the limit below. */
     const val NO_ACT = "none"
@@ -371,7 +375,7 @@ object FilingChecks {
 
         fun kinds(list: List<NameKind>, of: NameKind.Of) = list.filter { it.of == of }.distinct().take(NameKind.MAX)
         val things = item.things.map { it.copy(name = it.name.trim()) }.filter { said(it.name) }
-            .distinctBy { SubjectResolver.normalise(it.name) }.take(FilerShape.MAX_THINGS)
+            .distinctBy { SubjectResolver.normalise(it.name) }.take(FilerShape.KEEP_THINGS)
             .map { it.copy(kinds = kinds(it.kinds, NameKind.Of.THING)) }
 
         return item.copy(
