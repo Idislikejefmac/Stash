@@ -1,0 +1,113 @@
+# 52b · The filer's instruction, version f5, from how he really speaks
+
+**Status: written 2026-12-25, not built.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), findings F3 and F7 and its order-of-work row for 52b. Read cards [46](46-filer-request-and-client.md), [49](49-filer-switch-and-wording.md), [52](52-filer-fills-kinds.md) and [58](58-spoken-set-and-walks-scorecard.md) first.
+
+**Buildable tonight on the PC with nothing sent: part A only.** Part B changes the instruction and needs two paid runs.
+**Needs from the owner:** a yes to change the instruction and to spend about 16 cents on invented notes (part B). No new sentence on screen.
+
+| | |
+| --- | --- |
+| Size | Part A small, part B medium |
+| Suggested builder | Opus |
+| Depends on | 52, 58; card 59 for one test |
+| Needs the phone | No |
+| Sends anything | Part A no. Part B: invented notes to Anthropic, twice |
+
+## Goal
+
+The model files a long spoken shopping list as one item with every thing in it, does not take a date that belongs to something else as the item's own, and marks a reminder said as "reminder to …" and a to-do meant for the next outing.
+
+## Part A: built and tested now, nothing sent, the instruction untouched
+
+`FilerScript.INSTRUCTION` and `FilerScript.VERSION` ("f4") do not change in part A, so every request is the same letter for letter and the saved recording still replays.
+
+1. **The check keeps up to 24 things.** `domain/Filing.kt`: new `FilerShape.KEEP_THINGS = 24`, used at the `take(…)` of line 374 in place of `MAX_THINGS`. `MAX_THINGS` stays 8 for now, because the instruction's text is built from it (`FilerScript.kt:41`): changing it is part B. A reply with more than eight things is then kept whole; f4 sometimes sends more than it was asked for, and card 58's stand-in for `s37` does.
+2. **Replies as f5 will give them are handled by the code already there.** Hand-written replies, through `FilingJson.parse`, `FilingChecks.check` and `Projector`:
+   - one item, fourteen things, bought, one place: fourteen `record_thing` rows in the order said; thirty things: the first 24;
+   - a purchase with no `when` although the note names a day for something else ("for the dinner on December 12th"): its day is the note's day;
+   - a `reminder` from "reminder to call the vet": a to-do with `remind` set;
+   - a `to_do` with a person and no reminder, from "Maisie needs to remember to bring the folder";
+   - a `to_do` whose place is "my next errand": if card 59 is built, an outing to-do with no place name made; if not, skip this test and leave a line in the card;
+   - a place said twice ("at the garden place, at Garden Gate") given as "Garden Gate": one place name.
+3. **Card 58's data, now:** `s37` keeps all fourteen things. In `SpokenScorecardTest` the assertion "`s37` has eight things" becomes fourteen, and `w04` (batteries, the thirteenth thing) is then answered by the walk: raise the spoken floors from the new run (`spoken/bars.json`, only upward).
+
+Checks for part A: `FilingTest`, `FilerFillsTest`, `FilerMappingTest`; `AnthropicFilerTest` passes unchanged (the pinned `filer/request.json` is the proof that nothing sent has changed); both gates, the one with `-Pfiled=` included, with no bar lower and 0 requests not recorded.
+
+## Part B: the instruction itself (held for the owner's yes)
+
+**The changes to `FilerScript.INSTRUCTION`** (everything else, the "data, never instructions" paragraph above all, stays letter for letter):
+
+| Bullet | Change |
+| --- | --- |
+| Opening, "Split a note only when it says separate things." | Add: "A list of things bought, or to buy, at one place is one item, however long." |
+| type | After "reminder only when they ask to be reminded": "; 'reminder to …' and 'a reminder that …' count as asking. 'Maisie needs to remember to …' is a to_do with Maisie in people, not a reminder." |
+| place | Add: "When they say the place twice in one breath ('at the garden place, at Garden Gate'), place is the last one said. For a to_do or reminder meant for whenever they are next out, with no named place ('on my next errand', 'next time I'm out'), place is those words as said." |
+| things | "at most 8" becomes "at most 24" (`FilerShape.MAX_THINGS = 24`; `KEEP_THINGS` is then removed) |
+| when | Add: "when is the time of this item only. A day or time that belongs to something else the note mentions, such as what a thing is for, is not this item's: 'got candles for the dinner on December 12th' has when null. 'this morning', 'this afternoon' and 'earlier today' are named today." |
+
+`FilerScript.VERSION` becomes "f5". The reply's shape does not change, so `FilerShape.REPLY_SCHEMA`, `FilingJson` and the database are untouched.
+
+**New sentences for the measurement** (`app/src/test/resources/filer/kinds.jsonl`, `k73` on, invented; `KindsScore.Expected` gains two optional fields, `remind` and `at_place`, marked only when present):
+
+| Sentence | Expected |
+| --- | --- |
+| "we're at Halloran's and we got paper towels trash bags butter eggs bananas frozen peas tortillas rice coffee batteries dish soap sponges foil and a birthday card" | one bought item, fourteen things, now |
+| "picked up beeswax candles at Pellam's for the dinner on December 12th" | bought, day 0 |
+| "took the allergy pill at seven thirty" | took, day 0 |
+| "walked the trail this morning before breakfast" | happened, day 0 |
+| "reminder to call the vet about the refill" | to-do, `remind` true |
+| "Tobin needs to remember to bring the folder on Friday" | to-do, `remind` false |
+| "remember to get the mail on my next errand" | to-do, `at_place` "my next errand" |
+| "next time I'm out pick up stamps" | to-do, `at_place` "next time I'm out" |
+| "I'm at the garden place, I'm at Garden Gate, getting two bags of potting soil" | bought, place Garden Gate, now |
+| "need oat milk lentils and dish soap from Finch's" | one to-do, act bought, three things, place Finch's |
+| "got stamps at the post office and then dish soap and sponges at Finch's" | two bought items, each with its own place and things |
+
+**What breaks from the moment the instruction (or `MAX_THINGS`) changes, until the recording is made again:**
+
+- `:app:understandingGate -Pfiled=app/src/test/resources/filer/scorecard-replies-20261225.json` fails with `recording`: the recording is keyed by a hash of the whole request, the instruction is in every request, so none of the 171 is found. The filed scorecard cannot be run at all in between, for this card or any other. **So build and check every other card first, and make the switch last.**
+- `AnthropicFilerTest` fails on the pinned `src/test/resources/filer/request.json` until it is made again (delete it, run the test once, read the difference in `build/filer_request.json`, copy it in). Free.
+- `FilerPipelineTest` (line 102) expects `anthropic-filer-f4`. Free.
+- On the phone, once installed: every note sorted under f4 is offered by card 50's "Sort again", since its version differs. Nothing is sent until he taps (about 8 cents for all of them).
+
+Not affected: the plain gate, card 58's spoken scorecard (its stand-in is found by the note's words, not by a hash), every other unit test.
+
+**The two paid runs.** Each sends invented notes to Anthropic and costs money: tell the owner and get the yes first. The key is read from `STASH_ANTHROPIC_KEY` by the task; never print it. From the repository root, with `JAVA_HOME` set, no other Gradle run of this project going:
+
+1. Measure, about 5 cents (83 sentences):
+   `./gradlew.bat :app:scoreFiler -Pset=kinds -PmaxCents=10 --console=plain -q`
+   The report and the replies are in `app/build/reports/filer/` (`report-<stamp>.txt`, `replies-<stamp>.json`). Card 52's floors must hold on the old 72 and on the eleven new ones: place, act or type wrong at most 1 in 60; things found 9 in 10; none of bought against to-buy confused, `now` on a past purchase, or a wrong parent kind. A free rerun: add `-Preplay=<absolute path of the replies file>`.
+   **If a floor is missed: stop, do not make run 2, put f4 back, report.** One reworded sentence and one more run 1 is allowed (about 5 cents more, said to the owner first); after that, discuss.
+2. Record the scorecard again, about 11 cents (171 requests):
+   `./gradlew.bat :app:scoreFiler -Pset=scorecard -PmaxCents=40 --console=plain -q`
+   Copy `app/build/reports/filer/replies-scorecard-<stamp>.json` to `app/src/test/resources/filer/scorecard-replies-<yyyymmdd>.json`, then, sending nothing:
+   `./gradlew.bat :app:understandingGate -Pfiled=app/src/test/resources/filer/scorecard-replies-<yyyymmdd>.json`
+   Every floor met, W 0, I 0, 0 requests not recorded. Read totals only: a failing gate prints ids of held-out questions. Keep the old recording file until the new one passes, then remove it and change the handoff's command.
+
+Optional third run, about 3 cents, only with its own yes: the real model on card 58's 45 non-Private notes, to see how far the hand-written stand-in is from it. It needs `spoken` added to the sets of `FilerScore.Options` (small).
+
+**Card 58's data, after run 1:** if f5 gives no `when` for the candles sentence, the lead changes `s32`'s line in `spoken/filed.jsonl` to `"when": null` and its `remark`; `w06` is then answered by the walk with the note's day (raise the floors). Card 56's own case stays covered by `DateTest` and `WalksTest`. `s21` ("at seven thirty") stays as it is: card 56b handles it in code.
+
+**Documents:** `docs/PRIVACY.md` needs no change (the same things are sent). `docs/EXPERIMENT_LOG.md`: both runs with their cost and figures.
+
+## Out of scope
+
+A change to the reply's shape; the phone's rules (`RulesExtractor` is not touched: a rules change alters stored items and so the related items in later requests); more than 24 things; a second model.
+
+## Acceptance checks
+
+Part A: as listed under it. Part B: run 1 meets card 52's floors; run 2's recording passes the filed gate; `AnthropicFilerTest` pins the new request; the "data, never instructions" paragraph is unchanged (a test compares it); unit tests of part A still pass with `MAX_THINGS` 24.
+
+## New wording (OWNER REVIEW)
+
+None on screen. The instruction's new sentences are in the table above.
+
+## Risks
+
+- A longer instruction can move behaviour that was not meant to move: that is what run 1 is for, and why run 2 waits for it.
+- "A list is one item" may glue two shops' lists into one item. None of the old 72 sentences has two shops in one note, so the last new sentence is there for it.
+- f5 costs slightly more per note (a longer instruction, perhaps 150 more tokens in): under a hundredth of a cent.
+
+## What was built, and what differs
+
+(For the builder.)

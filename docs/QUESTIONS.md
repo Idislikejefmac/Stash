@@ -331,6 +331,28 @@ By default API inputs are not used for training and are kept for a limited perio
 
 - **Recommendation:** yes for ordinary notes, with the hosted model off for anyone who is uneasy. The app is built so that "off" costs little.
 
+## Waiting for the owner after the overnight run of 2026-12-25
+
+From the design audit and the cards written that night (50, 52b, 53c, 55 to 62). Answer with the numbers: `yes all`, or `yes 1 2 3` and `no 13`. Each line says what it costs and what the audit recommends. Keep this list true: strike a line when it is answered.
+
+| # | What | Cost | Recommended |
+| --- | --- | --- | --- |
+| 1 | Install: card 49 and what the night built go on the phone, after a safety copy. The new switch stays off until you turn it on | Free | Yes |
+| 2 | Card 50 wording, including the changed "what it sends" sentence about earlier notes (card 50, "New wording") | Free | Yes |
+| 3 | Card 50: may a note the model has sorted before be sent again when you correct a word in it or tap "Read it again"? | Under a tenth of a cent each time | Yes |
+| 4 | Card 50: sorting your earlier notes happens only when you tap. The first ten, a look, then the rest | About 1 cent, then about 8 cents | Yes |
+| 5 | Rehearsal: a PC copy of your real notes (never the Private ones) is sorted by the model once, to see the result before the phone does it | About 10 cents; sends those notes from the PC | Yes |
+| 6 | Card 55, one sentence: "A newer note also mentions ...:" | Free | Yes |
+| 7 | Card 57: "how long ago did I ..." is answered with the day, not a count of days, for now | Free | Yes |
+| 8 | Card 58: the real model sorts the 45 invented spoken-style notes, to compare with the hand-written stand-in | About 3 cents | Yes, with 9 |
+| 9 | Card 52b: change the model's sorting instruction (long shopping lists kept whole, dates that belong to something else, "reminder to ...", "next errand"), with two runs on invented notes | About 16 cents | Yes, done last |
+| 10 | Card 59, errands: its wording ("While you're out:", "At Halloran's:", "Stash stops showing this on ...", "Keep"), switched on from the start | Free | Yes |
+| 11 | Card 62: when you say where you are in one note and within the hour say what you got without naming the shop, may Stash give that shop as a fact, adding "You named Halloran's 12 minutes earlier, in another note."? | Free | Yes |
+| 12 | Card 53c, the Names screen: its wording (the kind names, "Same as...", "Separate", "2 names look alike. Check"); names are joined only when you say so | Free | Yes |
+| 13 | Card 61: when Stash cannot tell what kind of question you asked, may it send the question alone, with none of your notes, to the model to be read, and then answer from your notes on the phone? | About a fifteenth of a cent a question | Yes |
+| 14 | Card 61's measurement, if 13 is yes: about 70 invented questions sent once | About 3 cents | Yes |
+| 15 | Card 60, "you're here": its wording, and whether "Learn where the places you name are" starts switched on. Nothing leaves the phone; needs one visit to a shop to check | Free | Yes, on |
+
 ## Answered 2026-11-12 (see D80)
 
 - **Q46 (Google's usage reporting in ML Kit):** accepted for development. Revisit for a product.

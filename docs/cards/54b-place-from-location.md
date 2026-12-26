@@ -2,6 +2,20 @@
 
 **Status: written 2026-12-23, not built.** [KINDS_DESIGN.md](../KINDS_DESIGN.md) section 6, "Learning", "Guessing" and "Shown and corrected". The last card of the design: read 54a's week of counts first.
 
+**Changed 2026-12-25 (audit finding F12): this card is split. Build card [60](60-youre-here.md) first; what is left here waits.**
+
+| Part of this card | Where it is now |
+| --- | --- |
+| Scope 1, learning a spot from a note that says "I'm at …" | Card 60, parts 1 and 2 (it adds: spots follow the notes, a removed spot is not learned again, eight spots a place) |
+| Scope 5, the spots of a place with Remove, and the switch | Card 60, part 6 and its switch "Learn where the places you name are" |
+| Scope 6, the distances (50, 100 and 250 m) | Card 60 uses them as written; its phone check and its count (part 7) are the evidence for changing them |
+| Scope 2, guessing: writing `place_from = NEARBY` on an item with no place | **Waits here** |
+| Scope 3, the "never" rules for a guess | **Waits here**; card 60 already keeps a place from position out of every record, answer, request and log |
+| Scope 4, the line on the note (Yes, No, Somewhere else), and "No, don't guess again" | **Waits here** |
+| The wording "Probably at … (the phone was there; you did not say)" and "Near … and …. Which?" | **Waits here**, not yet approved |
+
+What it waits for: card 60 on the phone for at least two weeks, and its count of how many notes that name no place were made near exactly one learned place. If that is rare, this card is dropped rather than built. Card [62](62-a-place-said-minutes-before.md) covers the commoner case (the place said in a note a few minutes before) without location.
+
 | | |
 | --- | --- |
 | Size | Medium |

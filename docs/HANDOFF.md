@@ -3,11 +3,11 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-25 22:58, by the Stash session, during the overnight run the owner asked for (audit, cards, build).
+1. **Written:** 2026-12-25 23:43, by the Stash session, during the overnight run the owner asked for (audit, cards, build).
 2. **Running:** the overnight run, one card at a time: a builder agent per card, and the Fable audit agent writing cards. If this is read after a clear, check `git status` and `git log` for a half-built card, and the Java processes (ours are named in their Gradle log). The phone is still connected over wireless adb.
-3. **Held for the owner:** push; `install ok` for card 49 and what the overnight run builds, after a safety copy; about 16 cents for the filer instruction `f5` (card 52b); the optional rehearsal on a PC copy of the real notes (about 10 cents, sends them); decision F6 (card 62); yes or no to the question reader (card 61); new wording of the new cards. All in `docs/DESIGN_AUDIT_2026-12-25.md` section 9.
-4. **Committed since the last handoff:** the owner's rule on working with the real notes (`72eee78`); the design audit (`33f2408`); cards 55, 56, 57 written (`d32e48c`).
-5. **Next action:** build, test and commit in this order, PC only, nothing sent: 55 (Opus), 56 and 57 (Sonnet), 58 (data by the Fable agent, wiring by Sonnet), 50 revised, then 59 if time allows; the lead reruns the tests and both gates after each. Still to be written by the Fable agent: 59, 62, 52b, 53 C (changed), 61, 60. The filed gate: `:app:understandingGate -Pfiled=app/src/test/resources/filer/scorecard-replies-20261225.json` (sends nothing).
+3. **Held for the owner:** push; the 15 numbered items in `docs/QUESTIONS.md`, "Waiting for the owner after the overnight run" (answer `yes all`, or `yes` and `no` with the numbers): the install, wording, three decisions and the paid runs (about 40 cents in all).
+4. **Committed since the last handoff:** the audit (`33f2408`); cards 55, 56, 57 built (`ac48633`, `4eb5cbc`); a shop's name heard as a plural (`8393ee8`); card 58 wired (`9a6499e`); cards 50 (revised), 52b, 53c, 55b, 56b, 59, 60, 61, 62 written.
+5. **Next action:** build, test and commit, PC only, nothing sent, one at a time: card 50 (pass 1 part 1 Sonnet, part 2 Opus, pass 2 Sonnet), then 56b, 55b, 59, 53c, 62 (switched off), 52b part A. Not before the owner's yes: 62 on, 60, 61, 52b part B (it stops the filed gate until the recording is remade). The lead reruns the tests and the gates after each: `:app:understandingGate` (now also the spoken group, `spoken.md`) and the same with `-Pfiled=app/src/test/resources/filer/scorecard-replies-20261225.json`.
 6. **Only this session knows:** nothing. Owner, 2026-12-25, late: the project is a private capability trial; sessions and agents may work with the real notes on this PC and the phone (CLAUDE.md, "Notes and phone"); asked for a Fable audit of the design overnight, then cards written and built. Earlier that day: development mode, keep friction low; "Check my code" for backups declined for now; questions to Anthropic are fine; no picture leaves the phone without their approval (memory notes).
 
 Open: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)? Card 48 lists already hide them.
@@ -17,7 +17,7 @@ Open: should reminders and To handle also hide a note that only names a Private 
 | | State on 2026-12-23 |
 | --- | --- |
 | Branch | `card-26h`; the phone has the newest code (`72fde44`). Nothing has been pushed. |
-| Unit tests | 1467 run, 0 failed, 2 skipped (2026-12-25); scorecard gate passes, totals unchanged. With model-filed notes: A 44, B 39, C 6, N 5, P 7, M 11, W 0, I 0, every floor met (log, "the filed scorecard passes"). |
+| Unit tests | 1497 run, 0 failed, 2 skipped (2026-12-25 night); all gates pass. Old corpus A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0; with model-filed notes A 44, B 39, C 6, N 5, P 7, M 11, W 0, I 0; spoken-shaped group (card 58, 17 questions) A 11, B 3, C 1, P 1, M 1, W 0, I 0. |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
 | On the phone | `9ad8b62`, installed over the top 2026-12-25: database version 6, same counts (135 notes, 106 attachments), no crash. Key `Stash phone`, expires 2027-01-22. Latest safety copy: `C:\jeffsource\stash-safety-46` |
 | Checked on the phone | Cards 28, 29 and 31 with typed notes and questions, 2026-11-24: they behave as built; three noise problems found (`EXPERIMENT_LOG.md`, "Cards 28, 29 and 31: phone check"). Not checked: spoken questions, source-line tap, largest text, card 30's offer |

@@ -1,5 +1,7 @@
 # 11 ◆ · Place-aware reminders (optional, after the basics)
 
+**2026-12-25:** stage 1 of this card is rewritten as cards [59](59-errands.md) (errands, no location) and [60](60-youre-here.md) (opening Stash at a known shop). Build from those.
+
 Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 ## Goal
