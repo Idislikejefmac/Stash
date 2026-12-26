@@ -19,8 +19,7 @@ The lead session is the developer and technical lead. The owner decides what get
 ## Rules
 **Notes and phone**
 - Never uninstall the app: it holds the owner's notes. Install over the top with `installDebug`, after a safety copy for risky changes such as a database version change (`C:\jeffsource\stash-safety*`).
-- Phone data is private. No note or recording content in logs, project files, commit messages or test data; test text is invented. Never ask what an old note said (the owner does not remember, by design).
-- Agents doing design, audit or build work do not read the owner's real notes (no database files, no safety-copy folders).
+- The owner's notes may be read and used (owner, 2026-12-25: "This is my data, it is data about me ... I am giving you pre-emptive approval to work with this data. Everything lives either on this machine or my Android device"; the project is a private capability trial, not for sale now). Sessions and their agents may read real notes, recordings and database copies on this PC and the phone for design, audit, build and testing, without asking. Real note content stays on those two: not in commit messages or committed files (the repository may be pushed) and not in outside requests; test data in the repository is invented. Never ask what an old note said (the owner does not remember, by design).
 - Phone checks done by the owner go one step at a time: give one step, wait, verify over adb, then the next. The assistant may drive the phone over adb for screen and typing checks.
 - No personal or project details in web searches or other outside requests.
 

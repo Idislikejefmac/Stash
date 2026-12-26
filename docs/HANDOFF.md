@@ -5,10 +5,10 @@ Current state only. The entry point, with the rules and the document list, is [C
 ## Restart block (LANE_RULES section 8)
 1. **Written:** 2026-12-25 22:22, by the Stash session, after card 49's open items before the install were done on the PC.
 2. **Running:** nothing. Daemons ended. The phone is still connected over wireless adb (it was at the start of this session too).
-3. **Held for the owner:** push; the rest of card 49's wording, shown to the owner in full on 2026-12-25 with two changed sentences (card, "Lead check"): type `wording ok` or the changes; the yes to install card 49 (`install ok`), after a safety copy.
+3. **Held for the owner:** push; the yes to install card 49 (`install ok`), after a safety copy. Card 49's wording is all approved ("wording ok", twice, 2026-12-25).
 4. **Committed since the last handoff:** a reminder with a time and no day is now due on the day the time comes; the settings text and the question card's cost line name note sorting (this commit). Card 49 is still **not installed**.
 5. **Next action:** wait for `wording ok` (apply any changes), then ask for `install ok`, make a safety copy, install over the top, check over adb that the switch reads off and no `EXTRACT_NOTE` is counted, and the owner turns the switch on and says one new note (card 49, "Order of events" 3 and 4). The filed scorecard is rerun with `:app:understandingGate -Pfiled=app/src/test/resources/filer/scorecard-replies-20261225.json` (sends nothing).
-6. **Only this session knows:** nothing. Owner, 2026-12-25: development mode, keep friction low; "Check my code" for backups declined for now; questions to Anthropic are fine; no picture leaves the phone without their approval (memory notes).
+6. **Only this session knows:** nothing. Owner, 2026-12-25, late: the project is a private capability trial; sessions and agents may work with the real notes on this PC and the phone (CLAUDE.md, "Notes and phone"); asked for a Fable audit of the design overnight, then cards written and built. Earlier that day: development mode, keep friction low; "Check my code" for backups declined for now; questions to Anthropic are fine; no picture leaves the phone without their approval (memory notes).
 
 Open: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)? Card 48 lists already hide them.
 
@@ -37,7 +37,7 @@ Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replac
 
 ## Filer (cards 44 to 50)
 - 44 to 49 built, 50 not. Card 49 is on the PC only; the phone's code cannot file by the model. Main wording approved 2026-12-25 ("wording ok"); the rest is listed in the card.
-- Before card 49 goes on: only the owner's `wording ok` and `install ok`, and a safety copy. Done 2026-12-25: `PRIVACY.md` checked (a topic goes with a question, none when a note is sorted); a reminder time with no day is nudged on its day; the scorecard with model-filed notes passes.
+- Before card 49 goes on: only the owner's `install ok`, and a safety copy. Done 2026-12-25: all wording approved; `PRIVACY.md` checked (a topic goes with a question, none when a note is sorted); a reminder time with no day is nudged on its day; the scorecard with model-filed notes passes.
 - A change to how search ranks or drops notes changes which earlier notes go with a new one, so the saved filing recording stops replaying (the gate's `recording` failure): keep `Lookups.matching` as it is, or record again (about 11 cents, the owner's yes first).
 - "When did I last", "did I", notes on a date, "about" and readings can still quote a corrected note as current (card 47).
 
