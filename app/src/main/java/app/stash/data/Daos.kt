@@ -108,6 +108,8 @@ data class ReadingRow(
     @ColumnInfo(name = "place_text") val placeText: String?,
     val attention: String?,
     val quote: String,
+    /** The whole text of its note (card 64). */
+    @ColumnInfo(name = "note_text") val noteText: String,
 )
 
 data class OpenTaskRow(
@@ -387,7 +389,7 @@ interface ReadingDao {
     @Query(
         "SELECT r.id AS reading_id, r.record_id AS record_id, rec.capture_id AS capture_id, r.subject_id AS subject_id, s.name AS subject_name, " +
             "r.metric_id AS metric_id, m.label AS metric_label, r.value_text AS value_text, r.value_num AS value_num, r.unit AS unit, " +
-            "r.measured_at AS measured_at, COALESCE(rec.place_text, CASE WHEN rec.place_from IN ('EARLIER_NOTE', 'NEARBY') THEN NULL ELSE ps.name END) AS place_text, rec.attention AS attention, rec.quote AS quote " +
+            "r.measured_at AS measured_at, COALESCE(rec.place_text, CASE WHEN rec.place_from IN ('EARLIER_NOTE', 'NEARBY') THEN NULL ELSE ps.name END) AS place_text, rec.attention AS attention, rec.quote AS quote, c.text AS note_text " +
             "FROM reading r JOIN metric m ON m.id = r.metric_id JOIN record rec ON rec.id = r.record_id JOIN capture c ON c.id = rec.capture_id " +
             "LEFT JOIN subject s ON s.id = r.subject_id LEFT JOIN subject ps ON ps.id = rec.place_subject_id " +
             "WHERE rec.deleted_at IS NULL AND c.deleted_at IS NULL AND (:includeSensitive = 1 OR (c.sensitive = 0 AND COALESCE(s.sensitive, 0) = 0 AND COALESCE(ps.sensitive, 0) = 0 AND " +
@@ -399,7 +401,7 @@ interface ReadingDao {
     @Query(
         "SELECT r.id AS reading_id, r.record_id AS record_id, rec.capture_id AS capture_id, r.subject_id AS subject_id, s.name AS subject_name, " +
             "r.metric_id AS metric_id, m.label AS metric_label, r.value_text AS value_text, r.value_num AS value_num, r.unit AS unit, " +
-            "r.measured_at AS measured_at, COALESCE(rec.place_text, CASE WHEN rec.place_from IN ('EARLIER_NOTE', 'NEARBY') THEN NULL ELSE ps.name END) AS place_text, rec.attention AS attention, rec.quote AS quote " +
+            "r.measured_at AS measured_at, COALESCE(rec.place_text, CASE WHEN rec.place_from IN ('EARLIER_NOTE', 'NEARBY') THEN NULL ELSE ps.name END) AS place_text, rec.attention AS attention, rec.quote AS quote, c.text AS note_text " +
             "FROM reading r JOIN metric m ON m.id = r.metric_id JOIN record rec ON rec.id = r.record_id JOIN capture c ON c.id = rec.capture_id " +
             "LEFT JOIN subject s ON s.id = r.subject_id LEFT JOIN subject ps ON ps.id = rec.place_subject_id " +
             "WHERE rec.deleted_at IS NULL AND c.deleted_at IS NULL AND (:includeSensitive = 1 OR (c.sensitive = 0 AND COALESCE(s.sensitive, 0) = 0 AND COALESCE(ps.sensitive, 0) = 0 AND " +

@@ -314,6 +314,111 @@ class ReadingsTest {
         Unit
     }
 
+    // ---- card 64: a reading filed with no subject
+
+    private val seed by lazy { AskTestSeed(db, repo, clock) }
+
+    private suspend fun answered(q: String) = repo.readings.answer(q, now, includeSensitive = false)
+
+    private suspend fun pool() = db.subjects().all().single { it.normName == "pool" }
+
+    private suspend fun filedPool() = seed.filed("Pool pH 7.8 chlorine 1.0", "Pool", "pH" to "7.8", "chlorine" to "1.0", daysAgo = 10)
+
+    @Test fun aLooseReadingGoesToTheSubjectItsNoteNames() = runBlocking {
+        filedPool()
+        val loose = seed.filed("Pool test: pH 7.4, free chlorine 2.5, alkalinity 90", null, "pH" to "7.4", "free chlorine" to "2.5", "alkalinity" to "90", daysAgo = 3)
+        // stored with no subject, and left so
+        assertTrue(db.readings().forRecord(loose.recordId).all { it.subjectId == null })
+        val last = "pH was 7.4, three days ago. Before that: 7.8, ten days ago."
+        assertEquals(last, answered("What was the pool pH last time?"))
+        assertEquals(last, answered("What was my pH last time?"))
+        assertEquals("Your last pool test was three days ago: pH 7.4, free chlorine 2.5, alkalinity 90.", answered("How is the pool?"))
+        val ph = repo.readings.summaries(includeSensitive = false).single { it.metric.label == "pH" }
+        assertEquals("Pool", ph.metric.subjectName)
+        assertEquals(2, ph.count)
+        assertEquals("7.4", ph.latest.valueText)
+        val found = repo.readings.findMetric("pH", includeSensitive = false).single()
+        assertEquals(pool().id, found.subjectId)
+        assertEquals(listOf("7.4", "7.8"), repo.readings.all(found.metricId, includeSensitive = false).map { it.valueText })
+        assertEquals(listOf("7.4"), repo.readings.latest(found.metricId, 1, includeSensitive = false).map { it.valueText })
+        assertEquals(listOf("7.8", "7.4"), repo.readings.series(found.metricId, 0, now, includeSensitive = false).map { it.valueText })
+        assertEquals(2, repo.readings.sessionsFor(pool().id, includeSensitive = false).size)
+        assertTrue(repo.readings.metricsFor(pool().id, includeSensitive = false).any { it.metricId == found.metricId })
+        // nothing stored changed
+        assertTrue(db.readings().forRecord(loose.recordId).all { it.subjectId == null })
+    }
+
+    @Test fun aNewerLooseReadingThatNamesNothingStopsTheSentence() = runBlocking {
+        filedPool()
+        seed.filed("Tested the water: pH 7.4", null, "pH" to "7.4", daysAgo = 3)
+        // a string cannot be a list, so there is no sentence
+        assertNull(answered("What was the pool pH last time?"))
+        assertNull(answered("How is the pool?"))
+        // asked of the loose measure itself, it is the newest, as before
+        assertEquals("pH was 7.4, three days ago.", answered("What was my pH last time?"))
+    }
+
+    @Test fun aLooseNoteNamingTwoSubjectsStaysLoose() = runBlocking {
+        filedPool()
+        seed.filed("Spa pH 7.0", "spa", "pH" to "7.0", daysAgo = 8)
+        seed.filed("Pool and spa: pH 7.4", null, "pH" to "7.4", daysAgo = 3)
+        assertNull(answered("What was the pool pH last time?"))
+        assertEquals(1, repo.readings.sessionsFor(pool().id, includeSensitive = false).size)
+    }
+
+    @Test fun anOlderLooseReadingThatNamesNothingChangesNothing() = runBlocking {
+        filedPool()
+        seed.filed("Tested the water: pH 6.0", null, "pH" to "6.0", daysAgo = 20)
+        assertEquals("pH was 7.8, ten days ago.", answered("What was the pool pH last time?"))
+        assertEquals("Your last pool reading was ten days ago: pH 7.8, chlorine 1.0.", answered("How is the pool?"))
+    }
+
+    @Test fun namingTheSubjectWithAMeasureItNeverHadMovesNothing() = runBlocking {
+        filedPool()
+        seed.filed("The pool: salt 3000", null, "salt" to "3000", daysAgo = 3)
+        assertEquals("Your last pool reading was ten days ago: pH 7.8, chlorine 1.0.", answered("How is the pool?"))
+        assertNull(repo.readings.findMetric("salt", includeSensitive = false).single().subjectId)
+    }
+
+    @Test fun theSubjectsNameMustBeAWholeWord() = runBlocking {
+        filedPool()
+        seed.filed("Carpool day, pH 7.4", null, "pH" to "7.4", daysAgo = 3)
+        assertEquals(1, repo.readings.sessionsFor(pool().id, includeSensitive = false).size)
+        assertNull(answered("What was the pool pH last time?"))
+        seed.filed("Both pools: pH 7.5", null, "pH" to "7.5", daysAgo = 1)
+        assertEquals("pH was 7.5, yesterday. Before that: 7.8, ten days ago.", answered("What was the pool pH last time?"))
+    }
+
+    @Test fun aPrivateLooseReadingIsNeitherDrawnNorMoved() = runBlocking {
+        filedPool()
+        seed.filed("Pool test: pH 7.4", null, "pH" to "7.4", daysAgo = 3, sensitive = true)
+        assertEquals("pH was 7.8, ten days ago.", answered("What was the pool pH last time?"))
+        assertEquals("Your last pool reading was ten days ago: pH 7.8, chlorine 1.0.", answered("How is the pool?"))
+        assertEquals(1, repo.readings.summaries(includeSensitive = false).count { it.metric.label == "pH" })
+        assertEquals(
+            "pH was 7.4, three days ago. Before that: 7.8, ten days ago.",
+            repo.readings.answer("What was the pool pH last time?", now, includeSensitive = true),
+        )
+    }
+
+    @Test fun aLooseReadingNeverGoesToAPrivateSubject() = runBlocking {
+        seed.subject("spa", sensitive = true)
+        seed.filed("Spa pH 7.0", "spa", "pH" to "7.0", daysAgo = 8)
+        val loose = seed.filed("Spa water: pH 7.4", null, "pH" to "7.4", daysAgo = 3)
+        assertTrue(repo.readings.summaries(includeSensitive = true).any { it.metric.subjectName.equals("spa", ignoreCase = true) })
+        val ph = repo.readings.findMetric("pH", includeSensitive = false).single()
+        assertNull(ph.subjectId)
+        assertEquals(listOf(loose.recordId), repo.readings.all(ph.metricId, includeSensitive = false).map { it.recordId })
+    }
+
+    @Test fun aLooseMeasureNoSubjectHasIsUnchanged() = runBlocking {
+        filedPool()
+        seed.filed("The pool temperature is 82", null, "temperature" to "82", daysAgo = 3)
+        assertNull(repo.readings.findMetric("temperature", includeSensitive = false).single().subjectId)
+        assertEquals("Temperature was 82, three days ago.", answered("What was my temperature last time?"))
+        assertEquals("Your last pool reading was ten days ago: pH 7.8, chlorine 1.0.", answered("How is the pool?"))
+    }
+
     @Test fun theSummariesListEachMetricWithItsNewestValue() = runBlocking {
         threePoolTests()
         say("The Tide is on sale for \$24.99 at Costco", daysAgo = 21)

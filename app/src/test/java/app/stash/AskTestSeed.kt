@@ -18,7 +18,11 @@ import app.stash.data.SubjectType
 import app.stash.data.TaskEntity
 import app.stash.data.Volatility
 import app.stash.data.WhereaboutsEntity
+import app.stash.domain.ExtractedReading
+import app.stash.domain.ExtractedRecord
+import app.stash.domain.ExtractionJson
 import app.stash.domain.RecordKind
+import app.stash.model.ExtractResult
 import app.stash.model.rules.RulesExtractor
 import java.time.ZoneOffset
 
@@ -76,6 +80,18 @@ class AskTestSeed(private val db: StashDatabase, private val repo: Repository, p
             )
         }
         return Made(c.id, rid)
+    }
+
+    /**
+     * A reading note as the filer files it: with [subject], or with none (card 64). [readings] are metric to value.
+     */
+    suspend fun filed(text: String, subject: String?, vararg readings: Pair<String, String>, daysAgo: Int = 0, sensitive: Boolean = false): Made {
+        val c = repo.captures.insertCapture(text, text, CaptureSource.VOICE, sensitive = sensitive, createdAt = now - daysAgo * DAY)
+        val values = readings.map { (metric, value) -> ExtractedReading(metric, value, value.toDoubleOrNull()) }
+        val r = ExtractedRecord(RecordKind.READING, text, text, subject = subject, readings = values)
+        val out = ExtractionRunner(db, repo.records, clock) { ZoneOffset.UTC }
+            .run(c.id, "fake") { _, _ -> ExtractResult.Ok(listOf(r), ExtractionJson.serialise(listOf(r))) } as ExtractionRunner.Outcome.Stored
+        return Made(c.id, out.recordIds.single())
     }
 
     /** A note read by the offline rules (readings come out as rows, as on the phone). */

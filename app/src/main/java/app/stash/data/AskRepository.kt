@@ -122,6 +122,9 @@ class AskRepository(
 
     override suspend fun readingCatalog(includeSensitive: Boolean): ReadingCatalog = readings.catalog(includeSensitive)
 
+    override suspend fun looseReadings(subjectId: String, metricId: String?, after: Long, includeSensitive: Boolean) =
+        readings.looseAfter(subjectId, metricId, after, includeSensitive)
+
     override suspend fun latestReadings(metricId: String, n: Int, includeSensitive: Boolean): List<ReadingFact> =
         readings.latest(metricId, n, includeSensitive)
 

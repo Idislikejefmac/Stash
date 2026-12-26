@@ -97,6 +97,9 @@ interface LookupSource {
 
     suspend fun tasks(includeSensitive: Boolean): List<TaskItem>
     suspend fun readingCatalog(includeSensitive: Boolean): ReadingCatalog
+
+    /** Card 64: newer readings with no subject, of a subject's measure ([ReadingRepository.looseAfter]). */
+    suspend fun looseReadings(subjectId: String, metricId: String?, after: Long, includeSensitive: Boolean): List<ReadingFact>
     suspend fun latestReadings(metricId: String, n: Int, includeSensitive: Boolean): List<ReadingFact>
     suspend fun latestSession(subjectId: String, includeSensitive: Boolean): ReadingSession?
 }
@@ -703,9 +706,14 @@ class Lookups(
 
     suspend fun lastSession(subjectId: String, includeSensitive: Boolean): ReadingSession? = source.latestSession(subjectId, includeSensitive)
 
+    /** Card 64: the readings with no subject that are newer than the answer [after] would give; newest first. */
+    suspend fun looseReadings(subjectId: String, metricId: String?, after: Long, includeSensitive: Boolean): List<ReadingFact> =
+        source.looseReadings(subjectId, metricId, after, includeSensitive)
+
     /**
      * Card 08's `readings(subject, metric?, lastN = 5)`: by name. With a metric, its newest [lastN] values (the subject
-     * picks between two metrics of the same name); without one, the subject's newest session.
+     * picks between two metrics of the same name); without one, the subject's newest session. Card 64: asked of a
+     * subject, newer readings of the same measure that have no subject come first, with their subject null.
      */
     suspend fun readings(subject: String?, metric: String?, lastN: Int = 5, includeSensitive: Boolean): List<ReadingHit> {
         val cat = source.readingCatalog(includeSensitive)
@@ -715,11 +723,18 @@ class Lookups(
             val matches = cat.metrics.filter { mi -> (listOf(mi.label, mi.key) + mi.aliases).any { ReadingQuestions.norm(it) == m } }
                 .filter { subjectNorm == null || it.subjectName?.let(ReadingQuestions::norm) == subjectNorm }
             val chosen = matches.maxByOrNull { it.lastAt } ?: return emptyList()
-            return source.latestReadings(chosen.metricId, lastN.coerceIn(1, 20), includeSensitive).map(::readingHit)
+            val rows = source.latestReadings(chosen.metricId, lastN.coerceIn(1, 20), includeSensitive)
+            val loose = if (subjectNorm == null) emptyList() else {
+                val first = rows.firstOrNull()
+                first?.subjectId?.let { looseReadings(it, chosen.metricId, first.measuredAt, includeSensitive) }.orEmpty()
+            }
+            return (loose.take(lastN.coerceIn(1, 20)) + rows).map(::readingHit)
         }
         val s = cat.subjects.filter { si -> (listOf(si.name) + si.aliases).any { ReadingQuestions.norm(it) == subjectNorm } }
             .maxByOrNull { it.lastAt } ?: return emptyList()
-        return source.latestSession(s.subjectId, includeSensitive)?.rows.orEmpty().map(::readingHit)
+        val session = source.latestSession(s.subjectId, includeSensitive) ?: return emptyList()
+        val loose = looseReadings(s.subjectId, null, session.measuredAt, includeSensitive)
+        return (loose.take(lastN.coerceIn(1, 20)) + session.rows).map(::readingHit)
     }
 
     fun readingHit(f: ReadingFact) = ReadingHit(f.recordId, f.captureId, f.subjectName, f.metricLabel, f.valueText, f.unit, age(f.measuredAt))

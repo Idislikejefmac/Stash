@@ -224,7 +224,10 @@ class AskEngine(
             val coded = runRoute(route, question, run, t, today)
             if (coded != null) {
                 if (loop != null) run.model = ModelNote.PHONE_ANSWERED
-                return finish(question, question, run, id, start, TraceRoute.ROUTER, coded.text, AskResult.Kind.ANSWER, coded.sources, WrittenBy.CODE,
+                // Card 64: a list is traced as plain search traces one.
+                val traced = if (coded.list) TraceRoute.SEARCH else TraceRoute.ROUTER
+                val kind = if (coded.list) AskResult.Kind.LIST else AskResult.Kind.ANSWER
+                return finish(question, question, run, id, start, traced, coded.text, kind, coded.sources, WrittenBy.CODE,
                     TraceOutcome.ANSWERED, extras = coded.extras)
             }
         }
@@ -413,14 +416,23 @@ class AskEngine(
                 is ReadingQuestion.LastValue -> {
                     val rows = lookups.metricReadings(q.metricId, 2, includeSensitive = false)
                     val first = rows.firstOrNull()
-                    step("readings", mapOf("metric" to first?.metricLabel, "subject" to first?.subjectName), rows.map { it.recordId }.distinct())
-                    AnswerWriter.lastValue(rows, t, q.named)
+                    // Card 64: a newer reading with no subject may be this one's, so none is said to be the last.
+                    val loose = first?.subjectId?.let { lookups.looseReadings(it, q.metricId, first.measuredAt, includeSensitive = false) }.orEmpty()
+                    val used = if (loose.isEmpty()) rows else loose + rows.take(1)
+                    step("readings", mapOf("metric" to first?.metricLabel, "subject" to first?.subjectName), used.map { it.recordId }.distinct())
+                    if (loose.isEmpty()) AnswerWriter.lastValue(rows, t, q.named) else AnswerWriter.readingList(used, t)
                 }
                 is ReadingQuestion.LastSession -> {
                     val name = lookups.catalog(includeSensitive = false).subjects.firstOrNull { it.subjectId == q.subjectId }?.name
                     val s = lookups.lastSession(q.subjectId, includeSensitive = false)
-                    run.steps += TraceStep("last_session", mapOf("subject" to name), listOfNotNull(s?.recordId), s?.rows?.size ?: 0)
-                    if (name == null) null else AnswerWriter.lastSession(name, s, t)
+                    val loose = s?.let { lookups.looseReadings(q.subjectId, null, it.measuredAt, includeSensitive = false) }.orEmpty()
+                    val ids = (loose.map { it.recordId } + listOfNotNull(s?.recordId)).distinct()
+                    run.steps += TraceStep("last_session", mapOf("subject" to name), ids, loose.size + (s?.rows?.size ?: 0))
+                    when {
+                        name == null -> null
+                        loose.isEmpty() -> AnswerWriter.lastSession(name, s, t)
+                        else -> AnswerWriter.readingList(loose + s!!.rows.take(1), t)
+                    }
                 }
             }
             is Route.LastEvent -> {

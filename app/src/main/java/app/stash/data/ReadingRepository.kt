@@ -1,5 +1,6 @@
 package app.stash.data
 
+import app.stash.domain.LooseReadings
 import app.stash.domain.MetricInfo
 import app.stash.domain.ReadingAnswers
 import app.stash.domain.ReadingCatalog
@@ -23,13 +24,53 @@ data class SessionRef(val recordId: String, val captureId: String, val measuredA
  * in the app passes true; the screens and the question answering pass false.
  *
  * Nothing here writes, and nothing here corrects a value: it is what was said.
+ *
+ * Card 64: a reading stored with no subject whose note names exactly one subject that has the same measure is read as
+ * that subject's. Every query here works from the rows after that step; what is stored does not change.
  */
 class ReadingRepository(private val db: StashDatabase) {
-    private suspend fun rows(includeSensitive: Boolean): List<ReadingFact> =
-        db.readings().visible(if (includeSensitive) 1 else 0).map(::fact)
+    /** Every reading the caller may draw, newest first, loose ones moved to the subject their note names. */
+    private suspend fun rows(includeSensitive: Boolean): List<ReadingFact> {
+        val stored = db.readings().visible(if (includeSensitive) 1 else 0)
+        if (stored.none { it.subjectId == null }) return stored.map(::fact)
+        val measures = measures()
+        val subjects = db.subjects().all().associateBy { it.id }
+        // Only subjects with a reading the caller may draw, and of each only the metrics it may draw. Newest first.
+        val owned = stored.filter { it.subjectId != null }.groupBy { it.subjectId!! }
+        return stored.map { row ->
+            if (row.subjectId != null) return@map fact(row)
+            val wanted = measures[row.metricId].orEmpty()
+            val named = owned.mapNotNull { (id, theirs) ->
+                val s = subjects[id] ?: return@mapNotNull null
+                val names = listOf(s.name) + SearchDocs.jsonList(s.aliases)
+                if (!LooseReadings.names(row.quote, names) && !LooseReadings.names(row.noteText, names)) return@mapNotNull null
+                theirs.firstOrNull { LooseReadings.sameMeasure(wanted, measures[it.metricId].orEmpty()) }
+            }
+            val to = named.singleOrNull() ?: return@map fact(row)
+            fact(row).copy(subjectId = to.subjectId, subjectName = to.subjectName, metricId = to.metricId, metricLabel = to.metricLabel)
+        }
+    }
+
+    private suspend fun measures(): Map<String, Set<String>> =
+        db.metrics().all().associate { it.id to LooseReadings.measure(listOf(it.label, it.key) + SearchDocs.jsonList(it.aliases)) }
 
     private suspend fun rowsOf(metricId: String, includeSensitive: Boolean): List<ReadingFact> =
-        db.readings().forMetric(metricId, if (includeSensitive) 1 else 0).map(::fact)
+        rows(includeSensitive).filter { it.metricId == metricId }
+
+    /**
+     * Card 64 rule 3: the readings still with no subject that were measured after [after] and are the same measure as
+     * [metricId], or, with none given, as any metric of the subject. Newest first. While there is one, the subject's
+     * newest reading cannot be said to be the last.
+     */
+    suspend fun looseAfter(subjectId: String, metricId: String?, after: Long, includeSensitive: Boolean): List<ReadingFact> {
+        val rows = rows(includeSensitive)
+        val newer = rows.filter { it.subjectId == null && it.measuredAt > after }
+        if (newer.isEmpty()) return emptyList()
+        val measures = measures()
+        val asked = if (metricId != null) listOf(metricId) else rows.filter { it.subjectId == subjectId }.map { it.metricId }.distinct()
+        val wanted = asked.flatMap { measures[it].orEmpty() }.toSet()
+        return newer.filter { LooseReadings.sameMeasure(wanted, measures[it.metricId].orEmpty()) }
+    }
 
     /** The newest [n] values of a metric, newest first. */
     suspend fun latest(metricId: String, n: Int, includeSensitive: Boolean): List<ReadingFact> =
@@ -42,11 +83,14 @@ class ReadingRepository(private val db: StashDatabase) {
     /** Every value of a metric, newest first. */
     suspend fun all(metricId: String, includeSensitive: Boolean): List<ReadingFact> = rowsOf(metricId, includeSensitive)
 
-    /** The newest reading record of a subject with all its rows, in the order he said them. */
+    /**
+     * The newest record holding a reading of a subject, with all its rows that are this subject's or nobody's (card 64:
+     * a session is the whole record), in the order he said them.
+     */
     suspend fun latestSession(subjectId: String, includeSensitive: Boolean): ReadingSession? {
-        val mine = rows(includeSensitive).filter { it.subjectId == subjectId }
-        val newest = mine.firstOrNull() ?: return null
-        val rows = mine.filter { it.recordId == newest.recordId }
+        val all = rows(includeSensitive)
+        val newest = all.firstOrNull { it.subjectId == subjectId } ?: return null
+        val rows = all.filter { it.recordId == newest.recordId && (it.subjectId == subjectId || it.subjectId == null) }
         return ReadingSession(newest.recordId, newest.captureId, newest.measuredAt, rows)
     }
 
@@ -102,15 +146,23 @@ class ReadingRepository(private val db: StashDatabase) {
 
     /**
      * The coded answer to a readings question, or null when the sentence is not one (or names nothing he has logged).
-     * No model; nothing leaves the phone.
+     * No model; nothing leaves the phone. Null too when a newer reading with no subject means the answer can only be a
+     * list (card 64), which a sentence cannot be.
      */
     suspend fun answer(question: String, now: Long, includeSensitive: Boolean): String? {
         val cat = catalog(includeSensitive)
         return when (val q = ReadingQuestions.parse(question, cat)) {
             null -> null
-            is ReadingQuestion.LastValue -> ReadingAnswers.lastValue(latest(q.metricId, 2, includeSensitive), now, q.named)
+            is ReadingQuestion.LastValue -> {
+                val rows = latest(q.metricId, 2, includeSensitive)
+                val first = rows.firstOrNull()
+                val subject = first?.subjectId
+                if (subject != null && looseAfter(subject, q.metricId, first.measuredAt, includeSensitive).isNotEmpty()) return null
+                ReadingAnswers.lastValue(rows, now, q.named)
+            }
             is ReadingQuestion.LastSession -> {
                 val session = latestSession(q.subjectId, includeSensitive) ?: return null
+                if (looseAfter(q.subjectId, null, session.measuredAt, includeSensitive).isNotEmpty()) return null
                 val name = cat.subjects.firstOrNull { it.subjectId == q.subjectId }?.name ?: return null
                 ReadingAnswers.lastSession(name, session, now)
             }

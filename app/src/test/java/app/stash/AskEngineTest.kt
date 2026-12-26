@@ -187,6 +187,32 @@ class AskEngineTest {
         assertEquals("You have nothing on your list.", engine().ask("what should I handle").text)
     }
 
+    /** Card 64: a newer reading with no subject, naming nothing, makes "last reading" a list and never a sentence. */
+    @Test fun aNewerLooseReadingMakesTheLastReadingAList() = runBlocking {
+        val old = seed.filed("Pool pH 7.8 chlorine 1.0", "Pool", "pH" to "7.8", "chlorine" to "1.0", daysAgo = 10)
+        val loose = seed.filed("Tested the water: pH 7.4", null, "pH" to "7.4", daysAgo = 3)
+        val loop = FakeLoop(true) { error("not asked") }
+        val e = engine(loop)
+        for ((question, lookup) in listOf("What was the pool pH last time?" to "readings", "How is the pool?" to "last_session")) {
+            val r = e.ask(question)
+            assertEquals(question, AnswerWriter.LIST_MATCHES, r.text)
+            assertEquals(AskResult.Kind.LIST, r.kind)
+            assertEquals(WrittenBy.CODE, r.writtenBy)
+            assertEquals(ModelNote.PHONE_ANSWERED, r.model)
+            assertEquals(listOf(loose.recordId, old.recordId), r.sources.map { it.id })
+            val t = repo.traces.get(r.traceId)!!
+            assertEquals("last_reading", t.routeName); assertEquals(TraceRoute.SEARCH, t.route); assertEquals(TraceOutcome.ANSWERED, t.outcome)
+            val step = TraceJson.parseSteps(t.stepsJson).single()
+            assertEquals(lookup, step.lookup)
+            assertEquals(listOf(loose.recordId, old.recordId), step.ids)
+            assertTrue(AnswerTraceEntityIds(t).containsAll(listOf(loose.recordId, loose.captureId, old.recordId, old.captureId)))
+            val why = e.why(r.traceId)!!
+            assertEquals("I took this as a 'last reading' question.", why.first())
+            assertEquals("The answer is the list of matching notes, made by the app, not the model.", why.last())
+        }
+        assertTrue(loop.asked.isEmpty())
+    }
+
     @Test fun everyPathWritesExactlyOneTraceIncludingAFailure() = runBlocking {
         glasses()
         val e = engine(FakeLoop(true) { LoopOutcome.Answered("x", emptyList(), emptyList(), "a1") })

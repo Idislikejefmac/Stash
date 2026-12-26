@@ -29,6 +29,24 @@ data class ReadingFact(
 /** All the rows of the newest reading record of a subject, in the order he said them. */
 data class ReadingSession(val recordId: String, val captureId: String, val measuredAt: Long, val rows: List<ReadingFact>)
 
+/**
+ * Card 64: how a reading filed with no subject (a "loose" one) is matched to a subject and to a measure. Pure; words
+ * are compared by [ReadingQuestions.norm].
+ */
+object LooseReadings {
+    /** The names of a metric (label, key, other names), ready to compare. */
+    fun measure(names: List<String>): Set<String> = names.map(ReadingQuestions::norm).filter { it.isNotEmpty() }.toSet()
+
+    /** Two metrics are the same measure when any name of one is a name of the other. */
+    fun sameMeasure(a: Set<String>, b: Set<String>): Boolean = a.any { it in b }
+
+    /** [words] hold one of a subject's [names] as a run of whole words ("pool" is not in "carpool"). */
+    fun names(words: String, names: List<String>): Boolean {
+        val said = " " + ReadingQuestions.norm(words) + " "
+        return names.map(ReadingQuestions::norm).any { it.isNotEmpty() && " $it " in said }
+    }
+}
+
 /** Card 07 section B items 3 and 4. Pure: no value is ever changed, only flagged. */
 object ReadingRules {
     /** The earlier values needed before a value can be called odd. */

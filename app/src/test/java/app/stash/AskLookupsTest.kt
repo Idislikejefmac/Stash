@@ -233,6 +233,22 @@ class AskLookupsTest {
         assertTrue(lookups.readings("spa", null, includeSensitive = false).isEmpty())
     }
 
+    /** Card 64: the model's readings tool sees a loose reading under the subject its note names, or beside it. */
+    @Test fun readingsOfASubjectHoldTheLooseOnes() = runBlocking {
+        seed.filed("Pool pH 7.8 chlorine 1.0", "Pool", "pH" to "7.8", "chlorine" to "1.0", daysAgo = 10)
+        seed.filed("Pool test: pH 7.4", null, "pH" to "7.4", daysAgo = 3)
+        val named = lookups.readings("pool", "pH", includeSensitive = false)
+        assertEquals(listOf("7.4", "7.8"), named.map { it.value })
+        assertEquals(listOf("Pool", "Pool"), named.map { it.subject })
+        seed.filed("Tested the water: pH 7.1", null, "pH" to "7.1", daysAgo = 1)
+        val beside = lookups.readings("pool", "pH", includeSensitive = false)
+        assertEquals(listOf("7.1", "7.4", "7.8"), beside.map { it.value })
+        assertEquals(listOf(null, "Pool", "Pool"), beside.map { it.subject })
+        val session = lookups.readings("pool", null, includeSensitive = false)
+        assertEquals(listOf("7.1", "7.4"), session.map { it.value })
+        assertEquals(listOf(null, "Pool"), session.map { it.subject })
+    }
+
     @Test fun openTasksAtAPlaceAndAboutASubject() = runBlocking {
         val milk = seed.note("Buy milk at Costco", RecordKind.TASK, daysAgo = 2.0, title = "Buy milk", atPlace = "Costco")
         val car = seed.note("Clean out the back of the car soon", RecordKind.TASK, daysAgo = 5.0, title = "Clean out the back of the car")

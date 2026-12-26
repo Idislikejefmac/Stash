@@ -324,6 +324,7 @@ class AskQuotedAnswersTest {
             "openTasks" to AnswerWriter.openTasks(lookups.openTasks(null, null, includeSensitive = false), null, today, clock.now()),
             "errands" to AnswerWriter.errands(lookups.openTasks(null, null, includeSensitive = false).items, clock.now(), emptyMap()),
             "lastValue" to AnswerWriter.lastValue(lookups.metricReadings(ph.metricId, 2, includeSensitive = false), clock.now(), true),
+            "readingList" to AnswerWriter.readingList(lookups.metricReadings(ph.metricId, 2, includeSensitive = false), clock.now()),
             "lastSession" to AnswerWriter.lastSession("Pool", lookups.lastSession(ph.subjectId!!, includeSensitive = false), clock.now()),
             "lastEvent" to AnswerWriter.lastEvent(lookups.lastEvent("furnace filter", includeSensitive = false)),
             "didI" to AnswerWriter.didI(lookups.didEvent("change the furnace filter", null, includeSensitive = false)),

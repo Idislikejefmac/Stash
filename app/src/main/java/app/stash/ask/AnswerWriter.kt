@@ -34,6 +34,8 @@ data class Answer(
     val also: List<String> = emptyList(),
     /** [text] says which places it counted as a kind: he may want to change that (card 53c). */
     val counted: Boolean = false,
+    /** [text] is a list's heading and [sources] the list, not a sentence and what it came from (card 64). */
+    val list: Boolean = false,
 )
 
 /**
@@ -205,6 +207,10 @@ object AnswerWriter {
         if (session == null || session.rows.isEmpty()) return null
         return Answer(ReadingAnswers.lastSession(subjectName, session, now), listOf(readingSource(session.rows.first(), now)))
     }
+
+    /** Card 64: the notes of these readings, in this order, as a list: no sentence says which reading is the last. */
+    fun readingList(rows: List<ReadingFact>, now: Long): Answer =
+        Answer(LIST_MATCHES, rows.distinctBy { it.captureId }.map { readingSource(it, now) }, list = true)
 
     private fun readingSource(f: ReadingFact, now: Long) =
         SourceNote(f.recordId, f.captureId, "${f.subjectName?.let { "$it " }.orEmpty()}${f.metricLabel}", f.quote, ReadingAnswers.ago(f.measuredAt, now))
