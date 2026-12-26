@@ -3,7 +3,7 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-25 23:25, by the Stash session, during the overnight run the owner asked for (audit, cards, build).
+1. **Written:** 2026-12-25 22:58, by the Stash session, during the overnight run the owner asked for (audit, cards, build).
 2. **Running:** the overnight run, one card at a time: a builder agent per card, and the Fable audit agent writing cards. If this is read after a clear, check `git status` and `git log` for a half-built card, and the Java processes (ours are named in their Gradle log). The phone is still connected over wireless adb.
 3. **Held for the owner:** push; `install ok` for card 49 and what the overnight run builds, after a safety copy; about 16 cents for the filer instruction `f5` (card 52b); the optional rehearsal on a PC copy of the real notes (about 10 cents, sends them); decision F6 (card 62); yes or no to the question reader (card 61); new wording of the new cards. All in `docs/DESIGN_AUDIT_2026-12-25.md` section 9.
 4. **Committed since the last handoff:** the owner's rule on working with the real notes (`72eee78`); the design audit (`33f2408`); cards 55, 56, 57 written (`d32e48c`).
