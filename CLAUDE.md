@@ -74,6 +74,7 @@ Read on demand. Sizes are rough token counts.
 | `docs/cards/00-READ-FIRST.md` | Rules every card obeys. Read before building | 5k |
 | `docs/cards/NN-*.md` | One card per piece of work, with what was built | 2k–5k each |
 | `docs/ASSISTANT_DESIGN.md` | The current design (accepted 2026-12-23): filer and assistant, order of work | 4k |
+| `docs/DESIGN_AUDIT_2026-12-25.md` | Fable audit against the code and the real notes: findings F1 to F12, cards 55 to 62 and their order. Page one first | 8k |
 | `docs/UNDERSTANDING_DESIGN.md` | Design behind cards 27–41; page one first | 13k |
 | `docs/DECISIONS.md` | Choices made and rejected | 12k |
 | `docs/EXPERIMENT_LOG.md` | What tests and the phone showed; newest at the end | 45k |
