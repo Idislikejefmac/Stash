@@ -5,6 +5,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.unit.dp
 import app.stash.data.ClosedHow
 import app.stash.data.DueKind
 import app.stash.data.ExtractionEntity
@@ -49,6 +52,7 @@ class TasksScreenTest {
         override fun dontNeed(item: TaskItem) { tapped += "drop:" + item.record.title }
         override fun notDone(item: TaskItem) { tapped += "notdone:" + item.record.title }
         override fun bringBack(item: TaskItem) { tapped += "back:" + item.record.title }
+        override fun keep(item: TaskItem) { tapped += "keep:" + item.record.title }
         override fun open(item: TaskItem) { tapped += "open:" + item.record.title }
     }
 
@@ -135,5 +139,20 @@ class TasksScreenTest {
         assertShown("Stopped asking")
         compose.onNodeWithText("Bring back").performClick()
         assertEquals(listOf("back:Fix the gate"), tapped)
+    }
+
+    /** Card 59: every outing is one group, and a to-do that is about to stop being shown says when. */
+    @Test fun outingsStandTogetherAndWhatStopsSoonSaysSoWithKeep() {
+        runBlocking {
+            seed("get the mail", base().copy(atPlaceText = "on my next errand", expiresOn = today.plusDays(14).toString()))
+            seed("return the library books", base().copy(atPlaceText = "when I'm out", expiresOn = today.plusDays(15).toString()))
+            seed("Sort the garage", base().copy(expiresOn = today.plusDays(2).toString()))
+        }
+        show()
+        compose.onNodeWithText("While you're out").assertExists()
+        compose.onNodeWithText("on my next errand").assertDoesNotExist()
+        compose.onNodeWithText("Stash stops showing this on Wednesday 25 November.").assertExists()
+        compose.onNodeWithText("Keep").performScrollTo().assertHeightIsAtLeast(56.dp).performClick()
+        assertEquals(listOf("keep:get the mail"), tapped)
     }
 }

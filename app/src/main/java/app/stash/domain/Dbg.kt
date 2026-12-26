@@ -6,7 +6,7 @@ package app.stash.domain
  * log: events are rows in `app_event`, read back with `tools/peek.py events`.
  */
 
-enum class DbgComponent { CAPTURE, EXTRACT, CHECKS, PROJECT, HOOK, WORKER, SPEECH, OUTBOUND, TASK, UPKEEP, REMINDER, PICTURE, SHARE, CAMERA, OFFER, AUDIO, TRANSCRIBE, READING, ASK, BACKUP, LINK, LISTS }
+enum class DbgComponent { CAPTURE, EXTRACT, CHECKS, PROJECT, HOOK, WORKER, SPEECH, OUTBOUND, TASK, UPKEEP, REMINDER, PICTURE, SHARE, CAMERA, OFFER, AUDIO, TRANSCRIBE, READING, ASK, BACKUP, LINK, LISTS, OUTING }
 
 enum class DbgCode {
     SAVED, UNDONE, STARTED, OK, FAILED, GAVE_UP, SKIPPED, DOWNGRADED, WRITTEN, THREW, RESCHEDULED, STORE_UNAVAILABLE,
@@ -96,6 +96,7 @@ enum class DbgCode {
      * an answer of the owner's is ANSWERED (n2 = the LinkState ordinal it went to).
      */
     APPLIED, UNLINKED, ANSWERED,
+    // Card 59 (component OUTING): a note says he is out is STARTED (n1 1 = at a named place, refId = the note); "Not now" is DISMISSED.
 }
 
 /** Where events go. The phone's implementation writes `app_event`; tests use a list. */

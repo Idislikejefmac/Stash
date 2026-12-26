@@ -44,10 +44,13 @@ import app.stash.domain.TaskSections
 import app.stash.data.NudgeOutcome
 import app.stash.domain.AlarmKind
 import app.stash.domain.NudgeSettings
+import app.stash.domain.OutingCardView
 import app.stash.domain.WeeklyReview
 import app.stash.reminders.ReminderIntents
 import app.stash.reminders.TestOutcome
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import app.stash.speech.AndroidSpeechEngine
 import app.stash.speech.SpeechEngine
@@ -258,7 +261,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun bringBackTask(recordId: String): TaskEntity? = withContext(Dispatchers.IO) { repo.tasks.bringBack(recordId) }
     suspend fun snoozeTask(recordId: String, preset: SnoozePreset): TaskEntity? =
         withContext(Dispatchers.IO) { repo.tasks.snooze(recordId, preset.resolve(LocalDate.now())) }
-    suspend fun undoTask(previous: TaskEntity) = withContext(Dispatchers.IO) { repo.tasks.restore(previous) }
+    suspend fun undoTask(previous: TaskEntity) = withContext(Dispatchers.IO) { repo.tasks.restore(previous) }.also { reviewAgain() }
+
+    /** "Keep" on a to-do that is about to stop being shown (card 59). */
+    suspend fun keepTask(recordId: String): TaskEntity? = withContext(Dispatchers.IO) { repo.tasks.keep(recordId) }.also { reviewAgain() }
+
+    /** The weekly review, if it is open, names what still stops soon. */
+    private fun reviewAgain() { if (review.value != null) loadReview() }
+
+    /**
+     * Card 59: the "While you're out" card. Worked out again when a note, the outing or a switch changes, and every minute,
+     * since an outing ends by the clock. This screen never shows on a locked phone.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val outingCard: StateFlow<OutingCardView?> by lazy {
+        val minutes = flow { while (true) { emit(Unit); delay(60_000) } }
+        combine(notes, container.outings.state, capabilityRows, minutes) { _, _, _, _ -> }
+            .mapLatest { withContext(Dispatchers.IO) { OutingCardView.of(container.outings.now(), locked = false) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+    }
+
+    fun notNowOuting() = container.outings.notNow()
 
     val ask = MutableStateFlow(AskState())
     val hostedEnabled = MutableStateFlow(settings.hostedEnabled)

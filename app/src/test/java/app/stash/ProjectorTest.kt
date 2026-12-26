@@ -452,4 +452,39 @@ class ProjectorTest {
         assertEquals("""["specs","reading glasses"]""", p.bundles.single().record.aliases)
         assertEquals("""["eyes"]""", p.bundles.single().record.tags)
     }
+
+    // ---- card 59: a to-do for any outing
+
+    private fun toDo(quote: String, atPlace: String? = null, kind: RecordKind = RecordKind.TASK, place: String? = null) =
+        Projector.project(
+            capture(quote), "x",
+            listOf(CheckedRecord(ExtractedRecord(kind, quote, quote, atPlace = atPlace, place = place, due = DateExpr("soon", named = "soon").takeIf { kind == RecordKind.TASK }))), ctx(),
+        )
+
+    @Test fun anErrandWithNoPlaceKeepsTheOutingWordsAndIsNeverNudged() {
+        val p = toDo("get the mail on my next errand soon")
+        val t = p.bundles.single().task!!
+        assertEquals("on my next errand", t.atPlaceText)
+        assertNull(t.atPlaceSubjectId)
+        assertNull("it said soon, and was nudged after two days before card 59", t.nextNudgeOn)
+        assertEquals("the title is stored as it came", "get the mail on my next errand soon", p.bundles.single().record.title)
+    }
+
+    @Test fun anOutingGivenAsThePlaceMakesNoPlaceName() {
+        val p = toDo("return the library books on my next errand", atPlace = "my next errand")
+        assertEquals("my next errand", p.bundles.single().task!!.atPlaceText)
+        assertNull(p.bundles.single().task!!.atPlaceSubjectId)
+        assertEquals(emptyList<SubjectEntity>(), p.newSubjects)
+    }
+
+    @Test fun aRealPlaceWinsOverTheOutingWords() {
+        val p = toDo("milk at Halloran's next time I'm out", atPlace = "Halloran's")
+        assertEquals("Halloran's", p.bundles.single().task!!.atPlaceText)
+        assertEquals(p.newSubjects.single().id, p.bundles.single().task!!.atPlaceSubjectId)
+    }
+
+    @Test fun anOutingInSomethingThatIsNotAToDoChangesNothing() {
+        assertNull(toDo("I saw a hawk on my next errand", kind = RecordKind.EVENT).bundles.single().task)
+        assertNull(toDo("water the plants").bundles.single().task!!.atPlaceText)
+    }
 }

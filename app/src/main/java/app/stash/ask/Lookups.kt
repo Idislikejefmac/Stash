@@ -7,6 +7,9 @@ import app.stash.data.Volatility
 import app.stash.domain.PrivateNames
 import app.stash.domain.Age
 import app.stash.domain.DonePhrase
+import app.stash.domain.Outing
+import app.stash.domain.OutingToDos
+import app.stash.domain.TaskRules
 import app.stash.domain.PastForms
 import app.stash.domain.ReadingCatalog
 import app.stash.domain.ReadingFact
@@ -658,10 +661,33 @@ class Lookups(
         val wantPlace = stems(atPlace)
         val items = source.tasks(includeSensitive).filter { i ->
             i.task.state == TaskState.OPEN && !TaskSections.isFolded(i) &&
-                (wantPlace.isEmpty() || names(wantPlace, stems(i.task.atPlaceText))) &&
+                (wantPlace.isEmpty() || isFor(wantPlace, i)) &&
                 (wantSubject.isEmpty() || names(wantSubject, stems(i.record.title)) || wantSubject.all { it in stems(i.record.title + " " + i.record.quote) })
         }
         return OpenTasks(items, items.map { TaskHit(it.record.id, it.capture.id, it.record.title, TaskLabels.dueWords(it), age(it.capture.createdAt)) })
+    }
+
+    /** An outing ("when I leave the house") is not a place of that name. */
+    private fun isFor(place: Set<String>, i: TaskItem) = !Outing.isAny(i.task.atPlaceText) && names(place, stems(i.task.atPlaceText))
+
+    /**
+     * Card 59: the open to-dos (as [openTasks] has them) for any outing and, given a place he is at, for that place under
+     * every name merged with it. In the order of the "To do" screen. A Private place is no place here.
+     */
+    suspend fun outingToDos(placeId: String?, includeSensitive: Boolean): OutingToDos {
+        val order = TaskRules.comparator(localDate(now()))
+        val open = openTasks(null, null, includeSensitive).items.sortedWith { a, b -> order.compare(a.task, b.task) }
+        val names = if (placeId == null) emptyList() else source.placeAndThingNames(includeSensitive).filter { it.isPlace }
+        val root = names.firstOrNull { it.id == placeId }?.rootId
+        val same = names.filter { root != null && it.rootId == root }
+        val ids = same.map { it.id }.toSet()
+        val spellings = same.flatMap { it.spellings }.map(::stems).filter { it.isNotEmpty() }
+        val (outings, rest) = open.partition { Outing.isAny(it.task.atPlaceText) }
+        return OutingToDos(
+            place = same.firstOrNull()?.name,
+            atPlace = rest.filter { i -> i.task.atPlaceSubjectId in ids || spellings.any { isFor(it, i) } },
+            anyOuting = outings,
+        )
     }
 
     // ---- readings

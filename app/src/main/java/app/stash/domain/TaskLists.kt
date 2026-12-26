@@ -42,7 +42,7 @@ data class TaskSections(
             return TaskSections(
                 due = open.filter { TaskRules.bucket(it.task) == TaskBucket.DUE },
                 soon = open.filter { TaskRules.bucket(it.task) == TaskBucket.SOON },
-                atPlace = place.groupBy { it.task.atPlaceText?.trim().takeUnless { p -> p.isNullOrEmpty() } ?: "Somewhere" }.toList(),
+                atPlace = place.groupBy { placeHeading(it.task.atPlaceText) }.toList(),
                 whenever = open.filter { TaskRules.bucket(it.task) == TaskBucket.WHENEVER },
                 later = visible.filter { it.task.state == TaskState.SNOOZED }
                     .sortedWith(compareBy({ it.task.snoozedUntil ?: "" }, { it.task.lastActiveAt })),
@@ -52,6 +52,10 @@ data class TaskSections(
                 stoppedAsking = visible.filter { it.task.state == TaskState.EXPIRED }.sortedByDescending { it.task.closedAt },
             )
         }
+
+        /** All outings are one group (card 59), whatever words he used for them. */
+        private fun placeHeading(at: String?): String =
+            if (Outing.isAny(at)) OutingWords.WHILE_OUT else at?.trim().takeUnless { it.isNullOrEmpty() } ?: "Somewhere"
 
         /** A task folded into an open one (card 05 C) is not shown as something he did. */
         fun isFolded(i: TaskItem): Boolean = i.record.attention?.startsWith(Attention.DUPLICATE_OF_PREFIX) == true
@@ -91,6 +95,9 @@ object TaskLabels {
 sealed interface TaskQuestion {
     data object WhatToHandle : TaskQuestion
     data class AtPlace(val place: String) : TaskQuestion
+
+    /** Card 59: "what are my errands". */
+    data object WhileOut : TaskQuestion
 }
 
 object TaskQuestions {
@@ -113,6 +120,14 @@ object TaskQuestions {
         Regex("^${LEAD}what (?:do|should) i (?:need|have|want) (?:to (?:do|get|buy|pick up) )?at (?:the )?(.+?)$TAIL$"),
     )
 
+    /** Card 59. The words are normalised: "I'm" is "im". */
+    private val WHILE_OUT = listOf(
+        "what (?:do|should) i (?:need|have|want)(?: to (?:do|get|buy|pick up))? (?:while|when) (?:im|i am|were|we are) out(?: and about)?",
+        "what(?:s| is| are) (?:on )?my errands?(?: list)?",
+        "do i have any errands(?: to (?:do|run))?",
+        "(?:do i have )?anything (?:to (?:do|get) )?(?:for|on) my next errand",
+    ).map { Regex("^$LEAD$it$TAIL$") }
+
     fun normalise(q: String): String =
         q.lowercase().replace("’", "'").replace("'", "").replace(Regex("[^a-z0-9 ]+"), " ").replace(Regex("\\s+"), " ").trim()
 
@@ -120,6 +135,7 @@ object TaskQuestions {
         val q = normalise(question)
         if (q.isEmpty()) return null
         for (r in HANDLE) if (r.matches(q)) return TaskQuestion.WhatToHandle
+        for (r in WHILE_OUT) if (r.matches(q)) return TaskQuestion.WhileOut
         for (r in AT_PLACE) {
             val m = r.matchEntire(q) ?: continue
             val place = m.groupValues[1].trim()

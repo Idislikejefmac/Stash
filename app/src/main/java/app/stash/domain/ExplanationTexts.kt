@@ -242,6 +242,15 @@ object ExplanationTexts {
             ifOff = "You can still use the Quick Settings tile and the button in the app.",
             costs = "The Notifications permission. The notification stays in your notification list while this is on.",
         )
+
+        // OWNER REVIEW (card 59)
+        Capability.OUTING_CARD -> CardText(
+            title = c.plainName,
+            youGet = "When a note says you are at a shop or on your way out, Stash shows the things you said to do there, or on your next errand.",
+            sends = NOTHING_LEAVES,
+            ifOff = c.withoutIt,
+            costs = NOTHING,
+        )
     }
 
     /** Card 54a, above the card and before Android's dialog. OWNER REVIEW. */

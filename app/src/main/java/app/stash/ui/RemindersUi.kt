@@ -31,10 +31,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.stash.domain.AlarmKind
 import app.stash.domain.NudgeSettings
+import app.stash.domain.OutingWords
 import app.stash.domain.ReviewTarget
+import app.stash.domain.StoppingToDo
 import app.stash.domain.WeeklyReview
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -143,9 +147,23 @@ private fun ReminderTestButtons(vm: MainViewModel) {
     }
 }
 
+@Composable
+private fun Stopping(t: StoppingToDo, onKeep: (StoppingToDo) -> Unit) {
+    Row(Modifier.fillMaxWidth().testTag("stopping-${t.recordId}"), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(t.title, style = MaterialTheme.typography.bodyLarge)
+            Text(OutingWords.stops(t.on), style = MaterialTheme.typography.bodyMedium)
+        }
+        TextButton(
+            onClick = { onKeep(t) },
+            modifier = Modifier.heightIn(min = 56.dp).testTag("keep-${t.recordId}").semantics { contentDescription = "${OutingWords.KEEP}. ${t.title}" },
+        ) { Text(OutingWords.KEEP) }
+    }
+}
+
 /** The weekly review screen (docs/cards/06 item 14): the lines of the review, each tappable to the right list. */
 @Composable
-fun WeeklyReviewContent(review: WeeklyReview?, onTarget: (ReviewTarget) -> Unit, onClose: () -> Unit) {
+fun WeeklyReviewContent(review: WeeklyReview?, onTarget: (ReviewTarget) -> Unit, onClose: () -> Unit, onKeep: (StoppingToDo) -> Unit = {}) {
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(top = 24.dp).testTag("weekly-review"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -163,6 +181,8 @@ fun WeeklyReviewContent(review: WeeklyReview?, onTarget: (ReviewTarget) -> Unit,
                 ) {
                     Text(line.text, Modifier.padding(16.dp).heightIn(min = 24.dp), style = MaterialTheme.typography.bodyLarge)
                 }
+                // Card 59: none of these stops being shown without having been named here.
+                if (line.stopping) review.stopping.forEach { Stopping(it, onKeep) }
             }
             if (review.spokenDoneTitles.isNotEmpty()) {
                 Text("Finished because you said so", style = MaterialTheme.typography.titleSmall)

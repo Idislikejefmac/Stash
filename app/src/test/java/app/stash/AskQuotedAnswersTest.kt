@@ -322,6 +322,7 @@ class AskQuotedAnswersTest {
             "whereIs" to AnswerWriter.whereIs(lookups.whereIs("passport", includeSensitive = false)),
             "loans" to AnswerWriter.loans(lookups.loans(null, includeSensitive = false)),
             "openTasks" to AnswerWriter.openTasks(lookups.openTasks(null, null, includeSensitive = false), null, today, clock.now()),
+            "errands" to AnswerWriter.errands(lookups.openTasks(null, null, includeSensitive = false).items, clock.now(), emptyMap()),
             "lastValue" to AnswerWriter.lastValue(lookups.metricReadings(ph.metricId, 2, includeSensitive = false), clock.now(), true),
             "lastSession" to AnswerWriter.lastSession("Pool", lookups.lastSession(ph.subjectId!!, includeSensitive = false), clock.now()),
             "lastEvent" to AnswerWriter.lastEvent(lookups.lastEvent("furnace filter", includeSensitive = false)),

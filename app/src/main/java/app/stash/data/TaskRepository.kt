@@ -11,7 +11,7 @@ import java.time.ZoneId
  * Everything that changes a task (docs/cards/05). The transitions themselves are pure ([TaskRules]); this class writes
  * the row, pins the record and writes the revision in one transaction. Revisions hold states and dates, never words.
  *
- * Owner actions ([markDone], [snooze], [drop], [reopen], [bringBack], [restore]) pin the record and write a revision.
+ * Owner actions ([markDone], [snooze], [drop], [reopen], [bringBack], [keep], [restore]) pin the record and write a revision.
  * What the app does by itself ([foldDuplicate], upkeep) is not an owner action and writes none.
  */
 class TaskRepository(
@@ -79,6 +79,10 @@ class TaskRepository(
     /** "Bring back": from Stopped asking back to the list. */
     suspend fun bringBack(recordId: String): TaskEntity? =
         ownerAction(recordId, RevisionKind.TASK_REOPENED, { "BROUGHT_BACK" }) { withFirstNudge(TaskRules.bringBack(it, clock.now())) }
+
+    /** "Keep" (card 59): the days until it stops being shown start again. Nothing else about it changes. */
+    suspend fun keep(recordId: String): TaskEntity? =
+        ownerAction(recordId, RevisionKind.PINNED, { "KEPT" }) { TaskRules.touch(it, clock.now()) }
 
     /** Undo: put the row back as it was before an action. */
     suspend fun restore(previous: TaskEntity) {

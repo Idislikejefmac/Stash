@@ -59,6 +59,7 @@ class ListsTest {
         override fun dontNeed(item: TaskItem) { tapped += "drop:" + item.record.title }
         override fun notDone(item: TaskItem) { tapped += "back:" + item.record.title }
         override fun bringBack(item: TaskItem) {}
+        override fun keep(item: TaskItem) { tapped += "keep:" + item.record.title }
         override fun open(item: TaskItem) {}
     }
 

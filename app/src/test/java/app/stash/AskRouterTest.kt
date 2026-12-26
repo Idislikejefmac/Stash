@@ -177,7 +177,7 @@ class AskRouterTest {
         assertEquals("where_is", Route.WhereIs("x").name)
         assertEquals("open_tasks_at_place", Route.OpenTasks("costco").name)
         assertEquals("open_tasks", Route.OpenTasks(null).name)
-        assertEquals("r5", Router.VERSION)
+        assertEquals("r6", Router.VERSION)
     }
 
     // ---- question dates
@@ -323,5 +323,15 @@ class AskRouterTest {
         assertNull(app.stash.ui.privateLine(0))
         assertEquals("1 private note also matches. Private notes are not shown here yet.", app.stash.ui.privateLine(1))
         assertEquals("2 private notes also match. Private notes are not shown here yet.", app.stash.ui.privateLine(2))
+    }
+
+    @Test fun askingAboutErrandsIsRouted() {
+        for (q in listOf(
+            "What do I need to do while I'm out?", "what do I need to get while I'm out", "What do I need while I'm out and about?", "What are my errands?",
+            "what's on my errand list", "Do I have any errands?", "Anything for my next errand?",
+        )) assertEquals(q, Route.Errands, route(q))
+        assertEquals("open_tasks_while_out", Route.Errands.name)
+        for (q in listOf("What do I need while I'm out of town", "what errands did I run last week")) assertTrue(q, route(q) != Route.Errands)
+        assertEquals(Route.OpenTasks("hallorans"), route("What do I need at Halloran's?"))
     }
 }

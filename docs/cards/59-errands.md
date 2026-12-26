@@ -1,6 +1,6 @@
 # 59 · Errands: "next time I'm out", and things for a place
 
-**Status: written 2026-12-25, not built.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F8 and section 5. It rewrites stage 1 of card [11](11-place-reminders.md) without location; the location part is card [60](60-youre-here.md). Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
+**Status: written 2026-12-25, built on the PC 2026-12-26 (see the end), not installed. Its wording awaits the owner.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F8 and section 5. It rewrites stage 1 of card [11](11-place-reminders.md) without location; the location part is card [60](60-youre-here.md). Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 **Buildable tonight on the PC with nothing sent: yes.** No database version change, no new permission, no change to the rules or to the filer's instruction.
 **Needs from the owner:** the wording at the end, and a phone check after the install (`install ok`).
@@ -120,4 +120,68 @@ Location of any kind (card 60), a notification on arrival (card 11 stage 2), lea
 
 ## What was built, and what differs
 
-(For the builder.)
+Built on the PC 2026-12-26. Nothing sent, nothing installed, no database change, no change to the filer's instruction, `Lookups.matching` or search.
+
+| Part | Where |
+| --- | --- |
+| 1. The outing words | `domain/Outing.kt` |
+| 2. Storing it | `domain/Projector.kt`; `domain/TaskCloser.kt` (a repeated errand is still found, an outing being no place); `data/NoteViews.kt` (an outing is not shown as a place) |
+| 3. Knowing he is out | `domain/OutingRules.kt` (pure), `pipeline/OutingHook.kt`, `data/Outings.kt` (the file `outing.xml`), `data/Container.kt` (restore clears it) |
+| 4. The card | `domain/OutingCards.kt` (what is shown), `domain/OutingWords.kt`, `ui/OutingCard.kt`; `capture/CaptureActivity.kt`, `ui/MainActivity.kt`, `ui/MainViewModel.kt`; `Lookups.outingToDos`; `Capability.OUTING_CARD` |
+| 5. Asking | `domain/TaskLists.kt`, `ask/Router.kt` (`Route.Errands`, `r6`), `ask/AskEngine.kt`, `ask/AnswerWriter.kt`, `ask/Trace.kt` |
+| 6. Never stopped unseen | `TaskRules.stopsSoonOn`, `TaskRepository.keep`, `domain/DigestPlanner.kt`, `ui/TasksScreen.kt`, `ui/RemindersUi.kt` |
+
+### Limits to know first
+
+1. **With the phone's rules alone the card almost never appears at a shop.** The rules give "I'm at Halloran's", "heading to Halloran's" and "I just got to Halloran's" no place (tried on the PC), so those notes start nothing. Notes sorted by the model (card 49's switch on) do. "Running errands", "heading out", "on my way out" and "out and about" start an outing either way.
+2. The rules do not make a to-do of "When I go on my next errand, remember to get the mail" or "Next time I'm out I need to get the mail". "Remember to get the mail on my next errand" works. Changing the rules is out of this card's scope.
+
+### Words, and where they show
+
+As in the table above, and these added ones (`// OWNER REVIEW (card 59), added wording`):
+
+| Where | Words |
+| --- | --- |
+| Saved screen, phone locked, one thing | "1 thing to do while you're out. Unlock to see it." |
+| Weekly review, one thing | "1 thing for a place or an outing stops showing in the next two weeks." |
+| Beside "Undo" after Keep | "Kept on your list" |
+| Answer, when newer notes say every errand is done (the notes are quoted under it) | "Everything on your list for while you're out may be done." |
+| How an answer was found | "what to do while you're out"; "I looked up what to do while you're out and found 2 tasks." |
+
+The switch's cost line is the existing "Nothing" text. After Done the existing "Marked done" and "Undo" show.
+
+### Differences and choices
+
+- Home is no outing ("I'm at home"). "When I'm heading out" and "before heading out", and the outing words of a to-do, start none.
+- A note that names something Private starts none, as a Private note does. If the note is made Private or deleted later, the outing is over.
+- The same note sorted again (by the model after the rules) replaces what it said; an older note sorted late, and card 50's earlier notes, say nothing.
+- "Not now" holds for the whole outing, a new place included.
+- "What do I need at Halloran's?" with nothing listed for Halloran's still goes on to search (card 29) and does not mention the errands.
+- A place to-do with a date gets no Keep: it is nudged, and Keep would not move its day. One with a short life (food, 14 days) shows its day from the start.
+- When the weekly line also counts other things, the old sentence stays, and the place and outing to-dos are named under it.
+- A to-do said to be "soon" stays under "Soon" on "To do", without the outing label.
+- "Out in the garden" counts as out: the card excludes only of, to, for and with.
+- "Delete everything" is not built yet; it must call `Outings.forget()`.
+- The Saved screen scrolls while the card is on it. The card starts its ten-second close again.
+- `docs/EXPLANATION_CARDS.md` (the new switch) and `docs/PRIVACY.md` (`outing.xml`: two ids, a time, two marks) do not mention this yet.
+
+### Tests
+
+New: `OutingTest`, `OutingHookTest`, `OutingCardTest`. Added to: `ProjectorTest`, `TaskRulesTest`, `ReminderPlannerTest`, `TasksScreenTest`, `AskRouterTest`, `AskEngineTest`. Changed: the router version `r5` to `r6` (`AskRouterTest`, `AskEngineTest`); the pretend actions in `TasksScreenTest` and `ListsTest` have `keep`; `AskQuotedAnswersTest` lists the new answer. No test pinned the old nudge of a "soon" outing, so none was changed; a new one in `ProjectorTest` pins the new behaviour.
+
+Results: 1615 unit tests, 0 failed, 2 skipped (1572 before). The ordinary gate (A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0), its spoken group (A 12, B 2, C 1, N 0, P 1, M 1, W 0, I 0) and the filed gate (A 44, B 39, C 6, N 5, P 7, M 11, W 0, I 0; 0 requests not recorded) are unchanged. The debug build succeeds.
+
+Not tested by a machine: the Saved screen and the main screen with the card on them (the card itself, and what it holds, are).
+
+### Phone checks (one step each)
+
+1. Type the note "Remember to get the mail on my next errand". Open "To do": it is under "While you're out".
+2. Ask "What are my errands?" The answer names it.
+3. Say "Running errands this morning". The Saved screen shows "While you're out:" with the line.
+4. Tap Done on it, then Undo within five seconds. The line comes back. (With one line, this also checks that Undo stays after the card goes.)
+5. Open Stash. The card is at the top of the first screen.
+6. Tap "Not now". The card goes. Say "Still out and about": no card.
+7. Three hours later or the next day, lock the phone and say "Heading out" from the lock screen. Only a count shows, no title.
+8. With card 49's switch on, add "Coffee filters next time I'm at Halloran's", then say "I'm at Halloran's". The card shows "At Halloran's:".
+9. Turn off "Show what to do while you're out" in Settings. The card is gone.
+10. With the largest text, open the card. Every line and button can be reached.

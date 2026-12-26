@@ -33,7 +33,7 @@ object NoteViews {
             text = capture.text,
             kind = r.record.kind.toNoteKind(),
             item = item,
-            place = w?.whereText ?: r.task?.atPlaceText,
+            place = w?.whereText ?: r.task?.atPlaceText?.takeUnless(app.stash.domain.Outing::isAny),
             person = w?.personText,
             eventDate = w?.saidDateText,
             supersedesId = resolve(r.record.supersedesRecordId, hiddenLinks),

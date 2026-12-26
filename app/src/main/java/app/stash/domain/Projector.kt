@@ -96,7 +96,8 @@ object Projector {
             val itemSubject = link(r.item, SubjectType.ITEM)
             val subject = link(r.subject, r.subjectType ?: SubjectType.THING) ?: itemSubject
             val placeSubject = link(r.place, SubjectType.PLACE)
-            val atPlaceSubject = link(r.atPlace, SubjectType.PLACE)
+            // Card 59: "my next errand" is no place, and gets no place name.
+            val atPlaceSubject = link(r.atPlace.takeUnless { r.kind == RecordKind.TASK && Outing.isAny(it) }, SubjectType.PLACE)
             val personSubject = link(r.person, SubjectType.PERSON)
 
             // Card 52. A thing that is spelled much like another is not put on the attention list, as a main name is: a
@@ -207,9 +208,11 @@ object Projector {
             is Due.By -> Triple(DueKind.BY, null, due.date.toString())
             is Due.Window -> Triple(DueKind.WINDOW, due.from.toString(), due.to.toString())
         }
+        // Card 59: with no place, the outing words he said ("on my next errand") are kept where the place would be.
+        val where = r.atPlace?.takeIf { it.isNotBlank() } ?: if (r.place.isNullOrBlank()) Outing.phrase(r.quote) else null
         val task = TaskEntity(
             recordId = recordId, dueKind = kind, dueFrom = from, dueTo = to, dueText = r.due?.said,
-            atPlaceSubjectId = atPlace?.id, atPlaceText = r.atPlace, perishable = r.perishable == true,
+            atPlaceSubjectId = atPlace?.id, atPlaceText = where, perishable = r.perishable == true,
             lastActiveAt = capture.createdAt, createdAt = ctx.now, updatedAt = ctx.now,
             remind = r.remind == true, remindAt = remindAt,
         )

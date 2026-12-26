@@ -145,6 +145,7 @@ private val LOCATION_PERMISSIONS =
 private fun App(vm: MainViewModel) {
     var tab by remember { mutableStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
+    val act = undoable(snackbar, vm::undoTask)
     val sections by vm.taskSections.collectAsState()
     val openRequest by vm.openRequest.collectAsState()
     var showReview by remember { mutableStateOf(false) }
@@ -196,6 +197,7 @@ private fun App(vm: MainViewModel) {
                     reviewNow,
                     onTarget = { t -> tab = if (t == app.stash.domain.ReviewTarget.TO_HANDLE) 2 else 1; showReview = false },
                     onClose = { showReview = false },
+                    onKeep = { t -> act(app.stash.domain.OutingWords.KEPT) { vm.keepTask(t.recordId) } },
                 )
                 return@Column
             }
@@ -218,7 +220,10 @@ private fun App(vm: MainViewModel) {
                 waiting?.let { Text(it, Modifier.padding(top = 24.dp).testTag("filing-waiting"), style = MaterialTheme.typography.bodyMedium) }
             }
             when (tab) {
-                0 -> AskScreen(vm, onOpenChanges = { showChanges = true }, onOpenLists = { showLists = true })
+                0 -> AskScreen(
+                    vm, onOpenChanges = { showChanges = true }, onOpenLists = { showLists = true }, onOpenToDo = { tab = 2 },
+                    onDone = { id -> act(MARKED_DONE) { vm.markDone(id) } },
+                )
                 1 -> NotesScreen(vm)
                 2 -> TasksScreen(vm, snackbar)
                 3 -> ReadingsScreen(vm)
@@ -244,7 +249,8 @@ private fun AddNoteButton(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AskScreen(vm: MainViewModel, onOpenChanges: () -> Unit, onOpenLists: () -> Unit) {
+private fun AskScreen(vm: MainViewModel, onOpenChanges: () -> Unit, onOpenLists: () -> Unit, onOpenToDo: () -> Unit, onDone: (String) -> Unit) {
+    val outing by vm.outingCard.collectAsState()
     val changes by vm.changes.collectAsState()
     val st by vm.ask.collectAsState()
     val notes by vm.notes.collectAsState()
@@ -253,6 +259,7 @@ private fun AskScreen(vm: MainViewModel, onOpenChanges: () -> Unit, onOpenLists:
     val micPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) vm.startVoice() }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        outing?.let { OutingCard(it, onDone = { l -> onDone(l.recordId) }, onNotNow = vm::notNowOuting, onMore = onOpenToDo) }
         Text("Ask Stash", style = MaterialTheme.typography.headlineSmall)
         AddNoteRow(vm, { AddNoteButton(it) })
         ChangesRow(changes, onOpenChanges)

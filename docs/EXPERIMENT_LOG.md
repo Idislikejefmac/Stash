@@ -1470,3 +1470,11 @@ Tried and rejected, each measured on the filed scorecard:
 - `FILING_SENDS` (approved for card 49) gains a sentence about earlier notes, so it needs the owner's word again; `PRIVACY.md` and `EXPLANATION_CARDS.md` say the same. All the screen's sentences are in the card ("Pass 2"), with ten phone checks.
 - Not tested: the wiring in `MainActivity` and `MainViewModel` (the Settings gate, the 3-second refresh); "Put it back" when the rules filing itself fails. Unchanged and still untrue of a note that kept the model's sorting: the Notes list line "Filed by simple rules. Will try a model again later."
 - 1572 tests, 0 failed, 2 skipped. All gates unchanged; the 171 recorded requests replay; the debug app builds.
+
+## 2026-12-26: card 59 (errands), PC only
+
+- A to-do for a shop, or for "next time I'm out", is shown when a note says he is out or at that shop: a card "While you're out: ..." and "At <shop>: ..." on the Saved and main screens, once per outing, with Done; "what do I need while I'm out" answers from the same list (router `r6`). No location, no database change, nothing sent. Home is not an outing. Private notes and names are never shown.
+- A place to-do about to stop being shown is now named in the weekly review, with Keep. A to-do that said "soon" and an outing is no longer nudged by time.
+- **Limit that matters:** with the phone's rules alone, "I'm at <shop>" gets no place, so no card appears; a note the model filed does start one. "Running errands", "heading out", "on my way out", "out and about" work either way.
+- Not fixed: the rules make no to-do of "when I go on my next errand, remember to ..."; "out in the garden" would count as out; `EXPLANATION_CARDS.md` lacks the new switch and `PRIVACY.md` the new preferences file; "Delete everything", when built, must call `Outings.forget()`. Not tested: Undo after the last line is ticked on the Saved screen (a fault the builder fixed).
+- 1615 tests, 0 failed, 2 skipped. All gates unchanged; the 171 recorded requests replay; the debug app builds.

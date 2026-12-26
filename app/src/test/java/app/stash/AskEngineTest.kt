@@ -94,7 +94,7 @@ class AskEngineTest {
             TraceJson.parseSteps(t.stepsJson),
         )
         assertTrue(AnswerTraceEntityIds(t).containsAll(listOf(g.recordId, g.captureId)))
-        assertEquals("r5", t.routerVersion); assertEquals("test", t.appVersion); assertNull(t.promptVersion); assertFalse(t.markedWrong)
+        assertEquals("r6", t.routerVersion); assertEquals("test", t.appVersion); assertNull(t.promptVersion); assertFalse(t.markedWrong)
         assertEquals("Where did I put my glasses?", t.question); assertEquals(r.text, t.answerText)
     }
 
@@ -305,5 +305,29 @@ class AskEngineTest {
         assertTrue(vm.contains("askEngine.ask(q, onModel"))
         // Card 43: speech goes the same way as the button.
         assertEquals(1, Regex("submitQuestion\\(\\)").findAll(vm.substringAfter("fun onFinal(").substringBefore("override fun onFailure")).count())
+    }
+
+    /** Card 59 part 5. */
+    @Test fun whatIsForAnyOutingIsAnsweredAloneAndAfterWhatIsForAPlace() = runBlocking {
+        val e = engine()
+        assertEquals("Nothing on your list for while you're out.", e.ask("What are my errands?").text)
+        seed.note("get the mail on my next errand", RecordKind.TASK, daysAgo = 3.0, atPlace = "on my next errand")
+        seed.note("return the library books", RecordKind.TASK, daysAgo = 2.0, atPlace = "when I'm out")
+        seed.note("ring the clinic on my next errand", RecordKind.TASK, daysAgo = 1.0, atPlace = "on my next errand", sensitive = true)
+        val r = e.ask("What do I need to do while I'm out?")
+        assertEquals("While you're out: get the mail; return the library books.", r.text)
+        assertEquals(listOf("get the mail on my next errand", "return the library books"), r.sources.map { it.quote })
+        seed.note("coffee filters", RecordKind.TASK, daysAgo = 2.0, atPlace = "Halloran's")
+        val at = e.ask("What do I need at Halloran's?")
+        assertEquals("At Hallorans you have 1 thing: coffee filters (you said that 2 days ago). Also while you're out: get the mail; return the library books.", at.text)
+        assertEquals(3, at.sources.size)
+    }
+
+    @Test fun anErrandANewerNoteSaysIsDoneIsNamedUnderTheAnswer() = runBlocking {
+        seed.note("mail the parcel", RecordKind.TASK, daysAgo = 3.0, atPlace = "on my next errand")
+        seed.note("I mailed the parcel", RecordKind.EVENT, daysAgo = 1.0)
+        val r = engine().ask("What are my errands?")
+        assertEquals("Everything on your list for while you're out may be done.", r.text)
+        assertEquals("I mailed the parcel", r.extras.single().source.quote)
     }
 }

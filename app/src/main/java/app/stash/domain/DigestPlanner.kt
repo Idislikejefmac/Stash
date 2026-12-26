@@ -23,6 +23,9 @@ data class DueReminder(val recordId: String, val title: String)
 /** A loan the weekly review may mention. */
 data class LoanFact(val recordId: String, val firstMentionedAt: Long, val dueBackOn: String?, val sensitive: Boolean)
 
+/** Card 59: a to-do for a place or an outing that is about to stop being shown, and the day it stops. */
+data class StoppingToDo(val recordId: String, val title: String, val on: LocalDate)
+
 /** What the weekly review knows (docs/cards/06 B6). Private rows are left out again inside the planner. */
 data class WeeklySnapshot(
     val tasks: List<TaskItem>,
@@ -32,7 +35,8 @@ data class WeeklySnapshot(
 
 enum class ReviewTarget { TO_HANDLE, NOTES }
 
-data class ReviewLine(val text: String, val target: ReviewTarget)
+/** [stopping]: the "stopping soon" line, under which the review screen names to-dos (card 59). */
+data class ReviewLine(val text: String, val target: ReviewTarget, val stopping: Boolean = false)
 
 data class WeeklyReview(
     val openCount: Int,
@@ -44,6 +48,10 @@ data class WeeklyReview(
     val attentionCount: Int,
     /** The one-time line that the daily digest stopped itself. */
     val pausedNotice: Boolean,
+    /** Card 59: the to-dos for a place or an outing that stop soon (shown on the review screen only), soonest first. */
+    val stopping: List<StoppingToDo> = emptyList(),
+    /** Card 59: every to-do that stops soon is for a place or an outing. */
+    val stoppingAreForPlaces: Boolean = false,
 ) {
     /** Every count is zero: the notification is skipped. */
     val isEmpty: Boolean
@@ -54,7 +62,10 @@ data class WeeklyReview(
         if (pausedNotice) add(ReviewLine(PAUSED_LINE, ReviewTarget.TO_HANDLE))
         if (openCount > 0) add(ReviewLine("${things(openCount)} still to do.", ReviewTarget.TO_HANDLE))
         if (doneCount > 0) add(ReviewLine("You finished ${things(doneCount)} this week.", ReviewTarget.TO_HANDLE))
-        if (stoppingSoonCount > 0) add(ReviewLine("I'll stop asking about ${things(stoppingSoonCount)} in the next two weeks.", ReviewTarget.TO_HANDLE))
+        if (stoppingSoonCount > 0) {
+            val text = if (stoppingAreForPlaces) OutingWords.stoppingSoon(stoppingSoonCount) else "I'll stop asking about ${things(stoppingSoonCount)} in the next two weeks."
+            add(ReviewLine(text, ReviewTarget.TO_HANDLE, stopping = true))
+        }
         if (loanCount > 0) add(ReviewLine("${things(loanCount)} you lent out may be due back.", ReviewTarget.NOTES))
         if (attentionCount > 0) add(ReviewLine("${if (attentionCount == 1) "1 note" else "$attentionCount notes"} I wasn't sure about.", ReviewTarget.NOTES))
     }
@@ -129,10 +140,11 @@ object DigestPlanner {
         val done = tasks.filter { it.task.state == TaskState.DONE && (it.task.closedAt ?: 0L) >= cutoff }
         val spoken = done.filter { it.task.closedHow == ClosedHow.SPOKEN }.map { it.record.title }
         val horizon = today.plusDays(14)
-        val stopping = tasks.count {
+        val stopping = tasks.filter {
             it.task.state == TaskState.OPEN &&
                 it.task.expiresOn?.let(TaskRules::parseDate)?.let { d -> !d.isBefore(today) && !d.isAfter(horizon) } == true
         }
+        val forPlaces = stopping.mapNotNull { i -> TaskRules.stopsSoonOn(i.task, today)?.let { i to it } }
         val loans = snapshot.loans.count {
             !it.sensitive && (
                 now - it.firstMentionedAt > 30 * DAY_MS ||
@@ -143,10 +155,12 @@ object DigestPlanner {
             openCount = tasks.count { it.task.state == TaskState.OPEN },
             doneCount = done.size,
             spokenDoneTitles = spoken,
-            stoppingSoonCount = stopping,
+            stoppingSoonCount = stopping.size,
             loanCount = loans,
             attentionCount = snapshot.attentionCount,
             pausedNotice = noticePending && settings.dailyAutoPaused,
+            stopping = forPlaces.map { (i, on) -> StoppingToDo(i.record.id, if (Outing.isAny(i.task.atPlaceText)) Outing.shown(i.record.title) else i.record.title, on) }.sortedBy { it.on },
+            stoppingAreForPlaces = stopping.isNotEmpty() && forPlaces.size == stopping.size,
         )
     }
 }

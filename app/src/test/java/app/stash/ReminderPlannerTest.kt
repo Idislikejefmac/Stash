@@ -426,4 +426,31 @@ class ReminderPlannerTest {
         }
         assertTrue("the digest should have stopped, got ${posts.count { it.type == NudgeType.DAILY }}", posts.count { it.type == NudgeType.DAILY } in 3..5)
     }
+
+    // ---------------------------------------------------------------- card 59: places and outings
+
+    @Test fun timeNeverNudgesAToDoForAnOuting() {
+        for (kind in listOf(DueKind.SOON, DueKind.NONE)) {
+            val t = task { copy(dueKind = kind, atPlaceText = "on my next errand") }
+            assertNull(NudgePlan.firstNudgeOn(t, wed)); assertNull(NudgePlan.nextAfter(t, wed))
+        }
+    }
+
+    @Test fun theReviewNamesWhatIsForAPlaceOrAnOutingAndAboutToStop() {
+        fun stops(id: String, title: String, at: String?, days: Long, private: Boolean = false) =
+            item(id, title, task { copy(atPlaceText = at, expiresOn = wed.plusDays(days).toString()) }, private)
+        fun plan(vararg items: TaskItem) = DigestPlanner.planWeekly(WeeklySnapshot(items.toList(), emptyList(), 0), wed, at(wed, 17), s, false)
+        val mail = stops("mail", "get the mail on my next errand", "on my next errand", 9)
+        val filters = stops("filters", "coffee filters", "Halloran's", 4)
+        val secret = stops("secret", "a private errand", "on my next errand", 3, private = true)
+        val r = plan(mail, filters, secret, stops("far", "tape", "Halloran's", 20))
+        assertEquals(listOf("coffee filters" to wed.plusDays(4), "get the mail" to wed.plusDays(9)), r.stopping.map { it.title to it.on })
+        assertEquals("2 things for a place or an outing stop showing in the next two weeks.", r.lines().single { it.stopping }.text)
+        assertTrue("the notification's lines hold no title", r.lines().none { "mail" in it.text || "filters" in it.text })
+        assertEquals("1 thing for a place or an outing stops showing in the next two weeks.", plan(mail).lines().single { it.stopping }.text)
+        // Something else stops too: the older line, and the two are still named.
+        val mixed = plan(mail, stops("garage", "sort the garage", null, 5))
+        assertEquals("I'll stop asking about 2 things in the next two weeks.", mixed.lines().single { it.stopping }.text)
+        assertEquals(listOf("mail"), mixed.stopping.map { it.recordId })
+    }
 }

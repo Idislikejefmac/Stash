@@ -71,6 +71,14 @@ enum class Capability(
         "Voice notes still work. The phone writes down your words as you speak and no sound is kept. " +
             "You can't listen again or have a note written out again.",
     ),
+
+    /** Card 59: the card with what to do while he is out, when a note says that he is. Needs no permission. */
+    OUTING_CARD(
+        // OWNER REVIEW (card 59)
+        "Show what to do while you're out", emptyList(),
+        // OWNER REVIEW (card 59)
+        "Things for a place or an outing stay on your To do list.",
+    ),
 }
 
 /** The rule for one capability: the owner's switch, and the permission, and the build. */

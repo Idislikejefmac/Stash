@@ -50,6 +50,7 @@ import app.stash.pipeline.FilingHook
 import app.stash.pipeline.ExtractionPipeline
 import app.stash.pipeline.ExtractionScheduler
 import app.stash.pipeline.ForceList
+import app.stash.pipeline.OutingHook
 import app.stash.pipeline.ReadingHook
 import app.stash.pipeline.TaskHook
 import app.stash.pipeline.WorkManagerScheduler
@@ -600,6 +601,9 @@ class Container(
     /** Cards 05, 07 and 17 add their work here. */
     val afterProjection = CopyOnWriteArrayList<AfterProjection>()
 
+    /** Card 59: the outing he is on. Before the hooks, which write it. */
+    private val outingStore: OutingStore = PrefsOutingStore(app)
+
     init {
         // Card 05: fold repeated tasks and close the task that something he said finished.
         afterProjection.add(
@@ -609,6 +613,7 @@ class Container(
         afterProjection.add(FilingHook(::store, lifetimes = { settings.lifetimes }, changed = { reminders.replanSoon() }))
         // Card 07: a reading far from the usual, or in another unit than before, is flagged (never changed).
         afterProjection.add(ReadingHook(::store))
+        afterProjection.add(OutingHook(::store, outingStore, { capabilities.isOn(Capability.OUTING_CARD) }))
         // Card 06: a new task has a first nudge; plan the reminders again.
         afterProjection.add(
             object : AfterProjection {
@@ -703,6 +708,14 @@ class Container(
         )
     }
 
+    /** Card 59: what the "While you're out" card shows. */
+    val outings: Outings by lazy {
+        Outings(
+            ::database, { Lookups(repo.ask, { System.currentTimeMillis() }, { java.time.ZoneId.systemDefault() }) }, outingStore,
+            on = { capabilities.isOn(Capability.OUTING_CARD) },
+        )
+    }
+
     /** Card 10: backup, restore and the JSON export. */
     val backup: BackupService by lazy {
         BackupService(
@@ -718,6 +731,7 @@ class Container(
             afterRestore = {
                 earlierNotes.forgetAfterRestore()
                 earlierSorting.forget()
+                outings.forget()
                 scheduler.enqueueNow()
                 transcriptionScheduler.requestNow()
                 reminders.scheduleAlarms()

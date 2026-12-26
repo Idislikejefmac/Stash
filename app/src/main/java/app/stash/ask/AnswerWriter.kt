@@ -1,6 +1,9 @@
 package app.stash.ask
 
 import app.stash.data.Direction
+import app.stash.data.TaskItem
+import app.stash.domain.Outing
+import app.stash.domain.OutingWords
 import app.stash.domain.DatePhrases
 import app.stash.domain.ReadingAnswers
 import app.stash.domain.ReadingFact
@@ -150,9 +153,10 @@ object AnswerWriter {
      * Card 05's answers: "You have 7 things. Soonest: ...", or "At Costco you have ...". An empty list of every task is
      * still an answer ("You have nothing on your list."): it is a fact about his list, not a guess. An empty list for a
      * place is null (card 29): a note not filed as a to-do may say what is needed there. A task a newer note says is
-     * done ([done], by record id) is left out of the sentence and named under it; it stays open.
+     * done ([done], by record id) is left out of the sentence and named under it; it stays open. [whileOut] (card 59): what
+     * is for any outing, said after what is for the place.
      */
-    fun openTasks(r: OpenTasks, atPlace: String?, today: java.time.LocalDate, now: Long, done: Map<String, Newer> = emptyMap()): Answer? {
+    fun openTasks(r: OpenTasks, atPlace: String?, today: java.time.LocalDate, now: Long, done: Map<String, Newer> = emptyMap(), whileOut: List<TaskItem> = emptyList()): Answer? {
         if (atPlace != null && r.items.isEmpty()) return null
         val left = r.items.filter { it.record.id !in done }
         val extras = r.items.mapNotNull { done[it.record.id] }.map(::mayBeDone)
@@ -164,8 +168,29 @@ object AnswerWriter {
         }
         val cmp = app.stash.domain.TaskRules.comparator(today)
         val top = left.sortedWith { a, b -> cmp.compare(a.task, b.task) }.take(app.stash.domain.TaskAnswers.TOP)
-        return Answer(text, top.map { SourceNote(it.record.id, it.capture.id, it.record.title, it.record.quote, r.hits.first { h -> h.recordId == it.record.id }.age) }, extras)
+        val out = whileOut.filter { it.record.id !in done }
+        return Answer(
+            if (out.isEmpty()) text else "$text ${OutingWords.also(out.map(::errand))}",
+            top.map { SourceNote(it.record.id, it.capture.id, it.record.title, it.record.quote, r.hits.first { h -> h.recordId == it.record.id }.age) } + sourcesOf(out, now),
+            extras + whileOut.mapNotNull { done[it.record.id] }.map(::mayBeDone),
+        )
     }
+
+    /** Card 59: "what are my errands". None is an answer, as for the whole list. */
+    fun errands(whileOut: List<TaskItem>, now: Long, done: Map<String, Newer>): Answer {
+        val left = whileOut.filter { it.record.id !in done }
+        val text = when {
+            whileOut.isEmpty() -> OutingWords.NOTHING
+            left.isEmpty() -> OutingWords.ALL_MAY_BE_DONE
+            else -> OutingWords.answer(left.map(::errand))
+        }
+        return Answer(text, sourcesOf(left, now), whileOut.mapNotNull { done[it.record.id] }.map(::mayBeDone))
+    }
+
+    private fun errand(i: TaskItem) = Outing.shown(i.record.title)
+
+    private fun sourcesOf(errands: List<TaskItem>, now: Long) = errands.take(app.stash.domain.TaskAnswers.TOP)
+        .map { SourceNote(it.record.id, it.capture.id, it.record.title, it.record.quote, app.stash.domain.Age.describe(it.capture.createdAt, now)) }
 
     // ---- readings (card 07's wording)
 

@@ -37,10 +37,17 @@ import app.stash.data.CaptureWithRecords
 import app.stash.data.TaskEntity
 import app.stash.data.TaskItem
 import app.stash.domain.SnoozePreset
+import app.stash.domain.OutingWords
+import app.stash.domain.TaskAnswers
 import app.stash.domain.TaskLabels
+import app.stash.domain.TaskRules
 import app.stash.domain.TaskSections
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.ZoneId
+
+/** Beside "Undo" after "Done", wherever a to-do can be ticked. */
+internal const val MARKED_DONE = "Marked done"
 
 /** What a row can do. The screen owns none of the logic: each is a call into the view model. */
 interface TaskActions {
@@ -49,6 +56,9 @@ interface TaskActions {
     fun dontNeed(item: TaskItem)
     fun notDone(item: TaskItem)
     fun bringBack(item: TaskItem)
+
+    /** Card 59: start again the days until it stops being shown. */
+    fun keep(item: TaskItem)
     fun open(item: TaskItem)
 }
 
@@ -68,29 +78,37 @@ fun TasksScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
     }
 }
 
-/** Card 05's actions with their Undo, for every screen that draws a to-do. [open] is given the note's id. */
+/**
+ * Runs a change to a to-do and offers Undo for five seconds (the snackbar is held open, then dismissed). The change gives
+ * the row as it was before, which [restore] puts back.
+ */
 @Composable
-internal fun taskActions(vm: MainViewModel, snackbar: SnackbarHostState, open: (String) -> Unit): TaskActions {
+internal fun undoable(snackbar: SnackbarHostState, restore: suspend (TaskEntity) -> Unit): (String, suspend () -> TaskEntity?) -> Unit {
     val scope = rememberCoroutineScope()
-
-    // Each action shows an Undo for five seconds (the snackbar is held open, then dismissed).
-    fun act(message: String, change: suspend () -> TaskEntity?) {
+    return { message, change ->
         scope.launch {
             val before = change() ?: return@launch
             snackbar.currentSnackbarData?.dismiss()
             val timer = launch { delay(5_000); snackbar.currentSnackbarData?.dismiss() }
             val result = snackbar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
             timer.cancel()
-            if (result == SnackbarResult.ActionPerformed) vm.undoTask(before)
+            if (result == SnackbarResult.ActionPerformed) restore(before)
         }
     }
+}
+
+/** Card 05's actions with their Undo, for every screen that draws a to-do. [open] is given the note's id. */
+@Composable
+internal fun taskActions(vm: MainViewModel, snackbar: SnackbarHostState, open: (String) -> Unit): TaskActions {
+    val act = undoable(snackbar, vm::undoTask)
 
     return object : TaskActions {
-        override fun done(item: TaskItem) = act("Marked done") { vm.markDone(item.record.id) }
+        override fun done(item: TaskItem) = act(MARKED_DONE) { vm.markDone(item.record.id) }
         override fun later(item: TaskItem, preset: SnoozePreset) = act("Put off") { vm.snoozeTask(item.record.id, preset) }
         override fun dontNeed(item: TaskItem) = act("Stopped asking about it") { vm.dropTask(item.record.id) }
         override fun notDone(item: TaskItem) = act("Back on your list") { vm.reopenTask(item.record.id) }
         override fun bringBack(item: TaskItem) = act("Back on your list") { vm.bringBackTask(item.record.id) }
+        override fun keep(item: TaskItem) = act(OutingWords.KEPT) { vm.keepTask(item.record.id) }
         override fun open(item: TaskItem) { open(item.capture.id) }
     }
 }
@@ -166,11 +184,15 @@ private fun RowCard(item: TaskItem, now: Long, actions: TaskActions, extra: Stri
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OpenRow(item: TaskItem, now: Long, actions: TaskActions) {
-    RowCard(item, now, actions, null) {
+    val stops = TaskRules.stopsSoonOn(item.task, TaskAnswers.todayIn(ZoneId.systemDefault(), now))
+    RowCard(item, now, actions, stops?.let(OutingWords::stops)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = { actions.done(item) }, modifier = Modifier.heightIn(min = 56.dp)) { Text("Done") }
             LaterButton(item, actions)
             TextButton(onClick = { actions.dontNeed(item) }, modifier = Modifier.heightIn(min = 56.dp)) { Text("Don't need") }
+            if (stops != null) {
+                TextButton(onClick = { actions.keep(item) }, modifier = Modifier.heightIn(min = 56.dp).testTag("keep-${item.record.id}")) { Text(OutingWords.KEEP) }
+            }
         }
     }
 }

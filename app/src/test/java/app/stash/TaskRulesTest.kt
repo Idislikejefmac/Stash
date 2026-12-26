@@ -407,4 +407,29 @@ class TaskRulesTest {
         val onlySoon = TaskSections.build(items.filter { it.record.id == "soon" }, today, now)
         assertTrue(onlySoon.due.isEmpty() && onlySoon.atPlace.isEmpty() && onlySoon.whenever.isEmpty() && onlySoon.later.isEmpty())
     }
+
+    // ---- card 59: a to-do for a place or an outing
+
+    @Test fun whatStopsSoonIsOpenUndatedAndForAPlaceOrAnOuting() {
+        fun on(days: Long, t: TaskEntity) = TaskRules.stopsSoonOn(t.copy(expiresOn = today.plusDays(days).toString()), today)
+        val errand = task(place = "on my next errand")
+        assertEquals(today.plusDays(14), on(14, errand)); assertEquals(today, on(0, task(place = "Halloran's")))
+        assertNull(on(15, errand)); assertNull(on(-1, errand)); assertNull(TaskRules.stopsSoonOn(errand, today))
+        assertNull("no place", on(3, task())); assertNull("done", on(3, errand.copy(state = TaskState.DONE)))
+        assertNull("a date nudges it", on(3, task(kind = DueKind.ON, from = "2026-11-13", place = "Halloran's")))
+    }
+
+    @Test fun keepingStartsTheDaysAgain() {
+        val old = task(place = "on my next errand", active = ms(today.minusDays(40)))
+        assertEquals(today.plusDays(5), TaskRules.expiresOn(old, life, zone))
+        assertEquals(today.plusDays(45), TaskRules.expiresOn(TaskRules.touch(old, now), life, zone))
+    }
+
+    @Test fun anErrandSaidAgainInOtherWordsForTheOutingIsStillTheSameOne() {
+        val had = listOf(TaskCompare("a", "Get the mail", "on my next errand"))
+        assertEquals(DuplicateVerdict.Duplicate("a"), TaskDuplicates.check(TaskCompare("b", "get the mail", "when I'm out"), had))
+        assertEquals("one that was kept with no place, before card 59", DuplicateVerdict.Duplicate("a"),
+            TaskDuplicates.check(TaskCompare("b", "get the mail", "when I'm out"), listOf(TaskCompare("a", "Get the mail", null))))
+        assertEquals(DuplicateVerdict.None, TaskDuplicates.check(TaskCompare("b", "get the mail", "Halloran's"), had))
+    }
 }

@@ -279,7 +279,7 @@ class AskEngine(
         is Route.DidI -> route.query
         is Route.About -> route.subject
         is Route.Search -> route.query
-        is Route.LastReading, is Route.OnDate, null -> null
+        is Route.LastReading, is Route.OnDate, Route.Errands, null -> null
     }
 
     private suspend fun search(question: String, route: Route?, gaveUp: LoopOutcome.GaveUp?, asked: LoopOutcome?, run: Run, id: String, start: Long): AskResult {
@@ -367,6 +367,9 @@ class AskEngine(
             extraIds = asked?.sourceIds.orEmpty())
     }
 
+    /** Card 59: the to-dos for any outing. */
+    private suspend fun errandsNow() = lookups.outingToDos(null, includeSensitive = false).anyOuting
+
     /** The coded answer for a route, or null when its lookup found nothing (the engine then goes on). */
     private suspend fun runRoute(route: Route, question: String, run: Run, t: Long, today: java.time.LocalDate): Answer? {
         fun step(lookup: String, args: Map<String, String?>, ids: List<String>) { run.steps += TraceStep(lookup, args, ids) }
@@ -390,9 +393,19 @@ class AskEngine(
             is Route.OpenTasks -> {
                 val r = lookups.openTasks(subject = null, atPlace = route.atPlace, includeSensitive = false)
                 step("open_tasks", mapOf("at_place" to route.atPlace), r.hits.map { it.recordId })
-                val done = lookups.saidDone(r.items, includeSensitive = false)
+                // Card 59: after what is for the place, what is for any outing.
+                val out = if (route.atPlace == null || r.items.isEmpty()) emptyList() else errandsNow()
+                if (out.isNotEmpty()) step("open_tasks_while_out", emptyMap(), out.map { it.record.id })
+                val done = lookups.saidDone(r.items + out, includeSensitive = false)
                 if (done.isNotEmpty()) step("may_be_done", emptyMap(), done.values.map { it.note.id })
-                AnswerWriter.openTasks(r, route.atPlace, today, t, done)
+                AnswerWriter.openTasks(r, route.atPlace, today, t, done, out)
+            }
+            Route.Errands -> {
+                val out = errandsNow()
+                step("open_tasks_while_out", emptyMap(), out.map { it.record.id })
+                val done = lookups.saidDone(out, includeSensitive = false)
+                if (done.isNotEmpty()) step("may_be_done", emptyMap(), done.values.map { it.note.id })
+                AnswerWriter.errands(out, t, done)
             }
             is Route.LastReading -> when (val q = route.question) {
                 is ReadingQuestion.LastValue -> {

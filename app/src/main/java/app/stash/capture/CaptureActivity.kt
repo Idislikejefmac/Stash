@@ -11,6 +11,8 @@ import androidx.activity.compose.setContent
 import app.stash.ui.MainActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,6 +57,7 @@ import app.stash.domain.CameraRules
 import app.stash.domain.Dbg
 import app.stash.domain.DbgCode
 import app.stash.domain.DbgComponent
+import app.stash.domain.OutingCardView
 import app.stash.domain.PictureOffer
 import app.stash.domain.SensitiveReason
 import app.stash.pipeline.TranscribeNotice
@@ -87,6 +90,8 @@ class CaptureActivity : ComponentActivity() {
         const val FADE_MS = 1_800
         /** While ready, a recorded note's capture is looked at this often for its words (card 26g item 11). */
         const val WORDS_POLL_MS = 500L
+        /** While ready, whether the note says he is out is looked at this often (card 59). */
+        const val OUTING_POLL_MS = 1_000L
         /**
          * Leaving the screen saves a recording. The save waits this long first and is called off if the screen is back:
          * a screen opened over the lock screen may be stopped and started again as the display wakes, and that must
@@ -114,6 +119,10 @@ class CaptureActivity : ComponentActivity() {
     /** Card 16g: "Add a picture" is drawn beside Undo. */
     private var offerVisible by mutableStateOf(false)
     private var readyJob: Job? = null
+
+    /** Card 59: what to do while he is out, when the note just saved says that he is. A count only while locked. */
+    private var outing by mutableStateOf<OutingCardView?>(null)
+    private val snackbar = androidx.compose.material3.SnackbarHostState()
 
     /** The system unlock prompt is up: the idle close must not fire and kill the activity under it. */
     private var unlockPromptOpen = false
@@ -184,7 +193,11 @@ class CaptureActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                Surface(Modifier.fillMaxSize()) { CaptureScreen(); app.stash.ui.ScreenName("Add a note: voice") }
+                Surface(Modifier.fillMaxSize()) {
+                    CaptureScreen()
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { androidx.compose.material3.SnackbarHost(snackbar) }
+                    app.stash.ui.ScreenName("Add a note: voice")
+                }
             }
         }
         begin()
@@ -209,6 +222,7 @@ class CaptureActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         visible = false
+        outing = null // the phone may be locked when the screen is back
         val s = rec ?: return
         when (phase) {
             Phase.RECORDING, Phase.STARTING -> if (isFinishing) finishRecording(RecordingSession.EndReason.LEFT_SCREEN) else saveIfStillAway(s)
@@ -231,6 +245,7 @@ class CaptureActivity : ComponentActivity() {
         previous = null
         undoOpen = false
         offerVisible = false
+        outing = null
         bareReady = false
         started = false
         readyLines = emptyList()
@@ -243,6 +258,7 @@ class CaptureActivity : ComponentActivity() {
         readyJob = lifecycleScope.launch {
             val offerPoll = Every(PictureOffer.POLL_MS)
             val wordsPoll = Every(WORDS_POLL_MS)
+            val outingPoll = Every(OUTING_POLL_MS)
             while (phase == Phase.READY) {
                 val p = previous
                 val t = now()
@@ -252,6 +268,7 @@ class CaptureActivity : ComponentActivity() {
                 // Card 16g: while this note's Undo window is open, look at its picture hint twice a second.
                 if (p != null && undoOpen && offerPoll.due(t)) checkOffer(p)
                 if (p == null) offerVisible = false
+                if (p == null || p.isPrivate) outing = null else if (visible && outingPoll.due(t)) checkOuting(p.id)
                 if (p == null && !bareReady) { closeSelf(); return@launch }
                 val expired = if (p == null) t >= bareIdleAt else p.idleExpired(t)
                 if (expired && !unlockPromptOpen) { closeSelf(); return@launch }
@@ -294,6 +311,35 @@ class CaptureActivity : ComponentActivity() {
         previous = cur.arrived(update)
         if (update == WordsLater.Update.Private) offerVisible = false
         if (update == WordsLater.Update.GaveUp) readyLines = readyLines + WordsLater.GAVE_UP_LINE
+    }
+
+    /**
+     * Card 59 part 4: once the note is sorted, whether it started an outing or named a new place. The idle close starts
+     * again when the card appears, so that it can be read.
+     */
+    private suspend fun checkOuting(id: String) {
+        val nowLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val found = withContext(Dispatchers.IO) { runCatching { OutingCardView.of(container.outings.forSaved(id), nowLocked) }.getOrNull() }
+        val cur = previous
+        if (cur == null || cur.id != id || cur.isPrivate || !visible) return
+        if (found != null && outing == null) previous = cur.touched(now())
+        // Words of older notes are drawn: the same rule as on every reading screen (card 16d).
+        if (found is OutingCardView.ToDos) app.stash.ui.ScreenSecurity.secure(window)
+        outing = found
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun OutingOnSaved() {
+        // Before the return: ticking the last line takes the card away, and Undo must outlive it.
+        val act = app.stash.ui.undoable(snackbar) { before -> withContext(Dispatchers.IO) { container.repo.tasks.restore(before) } }
+        val view = outing ?: return
+        app.stash.ui.OutingCard(
+            view,
+            onDone = { line -> act(app.stash.ui.MARKED_DONE) { withContext(Dispatchers.IO) { container.repo.tasks.markDone(line.recordId) } } },
+            onNotNow = { outing = null; container.outings.notNow() },
+            onMore = { launchMainAndLeave(app.stash.reminders.ReminderIntents.OPEN_TO_HANDLE) },
+            modifier = Modifier.padding(top = 8.dp),
+        )
     }
 
     /** "Add a picture" beside Undo: the camera for the note just spoken. The words stay the note's words. */
@@ -419,8 +465,10 @@ class CaptureActivity : ComponentActivity() {
         }
     }
 
-    private fun launchMainAndLeave() {
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+    private fun launchMainAndLeave(open: String? = null) {
+        val main = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        if (open != null) main.putExtra(app.stash.reminders.ReminderIntents.EXTRA_OPEN, open)
+        startActivity(main)
         closeSelf()
     }
 
@@ -864,6 +912,7 @@ class CaptureActivity : ComponentActivity() {
             val p = previous ?: return
             previous = p.markedPrivate(now())
             offerVisible = false // Private notes are left out of suggestions (card 16g)
+            outing = null
             val id = p.id
             lifecycleScope.launch {
                 withContext(Dispatchers.IO) {
@@ -885,6 +934,7 @@ class CaptureActivity : ComponentActivity() {
         previous = null
         undoOpen = false
         offerVisible = false
+        outing = null
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { (application as StashApp).container.repo.deleteCapture(id) }
             Dbg.event(DbgComponent.CAPTURE, DbgCode.UNDONE, refId = id)
@@ -935,7 +985,8 @@ class CaptureActivity : ComponentActivity() {
     @androidx.compose.runtime.Composable
     private fun CaptureScreen() {
         Column(
-            Modifier.fillMaxSize().padding(24.dp).pointerInput(Unit) {
+            // It scrolls only with the outing card, which may be long.
+            Modifier.fillMaxSize().then(if (outing != null) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(24.dp).pointerInput(Unit) {
                 // Any touch counts as "somebody is here": the idle close starts counting again.
                 awaitPointerEventScope {
                     while (true) { awaitPointerEvent(PointerEventPass.Initial); touched() }
@@ -976,6 +1027,7 @@ class CaptureActivity : ComponentActivity() {
             if (phase == Phase.READY) {
                 SavedDrift()
                 readyLines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)) }
+                OutingOnSaved()
             }
             if (phase == Phase.LEAVING_EMPTY) Drift("empty", DoneChoice.EMPTY_MESSAGE, DoneChoice.EMPTY_FLOAT_MS)
             if (phase == Phase.EXPLAIN) {

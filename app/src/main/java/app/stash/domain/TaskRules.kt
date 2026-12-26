@@ -86,7 +86,7 @@ object TaskRules {
     /** From "Stopped asking" back to the list, with a fresh life: one that had gone quiet is nudged from now on. */
     fun bringBack(t: TaskEntity, now: Long): TaskEntity = reopen(t, now).copy(quiet = false, ignoredInARow = 0)
 
-    /** Something happened to this task that shows it is still wanted (a duplicate was folded into it). */
+    /** Something happened to this task that shows it is still wanted (a duplicate was folded into it, or he said "Keep"). */
     fun touch(t: TaskEntity, now: Long): TaskEntity = t.copy(lastActiveAt = now)
 
     fun isOpenOrSnoozed(t: TaskEntity) = t.state == TaskState.OPEN || t.state == TaskState.SNOOZED
@@ -123,6 +123,18 @@ object TaskRules {
             else -> life.undatedDays
         }
         return base.plusDays(days.toLong())
+    }
+
+    /** So many days before a to-do for a place or an outing stops being shown, he is told the day (card 59). */
+    const val STOPS_SOON_DAYS = 14L
+
+    /**
+     * The day an open to-do for a place or an outing stops being shown, when that is within [STOPS_SOON_DAYS]. Not one with
+     * a date: it is nudged, and keeping it on the list would not move its day.
+     */
+    fun stopsSoonOn(t: TaskEntity, today: LocalDate): LocalDate? {
+        if (t.state != TaskState.OPEN || !hasPlace(t) || isDated(t)) return null
+        return t.expiresOn?.let(::parseDate)?.takeIf { !it.isBefore(today) && !it.isAfter(today.plusDays(STOPS_SOON_DAYS)) }
     }
 
     fun bucket(t: TaskEntity): TaskBucket = when {

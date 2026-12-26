@@ -54,6 +54,8 @@ object TraceWords {
         "loans" -> "who has what"
         "open_tasks" -> "what to do"
         "open_tasks_at_place" -> "what to do at a place"
+        // OWNER REVIEW (card 59), added wording
+        "open_tasks_while_out" -> "what to do while you're out"
         "last_reading" -> "last reading"
         "last_event" -> "when did I last"
         "on_date" -> "what did I note then"
@@ -124,6 +126,8 @@ object TraceWords {
         "loans" -> "I looked up things lent or borrowed" + (arg(s, "person")?.let { " with $it" } ?: "") +
             (arg(s, "item")?.let { " ($it)" } ?: "") + " and ${found(s.count, "loan", "loans")}."
         "open_tasks" -> "I looked up your open tasks" + (arg(s, "at_place")?.let { " at $it" } ?: "") + " and ${found(s.count, "task", "tasks")}."
+        // OWNER REVIEW (card 59), added wording
+        "open_tasks_while_out" -> "I looked up what to do while you're out and ${found(s.count, "task", "tasks")}."
         "readings" -> "I looked up ${arg(s, "metric") ?: "readings"}" + (arg(s, "subject")?.let { " for $it" } ?: "") +
             " and ${found(s.count, "reading", "readings")}."
         "last_session" -> "I looked up the last ${arg(s, "subject") ?: ""} readings".replace("  ", " ") + " and ${found(s.count, "reading", "readings")}."

@@ -106,7 +106,8 @@ sealed interface DuplicateVerdict {
 
 /** Duplicate tasks (docs/cards/05 section C). A task that says exactly what an open one says, in the same place, is not a second nag. */
 object TaskDuplicates {
-    private fun placeKey(p: String?) = Titles.norm(p.orEmpty())
+    /** An outing (card 59) is no place: a repeated errand is compared by its words, as before it was kept. */
+    private fun placeKey(p: String?) = Titles.norm(p.orEmpty().takeUnless(Outing::isAny).orEmpty())
 
     fun check(task: TaskCompare, open: List<TaskCompare>): DuplicateVerdict {
         val mine = TaskText.stems(task.title)

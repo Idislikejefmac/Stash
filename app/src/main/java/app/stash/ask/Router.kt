@@ -32,6 +32,9 @@ sealed interface Route {
         override val name get() = if (atPlace == null) "open_tasks" else "open_tasks_at_place"
     }
 
+    /** Card 59: the to-dos for any outing. */
+    data object Errands : Route { override val name get() = "open_tasks_while_out" }
+
     /** Card 07's readings question, matched against the metrics and subjects he has logged. */
     data class LastReading(val question: ReadingQuestion) : Route { override val name get() = "last_reading" }
 
@@ -56,7 +59,7 @@ sealed interface Route {
  */
 object Router {
     /** Stored in every answer trace; bump it when a pattern changes. */
-    const val VERSION = "r5"
+    const val VERSION = "r6"
 
     private const val LEAD = "(?:(?:hey|ok|okay|so|please|um|uh)\\s+)*"
     private const val ART = "(?:(?:my|the|our|a|an)\\s+)?"
@@ -259,6 +262,7 @@ object Router {
         when (val t = TaskQuestions.parse(question)) {
             TaskQuestion.WhatToHandle -> return Route.OpenTasks(null)
             is TaskQuestion.AtPlace -> return Route.OpenTasks(t.place)
+            TaskQuestion.WhileOut -> return Route.Errands
             null -> {}
         }
         for (r in TASK_EXTRA) r.matchEntire(q)?.let { m -> clean(m.groupValues[1])?.let { return Route.OpenTasks(it) } }
