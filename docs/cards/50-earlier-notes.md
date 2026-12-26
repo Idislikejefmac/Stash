@@ -197,3 +197,34 @@ For pass 2, which must not assume:
 - `FilingWaiting` leaves queued notes out, so the screen needs its own reason for waiting.
 - The Notes list says "Filed by simple rules. Will try a model again later." for any note in `RETRY`. That is untrue of one that kept the model's sorting (`ui/MainActivity.kt`).
 - The put-back list is not in a backup and is not cleared by a restore.
+
+### Pass 1, review fixes (2026-12-26, PC only; nothing sent, nothing installed)
+
+An independent review found no way for a note to be sent that must not be. Each finding below was fixed with a test (`EarlierPipelineTest`) that failed first. Where this entry and "part 2" differ, this one holds.
+
+| Finding | What was done | Test |
+| --- | --- | --- |
+| 1. Two passes at once sent a note twice | One lock for the whole process round `runPass` | `twoPassesAtOnceSendEachNoteOnce` |
+| 2. A past deadline read by the model fired a reminder | A to-do the note already had gets a new nudge only from a new due date still to come. A past date, or "soon", starts none; nudges it already had go on | `aPastDeadlineReadByTheModelStartsNoReminder` |
+| 3. Every queued note was tried against a refused key or a failing service | A refused key at once, or three failures in a row, ends the earlier requests of that pass. The rest stay queued and `moreWaiting` is not set. The worker returns when a failed note is due, or in an hour | `aRefusedKeyDoesNotTryEveryQueuedNote`, `threeFailuresInARowEndTheEarlierRequestsOfThatPass`, `whatIsHeldBackIsComeBackToEvenWhenTheNoteThatFailedGivesUp` |
+| 4. A note binned while queued was filed again when taken out | `tidy` marks it done with the sorting it has. `rememberPutBack` does the same through the next pass | `aNoteBinnedWhileQueuedIsNotRefiledWhenItComesBack`, `aNotePutBackWhileItWaitsIsNotReadAgain` |
+| 5. A to-do the phone had stopped asking about came back | A to-do matched by its words keeps its state: expired, folded, quiet or nudged. The "folded into" mark follows when the other to-do is sorted again | `anExpiredToDoStaysStopped` |
+| 6. A reply that could not be stored set no retry | The worker is told when to come back, for every note | `aNoteThatCouldNotBeStoredIsComeBackTo` |
+
+Lead's rulings on part 2's differences:
+
+- **Quiet.** Part 2 said the app never set `quiet`; it does, after three ignored reminders (`NudgeSweep`). The two rules stay and now also clear the count of ignored reminders. Both are tested on a to-do the sweep made quiet. Sorting an old note is not "saying it again": a fold from one starts no new nudge.
+- **A return never closes a later loan**, now for every note that is read again (`anEarlierReturnDoesNotCloseALaterLoan`).
+- **An `adds_to` link with two possible new items** is dropped, not guessed (`aLinkWithTwoPossibleNewItemsIsDroppedNotGuessed`; it passed at once).
+
+Also added, and passed at once: `aNoteThatNamesAPrivateSubjectSinceItWasQueuedIsNotSent`, `killedBetweenReplyAndStoreSendsOnceMoreAndTheQueueEnds`, two on folding, and `ExtractionSchedulerTest` (what the worker asks for after a pass; WorkManager itself is not run).
+
+Results: 1554 unit tests, 0 failed, 2 skipped; both gates pass with unchanged totals, 0 requests not recorded. No database change (one new query).
+
+Open:
+
+- 7. "Sort again" removes a question about a link that he has not answered yet ("did this finish ...?").
+- A to-do **first found** in an earlier note stays quiet even when its date is still to come (item 6 as written).
+- A key that stays refused still uses up a note's six tries, one note at a time; that note then leaves the queue unsorted and is offered again.
+- "Read it again" on an ordinary note by the phone's rules still brings back an expired to-do, as before this card.
+- For pass 2: after "Put it back", file the note with the rules at once; until then it keeps the model's sorting. The nudge trap in the list above still stands.

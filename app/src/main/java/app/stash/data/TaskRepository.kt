@@ -116,20 +116,30 @@ class TaskRepository(
 
     /**
      * A new task says what an open one already says: the new record is kept (the capture is truth), its task is
-     * dropped and marked, and the existing task is bumped. Not an owner action: no revision, no pin.
+     * dropped and marked, and the existing task is bumped. Not an owner action: no revision, no pin. [saidNow]: false for
+     * an earlier note that is only sorted again (card 50), which shows no new interest.
      */
-    suspend fun foldDuplicate(newRecordId: String, existingRecordId: String): Boolean =
-        foldInner(newRecordId, existingRecordId).also { if (it) notifyChanged() }
+    suspend fun foldDuplicate(newRecordId: String, existingRecordId: String, saidNow: Boolean = true): Boolean =
+        foldInner(newRecordId, existingRecordId, saidNow).also { if (it) notifyChanged() }
 
-    private suspend fun foldInner(newRecordId: String, existingRecordId: String): Boolean = db.withTransaction {
+    private suspend fun foldInner(newRecordId: String, existingRecordId: String, saidNow: Boolean): Boolean = db.withTransaction {
         val t = db.tasks().get(newRecordId) ?: return@withTransaction false
         val existing = db.tasks().get(existingRecordId) ?: return@withTransaction false
         val r = db.records().get(newRecordId) ?: return@withTransaction false
         val now = clock.now()
         db.tasks().update(finish(TaskRules.drop(t, now)))
         val touched = TaskRules.touch(existing, now)
-        // Card 50: a quiet to-do came from an earlier note. Said again in one that is nudged, it is nudged too.
-        db.tasks().update(finish(if (existing.quiet && !t.quiet) withFirstNudge(touched.copy(quiet = false)) else touched))
+        db.tasks().update(
+            finish(
+                when {
+                    !existing.quiet || t.quiet -> touched
+                    // It was ignored, or came from an earlier note. He says it again, so he is reminded again.
+                    saidNow -> withFirstNudge(touched.copy(quiet = false, ignoredInARow = 0))
+                    // The two are one now, and the one that was being nudged goes on as it was.
+                    else -> touched.copy(quiet = false, ignoredInARow = t.ignoredInARow, nudgeCount = t.nudgeCount, nextNudgeOn = t.nextNudgeOn)
+                },
+            ),
+        )
         db.records().update(r.copy(attention = app.stash.domain.Attention.DUPLICATE_OF_PREFIX + existingRecordId).stamped(clock))
         true
     }

@@ -24,6 +24,13 @@ interface ExtractionScheduler {
     fun enqueueLater(delayMs: Long, needsNetwork: Boolean)
 }
 
+/** What the worker asks for once [pass] has ended. */
+internal fun ExtractionScheduler.after(pass: PassResult) {
+    if (pass.moreWaiting) enqueueNow()
+    if (pass.needsNetwork) enqueueLater(0, needsNetwork = true)
+    else pass.nextDelayMs?.let { enqueueLater(it, needsNetwork = false) }
+}
+
 class WorkManagerScheduler(private val context: Context) : ExtractionScheduler {
     private val wm get() = WorkManager.getInstance(context)
 
@@ -54,9 +61,7 @@ class ExtractionWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val container = (applicationContext as StashApp).container
         val pass = container.pipeline.runPass()
         if (!pass.storeAvailable) return Result.retry()
-        if (pass.moreWaiting) container.scheduler.enqueueNow()
-        if (pass.needsNetwork) container.scheduler.enqueueLater(0, needsNetwork = true)
-        else pass.nextDelayMs?.let { container.scheduler.enqueueLater(it, needsNetwork = false) }
+        container.scheduler.after(pass)
         return Result.success()
     }
 }

@@ -16,6 +16,7 @@ import app.stash.domain.Dbg
 import app.stash.domain.DbgCode
 import app.stash.domain.DbgComponent
 import app.stash.domain.ExtractionChecks
+import app.stash.domain.FilingWords
 import app.stash.domain.Sensitivity
 import app.stash.model.ExtractResult
 import app.stash.model.Extractor
@@ -23,6 +24,8 @@ import app.stash.model.FilerScript
 import app.stash.model.LocalExtractor
 import app.stash.model.PictureOnlyExtractor
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.ZoneId
 
 /** A later card's work that follows a stored extraction (card 05's task closer, 07's outlier check, 17's trip builder). */
@@ -116,6 +119,8 @@ class ExtractionPipeline(
      */
     private val sendFrom: () -> Long? = { Long.MIN_VALUE },
     private val earlier: EarlierQueue = NoEarlierNotes,
+    /** One pass at a time in the process: the worker runs under two work names, and both would send the same note. */
+    private val lock: Mutex = PROCESS_LOCK,
 ) {
     /** One note's turn. [earlier]: it is read as card 50 says. [current]: the extraction whose records it has now. */
     private class Turn(val c: CaptureEntity, val forced: Boolean, val earlier: Boolean, val current: ExtractionEntity?) {
@@ -123,9 +128,25 @@ class ExtractionPipeline(
         val byModel = FilerScript.isFiler(current?.extractor)
     }
 
-    private class Requests { var made = 0 }
+    /** What became of this pass's requests to the model. */
+    private class Requests {
+        var made = 0
+        private var failedInARow = 0
+        private var refused = false
 
-    suspend fun runPass(): PassResult {
+        fun ended(failure: ExtractResult.Failed?) {
+            if (failure?.retryable != true) { failedInARow = 0; return }
+            failedInARow++
+            if (FilingWords.keyRefused(failure.reason)) refused = true
+        }
+
+        /** The service is not answering, or the key was refused: earlier notes, which can wait, are not tried one after another. */
+        val hopeless get() = refused || failedInARow >= MAX_FAILED_IN_A_ROW
+    }
+
+    suspend fun runPass(): PassResult = lock.withLock { pass() }
+
+    private suspend fun pass(): PassResult {
         val db = (store() as? Store.Ready)?.db ?: run {
             Dbg.event(DbgComponent.WORKER, DbgCode.STORE_UNAVAILABLE)
             return PassResult(storeAvailable = false)
@@ -139,6 +160,7 @@ class ExtractionPipeline(
         var needsNetwork = false
         var waitingForLimit = false
         var moreWaiting = false
+        var heldBack = false
         val requests = Requests()
         earlier.tidy()
         fun atLimit() = hostedExtractor() != null && hostedOn() && !canSpend()
@@ -181,6 +203,8 @@ class ExtractionPipeline(
                 // It is sorted already, so while it cannot be sent there is nothing to do for it.
                 if (turn.current != null && atLimit()) { waitingForLimit = true; continue }
                 if (turn.current != null && !online) { needsNetwork = true; continue }
+                // No [moreWaiting]: that would run again at once. The notes that failed set the time, or else this does.
+                if (requests.hopeless) { heldBack = true; continue }
                 if (requests.made >= MAX_REQUESTS) { moreWaiting = true; continue }
             }
             val outcome = readOne(db, runner, turn, online, requests)
@@ -195,8 +219,12 @@ class ExtractionPipeline(
                 else if (attempts == 0) needsNetwork = true else later(RetryPolicy.backoffMs(attempts))
             }
             if (outcome is ExtractionRunner.Outcome.Stored) runHooks(c.id, outcome.recordIds, turn.earlier)
-            if (queued && captures.get(c.id)?.waits() != true) earlier.leave(c.id)
+            val now = captures.get(c.id)
+            // The reply could not be stored: the note waits, so say when it is due.
+            if (outcome is ExtractionRunner.Outcome.Failed && now?.extractState == ExtractState.RETRY) later(RetryPolicy.backoffMs(now.extractAttempts))
+            if (queued && now?.waits() != true) earlier.leave(c.id)
         }
+        if (heldBack && nextDelay == null) later(HELD_BACK_MS)
         if (nextDelay != null || needsNetwork) Dbg.event(DbgComponent.WORKER, DbgCode.RESCHEDULED, n1 = nextDelay ?: 0L, n2 = if (needsNetwork) 1 else 0)
         return PassResult(true, processed, nextDelay, needsNetwork, waitingForLimit, moreWaiting)
     }
@@ -252,6 +280,7 @@ class ExtractionPipeline(
             } catch (e: Exception) {
                 ExtractResult.Failed(e.javaClass.simpleName, retryable = true)
             }
+            requests.ended(remote as? ExtractResult.Failed)
             when (remote) {
                 is ExtractResult.Ok -> {
                     tokens = remote.tokensIn to remote.tokensOut
@@ -296,5 +325,11 @@ class ExtractionPipeline(
     companion object {
         /** Card 50 item 5: with this many requests made in one pass, earlier notes wait for the next one. A new note never does. */
         const val MAX_REQUESTS = 25
+
+        /** After so many failed tries one after another, no more earlier notes are tried in the pass. */
+        const val MAX_FAILED_IN_A_ROW = 3
+        private const val HELD_BACK_MS = 3_600_000L
+
+        private val PROCESS_LOCK = Mutex()
     }
 }

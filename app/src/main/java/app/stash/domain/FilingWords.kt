@@ -28,11 +28,13 @@ object FilingWords {
         LATER("it will try again"),
     }
 
+    fun keyRefused(error: String): Boolean = error == "HTTP_401" || error == "HTTP_403" || error == "BAD_KEY"
+
     /** [lastErrors]: the error codes of the waiting notes' last failed tries. */
     fun why(atLimit: Boolean, online: Boolean, lastErrors: List<String>): Why = when {
         atLimit -> Why.LIMIT
         !online -> Why.NO_NETWORK
-        lastErrors.any { it == "HTTP_401" || it == "HTTP_403" || it == "BAD_KEY" } -> Why.KEY_REFUSED
+        lastErrors.any(::keyRefused) -> Why.KEY_REFUSED
         else -> Why.LATER
     }
 

@@ -257,6 +257,10 @@ interface RecordDao {
     @Query("UPDATE record SET pinned = 1, updated_at = :now WHERE id = :id")
     suspend fun pinBySystem(id: String, now: Long)
 
+    /** A record that marks point at was replaced by another (card 50). */
+    @Query("UPDATE record SET attention = :new, updated_at = :now WHERE attention = :old")
+    suspend fun moveMark(old: String, new: String, now: Long)
+
     @Query("SELECT COUNT(*) FROM record WHERE subject_id = :subjectId OR place_subject_id = :subjectId")
     suspend fun countForSubject(subjectId: String): Int
 }

@@ -1,6 +1,7 @@
 package app.stash.data
 
 import androidx.room.withTransaction
+import app.stash.domain.Attention
 import app.stash.domain.Dbg
 import app.stash.domain.DbgCode
 import app.stash.domain.DbgComponent
@@ -25,6 +26,7 @@ import app.stash.model.LocalExtractor
 import app.stash.model.OpenTaskRef
 import app.stash.model.RelatedItem
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** When to try a capture again after a hosted model could not be reached (card 13). Pure. */
@@ -197,8 +199,8 @@ class ExtractionRunner(
                     existingSubjects = db.subjects().all(),
                     existingMetrics = db.metrics().all(),
                     currentItemRecords = db.whereabouts().currentItemRecords(capture.id).filter {
-                        // Card 50: what an earlier note gave back was not a loan made after it.
-                        !earlier || it.capturedAt <= capture.createdAt
+                        // What a note gave back, read again later, was not a loan made after it.
+                        it.capturedAt <= capture.createdAt
                     }.map {
                         ItemRecordRef(it.recordId, it.captureId, it.itemSubjectId, it.kind, it.direction, it.copyLabel, it.returnedAt, it.capturedAt)
                     },
@@ -210,7 +212,10 @@ class ExtractionRunner(
             projection.newSubjects.forEach { db.subjects().insert(it) }
             projection.changedSubjects.forEach { db.subjects().update(it) }
             projection.newMetrics.forEach { db.metrics().insert(it) }
-            val written = records.replaceRecordsFor(capture.id, extraction, if (earlier) quietly(capture, projection.bundles) else projection.bundles, finalState, attemptsAfter)
+            val quieted = if (earlier) quietly(capture, projection.bundles) else Quieted(projection.bundles)
+            val written = records.replaceRecordsFor(capture.id, extraction, quieted.bundles, finalState, attemptsAfter)
+            // A to-do folded into one of these is folded into the one that stands for it now.
+            for ((old, new) in quieted.same) if (new in written) db.records().moveMark(Attention.DUPLICATE_OF_PREFIX + old, Attention.DUPLICATE_OF_PREFIX + new, now)
             projection.olderToPin.forEach { db.records().pinBySystem(it, now) }
             projection.returned.forEach { db.whereabouts().markReturned(it.loanRecordId, it.returnedAt, now) }
             if (projection.photoHint) {
@@ -252,32 +257,58 @@ class ExtractionRunner(
         Outcome.Kept(state, attempts)
     }
 
+    /** [bundles] to store instead, and which of the note's to-dos each new one stands for (old record id to new). */
+    private class Quieted(val bundles: List<RecordBundle>, val same: Map<String, String> = emptyMap())
+
     /**
      * Card 50 item 6: a to-do first found in an earlier note is quiet, so that sorting old notes starts no reminders. One
-     * the note already had, and that was being asked about, goes on as it was. Call before its records are replaced.
+     * the note already had goes on as it was: nudged, quiet, no longer asked about, or folded into another. Call before
+     * the note's records are replaced.
      */
-    private suspend fun quietly(capture: CaptureEntity, bundles: List<RecordBundle>): List<RecordBundle> {
-        val had = db.records().forCapture(capture.id)
-            .mapNotNull { r -> db.tasks().get(r.id)?.takeIf { it.state == TaskState.OPEN && !it.quiet }?.let { r to it } }
+    private suspend fun quietly(capture: CaptureEntity, bundles: List<RecordBundle>): Quieted {
+        fun folded(r: RecordEntity) = r.attention?.startsWith(Attention.DUPLICATE_OF_PREFIX) == true
+        fun nudged(t: TaskEntity) = t.state == TaskState.OPEN && !t.quiet
+        val had = db.records().forCapture(capture.id).filter { !it.pinned }.mapNotNull { r ->
+            val t = db.tasks().get(r.id) ?: return@mapNotNull null
+            val stands = when (t.state) {
+                TaskState.OPEN, TaskState.EXPIRED -> true
+                // Only while there is a to-do that it was folded into.
+                TaskState.DROPPED -> folded(r) && db.tasks().get(r.attention!!.removePrefix(Attention.DUPLICATE_OF_PREFIX)) != null
+                else -> false
+            }
+            (r to t).takeIf { stands }
+        }.sortedByDescending { nudged(it.second) }
         val zone = capture.zone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: defaultZone()
         val today = Instant.ofEpochMilli(clock.now()).atZone(zone).toLocalDate()
-        val only = had.size == 1 && bundles.count { it.task != null } == 1
-        return bundles.map { b ->
+        val only = had.size == 1 && nudged(had.single().second) && bundles.count { it.task != null } == 1
+        val same = mutableMapOf<String, String>()
+        val out = bundles.map { b ->
             val t = b.task ?: return@map b
-            val old = had.firstOrNull { (r, _) ->
+            val (r, old) = had.firstOrNull { (r, _) ->
                 only || ExtractionChecks.quoteInText(r.quote, b.record.quote) || ExtractionChecks.quoteInText(b.record.quote, r.quote)
-            }?.second ?: return@map b.copy(task = t.copy(quiet = true, nextNudgeOn = null))
-            val sameDue = t.dueKind == old.dueKind && t.dueFrom == old.dueFrom && t.dueTo == old.dueTo && TaskRules.hasPlace(t) == TaskRules.hasPlace(old)
-            // Another due day may be long past: it does not make the to-do due at once.
-            val next = if (sameDue) old.nextNudgeOn
-            else NudgePlan.firstNudgeOn(t, today)?.takeIf { !it.isBefore(today) }?.toString() ?: old.nextNudgeOn
+            } ?: return@map b.copy(task = t.copy(quiet = true, nextNudgeOn = null))
+            same.putIfAbsent(r.id, b.record.id)
+            val going = t.copy(
+                state = old.state, closedAt = old.closedAt, closedHow = old.closedHow, quiet = old.quiet, expiresOn = old.expiresOn,
+                nextNudgeOn = old.nextNudgeOn, nudgeCount = old.nudgeCount, ignoredInARow = old.ignoredInARow,
+                lastActiveAt = maxOf(t.lastActiveAt, old.lastActiveAt),
+            )
             b.copy(
-                task = t.copy(
-                    nextNudgeOn = next, nudgeCount = old.nudgeCount, ignoredInARow = old.ignoredInARow,
-                    lastActiveAt = maxOf(t.lastActiveAt, old.lastActiveAt),
-                ),
+                record = if (old.state == TaskState.DROPPED) b.record.copy(attention = r.attention) else b.record,
+                task = if (nudged(old)) going.copy(expiresOn = null, nextNudgeOn = newDate(t, old, today) ?: old.nextNudgeOn) else going,
             )
         }
+        return Quieted(out, same)
+    }
+
+    /**
+     * The first nudge for a due date the to-do did not have before, only while that date is still to come. A date long
+     * past, or "soon" said long ago, starts nothing.
+     */
+    private fun newDate(t: TaskEntity, old: TaskEntity, today: LocalDate): String? {
+        if (t.dueKind == old.dueKind && t.dueFrom == old.dueFrom && t.dueTo == old.dueTo) return null
+        val end = TaskRules.dueEnd(t)?.takeIf { !it.isBefore(today) } ?: return null
+        return NudgePlan.firstNudgeOn(t, today)?.let { maxOf(it, today) }?.takeIf { !it.isAfter(end) }?.toString()
     }
 
     /** A failed run: the capture and its records stay as they were; the attempt is written down. No words in the error. */

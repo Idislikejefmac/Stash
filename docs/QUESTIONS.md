@@ -352,6 +352,7 @@ From the design audit and the cards written that night (50, 52b, 53c, 55 to 62).
 | 13 | Card 61: when Stash cannot tell what kind of question you asked, may it send the question alone, with none of your notes, to the model to be read, and then answer from your notes on the phone? | About a fifteenth of a cent a question | Yes |
 | 14 | Card 61's measurement, if 13 is yes: about 70 invented questions sent once | About 3 cents | Yes |
 | 15 | Card 60, "you're here": its wording, and whether "Learn where the places you name are" starts switched on. Nothing leaves the phone; needs one visit to a shop to check | Free | Yes, on |
+| 16 | Card 50: when an earlier note is sorted and a to-do is found in it for the first time with a date still to come, should it remind you on that date? As built it stays quiet (it is on your list, with no reminder) | Free | Yes |
 
 ## Answered 2026-11-12 (see D80)
 

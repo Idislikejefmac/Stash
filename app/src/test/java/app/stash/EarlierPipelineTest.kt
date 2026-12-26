@@ -29,12 +29,29 @@ import app.stash.pipeline.FilingHook
 import app.stash.pipeline.MemoryForceList
 import app.stash.pipeline.PassResult
 import app.stash.pipeline.TaskHook
+import app.stash.data.ClosedHow
+import app.stash.data.DueKind
+import app.stash.data.NudgeLogEntity
+import app.stash.data.NudgeOutcome
+import app.stash.data.NudgeType
+import app.stash.domain.NudgePlan
+import app.stash.domain.NudgeSweep
+import app.stash.domain.RecordIds
+import app.stash.domain.TaskRules
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -63,7 +80,7 @@ class EarlierPipelineTest {
     private var closing = CloseSetting.WHEN_SURE
 
     /** What was asked, and what is said of a note: by default one fact holding all of it. */
-    private val asked = mutableListOf<JSONObject>()
+    private val asked = java.util.Collections.synchronizedList(mutableListOf<JSONObject>())
     private var answer: (JSONObject) -> List<JSONObject> = { listOf(item(it.getString("note"))) }
 
     @Before fun setUp() {
@@ -541,6 +558,315 @@ class EarlierPipelineTest {
         assertEquals("the one replaced is pinned, and is not sent", listOf(desk.text), askedNotes())
         assertEquals(record(safe).id, record(desk).supersedesRecordId)
         assertEquals(before, engine.ask("Where is my passport?").text)
+    }
+
+    // ---------------------------------------------------------------- the review of 2026-12-26
+
+    private fun byDate(said: String, month: Int, day: Int, year: Int) = whenOf(said).put("month", month).put("day", day).put("year", year).put("strictness", "by")
+    private fun whenOf(said: String, named: String = "") =
+        JSONObject("""{"n":null,"month":null,"day":null,"year":null,"weekday":"","which":"","unit":"","strictness":"","time":""}""").put("said", said).put("named", named)
+
+    @Test fun twoPassesAtOnceSendEachNoteOnce() = runBlocking {
+        val notes = (1..4).map { old("Invented thought number $it") }
+        earlier.queueRest()
+        answer = { a -> Thread.sleep(60); listOf(item(a.getString("note"))) }
+        coroutineScope { List(2) { async(Dispatchers.IO) { pass() } }.awaitAll() }
+        assertEquals(notes.map { it.text }, askedNotes())
+        assertTrue(earlier.queued().isEmpty())
+    }
+
+    /** The rules had no date for it; the model reads one, or "soon". */
+    @Test fun aPastDeadlineReadByTheModelStartsNoReminder() = runBlocking {
+        val permit = old("I need to remember to renew the permit by the thirtieth")
+        val fence = old("I need to remember to paint the fence before long")
+        val taxes = old("I need to remember to post the form by the fifth")
+        for (c in listOf(permit, fence, taxes)) {
+            db.tasks().update(task(c).copy(dueKind = DueKind.NONE, dueFrom = null, dueTo = null, dueText = null, nextNudgeOn = null))
+        }
+        clock.t = java.time.Instant.parse("2026-12-20T12:00:00Z").toEpochMilli()
+        answer = { a ->
+            val note = a.getString("note")
+            val due = when {
+                "permit" in note -> byDate("by the thirtieth", 11, 30, 2026)
+                "form" in note -> byDate("by the fifth", 1, 5, 2027)
+                else -> whenOf("before long", named = "soon")
+            }
+            listOf(item(note, "to_do").put("when", due))
+        }
+        earlier.queueRest()
+        pass()
+        val today = java.time.LocalDate.of(2026, 12, 20)
+        assertEquals(DueKind.BY, task(permit).dueKind)
+        assertEquals("2026-11-30", task(permit).dueTo)
+        assertNull("a past date", task(permit).nextNudgeOn)
+        assertEquals(DueKind.SOON, task(fence).dueKind)
+        assertNull("soon", task(fence).nextNudgeOn)
+        assertFalse(NudgePlan.isDue(task(permit), today) || NudgePlan.isDue(task(fence), today))
+        // Still to come: it does start one, counted from today.
+        assertEquals(today.plusDays(8).toString(), task(taxes).nextNudgeOn)
+    }
+
+    @Test fun aRefusedKeyDoesNotTryEveryQueuedNote() = runBlocking {
+        val notes = (1..6).map { old("Invented thought number $it") }
+        earlier.queueRest()
+        status = 401
+        val p = pass()
+        assertEquals(1, asked.size)
+        assertFalse(p.moreWaiting)
+        assertEquals("the worker comes back", 60_000L, p.nextDelayMs)
+        assertEquals(notes.map { it.id }.toSet(), earlier.queued())
+        status = 200
+        clock.advance(DAY)
+        pass()
+        assertTrue(notes.all { byModel(it) })
+    }
+
+    @Test fun threeFailuresInARowEndTheEarlierRequestsOfThatPass() = runBlocking {
+        val notes = (1..8).map { old("Invented thought number $it") }
+        earlier.queueRest()
+        // Two, then one that works, then three.
+        answer = { a -> status = if (asked.size == 3) 200 else 529; listOf(item(a.getString("note"))) }
+        val p = pass()
+        assertEquals(6, asked.size)
+        assertFalse(p.moreWaiting)
+        assertEquals(7, earlier.queued().size)
+        assertTrue(byModel(notes[2]))
+        assertEquals(listOf(ExtractState.PENDING, ExtractState.PENDING), notes.drop(6).map { state(it) })
+        assertTrue(notes.drop(6).none { byModel(it) })
+    }
+
+    @Test fun whatIsHeldBackIsComeBackToEvenWhenTheNoteThatFailedGivesUp() = runBlocking {
+        val notes = listOf(old("The ladder is in the shed"), old("The rake is by the gate"))
+        earlier.queueRest()
+        db.captures().update(db.captures().get(notes[0].id)!!.copy(extractAttempts = 5))
+        status = 401
+        val p = pass()
+        assertEquals(ExtractState.GAVE_UP, state(notes[0]))
+        assertEquals(setOf(notes[1].id), earlier.queued())
+        assertEquals(1, asked.size)
+        assertEquals(3_600_000L, p.nextDelayMs)
+    }
+
+    @Test fun aNoteBinnedWhileQueuedIsNotRefiledWhenItComesBack() = runBlocking {
+        val byRules = old("I need to remember to buy lamp oil soon")
+        val byModel = old("The ladder is in the shed")
+        queue.add(byModel.id)
+        repo.captures.requestReread(byModel.id)
+        pass()
+        for (viaStop in listOf(false, true)) {
+            asked.clear()
+            val notes = listOf(byRules, byModel)
+            notes.forEach { queue.add(it.id); repo.captures.requestReread(it.id); repo.captures.softDelete(it.id) }
+            if (viaStop) earlier.stop()
+            pass()
+            assertTrue(earlier.queued().isEmpty())
+            notes.forEach { repo.captures.restore(it.id) }
+            val before = notes.map { records(it) }
+            pass()
+            assertEquals(before, notes.map { records(it) })
+            notes.forEach { assertEquals(ExtractState.DONE, state(it)) }
+            assertTrue(asked.isEmpty())
+        }
+    }
+
+    @Test fun aNotePutBackWhileItWaitsIsNotReadAgain() = runBlocking {
+        val c = old("I need to remember to buy lamp oil soon")
+        val before = records(c)
+        earlier.queueRest()
+        earlier.rememberPutBack(c.id)
+        pass()
+        assertEquals(before, records(c))
+        assertEquals(ExtractState.DONE, state(c))
+        assertTrue(asked.isEmpty())
+    }
+
+    @Test fun anExpiredToDoStaysStopped() = runBlocking {
+        val gone = old("I need to remember to buy lamp oil soon")
+        db.tasks().update(TaskRules.expire(task(gone), clock.now()).copy(nudgeCount = 4))
+        // Folded into the first, which is itself sorted again under another title.
+        val open = old("I need to remember to clean the gutters")
+        val again = old("I need to remember to clean the gutters")
+        assertEquals(Attention.DUPLICATE_OF_PREFIX + record(open).id, record(again).attention)
+        answer = { a -> listOf(item(a.getString("note"), "to_do", title = if (a.getString("note") == gone.text) "Lamp oil" else "Gutters, job ${asked.size}")) }
+        earlier.queueRest()
+        pass()
+        assertEquals(3, asked.size)
+        assertEquals("Lamp oil", record(gone).title)
+        assertEquals(TaskState.EXPIRED, task(gone).state)
+        assertEquals(ClosedHow.EXPIRED, task(gone).closedHow)
+        assertEquals(4, task(gone).nudgeCount)
+        assertEquals(TaskState.OPEN, task(open).state)
+        assertEquals(TaskState.DROPPED, task(again).state)
+        assertEquals(Attention.DUPLICATE_OF_PREFIX + record(open).id, record(again).attention)
+    }
+
+    @Test fun aToDoTheSweepMadeQuietIsNudgedAgainWhenItIsSaidAgain() = runBlocking {
+        val c = old("I need to remember to buy lamp oil soon")
+        ignoredThreeTimes(c)
+        from = clock.now() + 1
+        clock.advance(DAY)
+        val text = "I need to remember to buy lamp oil soon"
+        repo.captures.insertCapture(text, text, zone = "UTC")
+        hasKey = false // the phone's own rules file it
+        pass()
+        assertFalse(task(c).quiet)
+        assertEquals(0, task(c).ignoredInARow)
+        assertTrue(task(c).nextNudgeOn!! > java.time.Instant.ofEpochMilli(clock.now()).toString().take(10))
+    }
+
+    @Test fun aToDoTheSweepMadeQuietIsNudgedAgainWhenItIsBroughtBack() = runBlocking {
+        val c = old("I need to remember to buy lamp oil soon")
+        ignoredThreeTimes(c)
+        db.tasks().update(TaskRules.expire(task(c), clock.now()))
+        repo.tasks.bringBack(record(c).id)
+        assertEquals(TaskState.OPEN, task(c).state)
+        assertFalse(task(c).quiet)
+        assertEquals(0, task(c).ignoredInARow)
+    }
+
+    /** Sorting old notes is not saying it again: a to-do he ignored is not given a first nudge by it. */
+    @Test fun foldingAnEarlierNoteStartsNoReminderForTheOlderToDo() = runBlocking {
+        val older = old("I need to remember to buy lamp oil")
+        ignoredThreeTimes(older)
+        repo.records.pin(record(older).id)
+        val later = old("Something about lamps")
+        val same = record(older).title
+        answer = { a -> listOf(item(a.getString("note"), "to_do", title = same).put("when", whenOf("", named = "soon"))) }
+        queue.add(later.id)
+        repo.captures.requestReread(later.id)
+        val before = task(older)
+        pass()
+        assertEquals(Attention.DUPLICATE_OF_PREFIX + record(older).id, record(later).attention)
+        assertTrue(task(older).quiet)
+        assertEquals(before.nextNudgeOn, task(older).nextNudgeOn)
+    }
+
+    /** The other way round: the later one was being nudged, so the one that is left is, on the same day. */
+    @Test fun foldingAnEarlierNudgedToDoIntoAQuietOneKeepsItsNudges() = runBlocking {
+        val older = old("I need to remember to buy lamp oil")
+        ignoredThreeTimes(older)
+        repo.records.pin(record(older).id)
+        val later = old("I need to remember to call the lamp shop soon")
+        db.tasks().update(task(later).copy(nextNudgeOn = "2027-02-03", nudgeCount = 1))
+        val same = record(older).title
+        answer = { a -> listOf(item(a.getString("note"), "to_do", title = same)) }
+        queue.add(later.id)
+        repo.captures.requestReread(later.id)
+        pass()
+        assertEquals(TaskState.DROPPED, task(later).state)
+        assertFalse(task(older).quiet)
+        assertEquals("2027-02-03", task(older).nextNudgeOn)
+    }
+
+    private suspend fun ignoredThreeTimes(c: CaptureEntity) {
+        repeat(3) {
+            val shown = NudgeLogEntity("log-${c.id}-$it", clock.now(), NudgeType.DAILY, RecordIds.encode(listOf(record(c).id)), NudgeOutcome.SHOWN)
+            clock.advance(DAY)
+            NudgeSweep.sweep(listOf(shown), mapOf(record(c).id to task(c)), clock.now()).tasks.forEach { t -> db.tasks().update(t) }
+        }
+        assertTrue(task(c).quiet)
+        assertEquals(3, task(c).ignoredInARow)
+    }
+
+    @Test fun aLinkWithTwoPossibleNewItemsIsDroppedNotGuessed() = runBlocking {
+        var split = false
+        answer = { a ->
+            val note = a.getString("note")
+            when {
+                !note.startsWith("I'm at") -> listOf(item(note, "happened", link = "adds_to"))
+                !split -> listOf(item(note, "happened", title = "At Costco", place = "Costco"))
+                else -> listOf(item("I'm at Costco", "happened", title = "Here", place = "Costco"), item("getting paper towels", "happened", title = "Towels", place = "Costco"))
+            }
+        }
+        val first = old("I'm at Costco getting paper towels")
+        val second = old("and also the big bag of rice", after = 12 * MINUTE)
+        sortedBefore(first, second)
+        assertEquals(PlaceFrom.EARLIER_NOTE, record(second).placeFrom)
+        split = true
+        queue.add(first.id)
+        repo.captures.requestReread(first.id)
+        pass()
+        assertEquals(2, records(first).size)
+        assertNull(record(second).linkRecordId)
+        assertNull(record(second).placeFrom)
+        assertNull(record(second).placeSubjectId)
+    }
+
+    /** For a queued note, and for any other that is read again. */
+    @Test fun anEarlierReturnDoesNotCloseALaterLoan() = runBlocking {
+        val back = old("Frank gave my guitar back")
+        // The rules made no return of this one, so the loan did not replace it.
+        val missed = old("Something about the guitar and Frank")
+        val loan = old("I loaned my guitar to Frank")
+        hasKey = false
+        force.add(back.id)
+        repo.captures.requestReread(back.id)
+        pass()
+        assertNull("read again by the rules", db.whereabouts().get(record(loan).id)!!.returnedAt)
+        hasKey = true
+        answer = { a -> listOf(item(a.getString("note"), "loan", thing = "guitar").put("direction", "returned").put("people", JSONArray().put("Frank"))) }
+        queue.add(missed.id)
+        repo.captures.requestReread(missed.id)
+        pass()
+        assertTrue(byModel(missed))
+        assertNull("sorted later", db.whereabouts().get(record(loan).id)!!.returnedAt)
+        assertFalse(record(loan).pinned)
+    }
+
+    @Test fun aNoteThatNamesAPrivateSubjectSinceItWasQueuedIsNotSent() = runBlocking {
+        val named = old("Quillon borrowed the drill")
+        val other = old("The rake is by the gate")
+        val before = records(named)
+        earlier.queueRest()
+        val known = db.subjects().all().singleOrNull { it.normName == "quillon" }
+        if (known != null) db.subjects().update(known.copy(sensitive = true))
+        else db.subjects().insert(SubjectEntity(id = "s", type = SubjectType.PERSON, name = "Quillon", normName = "quillon", sensitive = true, createdAt = 0, updatedAt = 0))
+        pass()
+        assertEquals(listOf(other.text), askedNotes())
+        assertFalse("Quillon" in asked.single().toString())
+        assertEquals(before, records(named))
+        assertEquals(ExtractState.DONE, state(named))
+        assertTrue(earlier.queued().isEmpty())
+    }
+
+    /** The reply came, and the process ended before it was stored. */
+    @Test fun killedBetweenReplyAndStoreSendsOnceMoreAndTheQueueEnds() = runBlocking {
+        val c = old("The ladder is in the shed")
+        val before = records(c)
+        earlier.queueRest()
+        lateinit var first: Job
+        answer = { a -> first.cancel(); listOf(item(a.getString("note"))) }
+        first = launch(start = CoroutineStart.LAZY) { pass() }
+        first.join()
+        assertTrue(first.isCancelled)
+        assertEquals(1, asked.size)
+        assertEquals(before, records(c))
+        assertTrue(earlier.isQueued(c.id))
+
+        answer = { a -> listOf(item(a.getString("note"))) }
+        pass()
+        pass()
+        assertEquals(2, asked.size)
+        assertTrue(byModel(c))
+        assertTrue(earlier.queued().isEmpty())
+    }
+
+    /** The reply could not be stored: the worker is told when to try again. */
+    @Test fun aNoteThatCouldNotBeStoredIsComeBackTo() = runBlocking {
+        val c = old("The ladder is in the shed")
+        val before = records(c)
+        earlier.queueRest()
+        val sql = db.openHelper.writableDatabase
+        sql.execSQL("CREATE TRIGGER no_store BEFORE INSERT ON record BEGIN SELECT RAISE(ABORT, 'full'); END")
+        val p = pass()
+        assertEquals(before, records(c))
+        assertEquals(60_000L, p.nextDelayMs)
+        assertTrue(earlier.isQueued(c.id))
+        sql.execSQL("DROP TRIGGER no_store")
+        clock.advance(DAY)
+        pass()
+        assertTrue(byModel(c))
+        assertTrue(earlier.queued().isEmpty())
     }
 
     private companion object {

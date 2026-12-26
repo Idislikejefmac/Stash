@@ -196,7 +196,18 @@ class EarlierNotes(
     override suspend fun tidy() = changing.withLock {
         if (queue.all().isEmpty() && stopped.all().isEmpty()) return@withLock
         val waiting = captures.toRead().map { it.id }.toSet()
-        for (list in listOf(queue, stopped)) (list.all() - waiting).forEach(list::remove)
+        for (id in queue.all() + stopped.all() - waiting) {
+            // Binned while it waited: it must not come out of the bin still waiting, to be read as a new note is.
+            settle(id)
+            queue.remove(id)
+            stopped.remove(id)
+        }
+    }
+
+    /** Waits no more, with the sorting it has. A note with none, or whose words have changed, is left to be read. */
+    private suspend fun settle(captureId: String) {
+        val c = captures.get(captureId) ?: return
+        if (captures.currentExtraction(captureId)?.textHash == Repository.sha256(c.text)) captures.markDone(captureId)
     }
 
     /**
@@ -225,8 +236,12 @@ class EarlierNotes(
         }
     }
 
-    /** The note is not offered again, by either button. Filing it again by the phone's rules is the caller's. */
+    /**
+     * The note is not offered again, by either button. Filing it again by the phone's rules is the caller's. If it was
+     * waiting to be sorted once more, the next pass settles it with the sorting it then has.
+     */
     fun rememberPutBack(captureId: String) {
+        if (isQueued(captureId)) stopped.add(captureId)
         queue.remove(captureId)
         putBack.add(captureId)
     }

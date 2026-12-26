@@ -67,7 +67,7 @@ class TaskHook(
                 val older = others.filter { it.capture.createdAt <= capture.createdAt }
                     .map { TaskCompare(it.record.id, it.record.title, it.task.atPlaceText) }
                 when (val v = TaskDuplicates.check(TaskCompare(r.id, r.title, t.atPlaceText), older)) {
-                    is DuplicateVerdict.Duplicate -> if (tasks.foldDuplicate(r.id, v.existingRecordId)) {
+                    is DuplicateVerdict.Duplicate -> if (tasks.foldDuplicate(r.id, v.existingRecordId, saidNow = mayClose)) {
                         Dbg.event(DbgComponent.TASK, DbgCode.FOLDED, refId = r.id)
                     }
                     is DuplicateVerdict.Near -> {
