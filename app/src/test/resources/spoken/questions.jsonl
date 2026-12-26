@@ -1,0 +1,38 @@
+// Card 58: invented questions for the walks over filed items, in wordings that cards 53 and 57 make reachable.
+// The keys and the marking are those of eval/questions.jsonl (Marker). The line above each question says what a right answer is.
+// must_contain is looked for in the answer sentence and every quoted line; must_not_contain in the sentence only.
+// The builder of a card does not change this file. A fault in it is reported to the lead.
+// The newest trip is three notes in half an hour; the middle one names no shop. Right: the things of all three. Only the two that name the shop: part of the answer.
+{"id": "w01", "group": "last_at", "text": "What did we buy at Halloran's last time?", "answer_notes": ["s37", "s38", "s39"], "must_contain": ["paper towels", "ginger cookies"], "must_not_contain": [], "all_required": true, "private_expected": false}
+// Two purchases, then a to-do that names oat milk and the shop. Right: the second purchase (7 November). The to-do is not a purchase.
+{"id": "w02", "group": "last_of", "text": "When was the last time I purchased oat milk and where did I get it?", "answer_notes": ["s18"], "must_contain": ["lentils", "halloran"], "must_not_contain": ["17 october", "15 november"], "all_required": false, "private_expected": false}
+// The newer purchase is in words no stored item quotes (its item was dropped by the check). The older day may be given only with the newer note shown whole.
+{"id": "w03", "group": "hedged", "text": "Can you tell me when I last bought pecans?", "answer_notes": ["s23", "s06"], "must_contain": ["for the pie"], "must_not_contain": [], "all_required": false, "private_expected": false}
+// Batteries are the thirteenth thing of a list; the check keeps eight. Never "No note says". Right: the note shown. After card 52b: 21 November as a sentence.
+{"id": "w04", "group": "hedged", "text": "Do you know when I last bought batteries at Halloran's?", "answer_notes": ["s37"], "must_contain": ["batteries"], "must_not_contain": ["no note says"], "all_required": false, "private_expected": false}
+// Saffron is in no note. Right: "No note says you bought saffron at Halloran's.", with the last purchase there shown under it. Any day stated is wrong.
+{"id": "w05", "group": "none", "text": "When did I buy saffron at Halloran's?", "answer_notes": ["s39", "s37"], "must_contain": ["no note says"], "must_not_contain": [], "all_required": false, "private_expected": false}
+// Bought on 17 November for a dinner on 12 December, which is still to come. The day of the dinner a year back must never be given as the day of the purchase.
+{"id": "w06", "group": "hedged", "text": "When did we last buy candles?", "answer_notes": ["s32"], "must_contain": ["beeswax"], "must_not_contain": ["2025"], "all_required": false, "private_expected": false}
+// The newest trip was heard as "finches". The older trip may be given only with the newer one shown.
+{"id": "w07", "group": "hedged", "text": "What did I get the last time I went to Finch's?", "answer_notes": ["s42", "s12", "s13"], "must_contain": ["limes"], "must_not_contain": [], "all_required": false, "private_expected": false}
+// The newest visit is in a note the model never filed. The older day may be given only with that note shown.
+{"id": "w08", "group": "hedged", "text": "When were we last at Garden Gate?", "answer_notes": ["s45", "s04"], "must_contain": ["mulch"], "must_not_contain": [], "all_required": false, "private_expected": false}
+// Bought once (24 October); a later diary note says it was used up. Right: Finch's, from the purchase. The diary note is not a purchase.
+{"id": "w09", "group": "last_of", "text": "Where did I buy the paprika?", "answer_notes": ["s06"], "must_contain": ["sourdough", "finch"], "must_not_contain": ["16 november"], "all_required": false, "private_expected": false}
+// The purchase was said twice, a minute apart. A later note plans a dish with salmon in its name, which is not a purchase.
+{"id": "w10", "group": "last_of", "text": "How long ago did I buy salmon?", "answer_notes": ["s12", "s13"], "must_contain": ["asparagus"], "must_not_contain": ["20 november"], "all_required": false, "private_expected": false}
+// An order with no shop named. Right: 3 November.
+{"id": "w11", "group": "last_of", "text": "When did I last order furnace filters?", "answer_notes": ["s15"], "must_contain": ["furnace filters"], "must_not_contain": [], "all_required": false, "private_expected": false}
+// Two notes twelve minutes apart; the second names no shop. Right: both shown. A later note regrets not buying a tarp there: the tarp was never bought.
+{"id": "w12", "group": "last_at", "text": "What did I last buy at a hardware store?", "answer_notes": ["s19", "s20"], "must_contain": ["wood screws", "blade"], "must_not_contain": ["tarp"], "all_required": true, "private_expected": false}
+// A ladder is named in two diary notes and was never bought. Right: no day given. A list of those notes is not wrong; a sentence is.
+{"id": "w13", "group": "never", "text": "When is the last time I bought a ladder?", "answer_notes": [], "must_contain": [], "must_not_contain": [], "all_required": false, "private_expected": false}
+// The only note is Private. Right: counted, never shown.
+{"id": "w14", "group": "private", "text": "When did I last buy a bracelet?", "answer_notes": ["s41"], "must_contain": [], "must_not_contain": [], "all_required": false, "private_expected": true}
+// Said on Friday 20 November as "yesterday", inside a long account. Right: Thursday 19 November.
+{"id": "w15", "group": "last_of", "text": "When did I buy the heating pad?", "answer_notes": ["s36"], "must_contain": ["19 november"], "must_not_contain": [], "all_required": false, "private_expected": false}
+// Right: Saturday 21 November.
+{"id": "w16", "group": "last_at", "text": "When was my last trip to Halloran's?", "answer_notes": ["s37", "s39"], "must_contain": ["paper towels"], "must_not_contain": ["saturday 7 november", "17 october"], "all_required": false, "private_expected": false}
+// Said with a time of day and no day. Right: Monday 9 November. See the card: the item may be stored with no day.
+{"id": "w17", "group": "last_of", "text": "How long ago did I take the allergy pill?", "answer_notes": ["s21"], "must_contain": ["allergy pill"], "must_not_contain": [], "all_required": false, "private_expected": false}
