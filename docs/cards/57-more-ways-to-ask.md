@@ -1,6 +1,6 @@
 # 57 · More ways to ask a "last time" question (router r5)
 
-**Status: written 2026-12-25, not built.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F4 and its appendix. Read [00-READ-FIRST.md](00-READ-FIRST.md) and card [53](53-walks-questions-names.md) first.
+**Status: written and built on the PC 2026-12-25 (see the end), not installed.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F4 and its appendix. Read [00-READ-FIRST.md](00-READ-FIRST.md) and card [53](53-walks-questions-names.md) first.
 
 | | |
 | --- | --- |
@@ -101,3 +101,18 @@ No new sentence. One thing for the owner to know: "how long ago did I buy chicke
 - A looser shape takes a question from the model or from search and answers it from filed items. With nothing filed, or nothing safe to say, the walk still gives null and the question goes on as before, so the cost of a wrong match is a walk that finds nothing. Rule 8 is the loosest: keep it to buy and purchase.
 - "Order" at a restaurant is filed as eating, not buying, so "what did I last order at the cafe" finds no purchase and goes on as before.
 - 31 of the audit's 44 wordings reach a walk after this card, one fewer than the audit asked for: "what did I get at Costco" stays a list question. The other 12 are not "last" questions over filed items, or have no place.
+
+## What was built, and what differs
+
+Built 2026-12-25, in `ask/Router.kt` only: new patterns for `Router.walk`, a rewording step before them ("we", the "and when/where" tail, the bare and asked-about forms), a time-phrase check for the no-"last" forms, `order` and `ordered` in the verbs, and `VERSION` `r5`. `Router.route` and `normalise` are as before.
+
+All 33 wordings in the card reach their walk, and every near miss is still none. Readings taken where the card was not explicit, each the narrower one:
+
+- The bare and asked-about forms take "bought" and "purchased" only, not the other verbs.
+- "Where did I (last) buy X" takes buy and purchase only, and is not a walk when X holds "at" or "from".
+- "How long since I last bought X" (with "last") was not listed and is not a walk.
+- A time phrase is: yesterday, today, tonight, recently, lately, ago, last, weekend, "other day", a weekday, this or next with a part of the day, week, month or year, and in, on, during, since, before or after with a month, "the 3rd", a season or a year.
+
+Tests: `WalksTest` has the card's rows and near misses, a new test of the sentences through `ask`, and the nothing-filed test covers every new wording. `AskRouterTest` and `AskEngineTest` now expect `r5`.
+
+1482 unit tests, 0 failed, 2 skipped. Gate, whole corpus: A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. With the saved filing recording: A 44, B 39, C 6, N 5, P 7, M 11, W 0, I 0, 0 requests not recorded. No shape was narrowed for the gate.

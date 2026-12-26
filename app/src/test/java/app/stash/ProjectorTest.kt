@@ -331,9 +331,32 @@ class ProjectorTest {
         assertEquals(Direction.LENT, b.whereabouts!!.direction)
         assertEquals("Frank", b.whereabouts!!.personText)
         assertEquals("January fifth", b.whereabouts!!.saidDateText)
-        assertEquals("2026-01-05", b.record.happenedOn)
+        // Card 56: January 5 is 55 days ahead and 310 back, so the note has no day.
+        assertNull(b.record.happenedOn)
         assertNotNull(b.whereabouts!!.personSubjectId)
         assertEquals(SubjectType.PERSON, p.newSubjects.first { it.normName == "frank" }.type)
+    }
+
+    @Test fun aLoanOnAMonthAndDayJustPastKeepsItsDay() {
+        val b = project("I loaned my guitar to Frank on November fifth").bundles.single()
+        assertEquals("November fifth", b.whereabouts!!.saidDateText)
+        assertEquals("2026-11-05", b.record.happenedOn)
+    }
+
+    @Test fun aMonthAndDayStillToComeGivesAFiledItemNoDayButKeepsHisWords() {
+        fun filed(e: DateExpr) = Projector.project(
+            capture("t"), "x",
+            listOf(CheckedRecord(ExtractedRecord(RecordKind.EVENT, "t", "t", whenExpr = e, sure = Confidence.HIGH, now = false))), ctx(),
+        ).bundles.single().record
+
+        val ahead = filed(DateExpr("November 13", month = 11, day = 13))
+        assertNull(ahead.happenedOn)
+        assertNull(ahead.day)
+        assertEquals("November 13", ahead.happenedText)
+        val back = filed(DateExpr("November 9", month = 11, day = 9))
+        assertEquals("2026-11-09", back.happenedOn)
+        assertEquals(LocalDate.of(2026, 11, 9).toEpochDay(), back.day)
+        assertEquals("November 9", back.happenedText)
     }
 
     @Test fun placedSupersedesTheItemsNewestCurrentRecordAndPinsIt() {

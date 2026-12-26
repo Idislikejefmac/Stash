@@ -106,7 +106,7 @@ object Projector {
             }
             (placeSubject ?: atPlaceSubject)?.let { if (r.sure != Confidence.LOW) subjects.giveKinds(it.id, r.placeKinds) }
 
-            val happened = DateResolver.resolveHappened(r.whenExpr, ctx.today)
+            val happened = DateResolver.resolveHappenedInNote(r.whenExpr, ctx.today)
             var supersedes: String? = null
             if ((r.kind == RecordKind.PLACED || r.kind == RecordKind.LOAN) && itemSubject != null) {
                 if (r.kind == RecordKind.LOAN && r.direction == Direction.RETURNED) {

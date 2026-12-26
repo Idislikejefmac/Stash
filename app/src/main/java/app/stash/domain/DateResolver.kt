@@ -6,6 +6,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
 /** When a task is wanted, resolved on the phone from what he said. */
@@ -192,11 +193,26 @@ object DateResolver {
     }
 
     /**
-     * Card 52: the day a past thing is put on, never one to come. As [resolveHappened], and for a loose time the first day
+     * Card 56: [resolveHappened] for a time said in a note. A month and day with no year gives no date when the coming
+     * such date is nearer to [today] than the past one; with a year, none when that date is after [today].
+     */
+    fun resolveHappenedInNote(expr: DateExpr?, today: LocalDate): LocalDate? {
+        val past = resolveHappened(expr, today) ?: return null
+        if (expr == null || expr.named != null || expr.weekday in WEEKDAYS || (expr.n != null && expr.unit != null)) return past
+        // What is left of resolveHappened is a month and day.
+        val month = expr.month ?: return past
+        val day = expr.day ?: return past
+        if (expr.year != null) return past.takeUnless { it.isAfter(today) }
+        val next = dayOfYear(month, day, null, today.plusDays(1), future = true) ?: return past
+        return past.takeUnless { ChronoUnit.DAYS.between(today, next) < ChronoUnit.DAYS.between(it, today) }
+    }
+
+    /**
+     * Card 52: the day a past thing is put on, never one to come. As [resolveHappenedInNote], and for a loose time the first day
      * of what he said: "last week" is that week's Monday, "in March" the 1st, "about three days ago" the first day it
      * could be. Null when it is no past day ("ages ago", "next Friday").
      */
-    fun resolveDay(expr: DateExpr, today: LocalDate): LocalDate? = (looseDay(expr, today) ?: resolveHappened(expr, today))
+    fun resolveDay(expr: DateExpr, today: LocalDate): LocalDate? = (looseDay(expr, today) ?: resolveHappenedInNote(expr, today))
         ?.takeUnless { it.isAfter(today) || expr.which == "next" }
 
     private fun looseDay(e: DateExpr, today: LocalDate): LocalDate? {

@@ -177,10 +177,19 @@ class AskRouterTest {
         assertEquals("where_is", Route.WhereIs("x").name)
         assertEquals("open_tasks_at_place", Route.OpenTasks("costco").name)
         assertEquals("open_tasks", Route.OpenTasks(null).name)
-        assertEquals("r4", Router.VERSION)
+        assertEquals("r5", Router.VERSION)
     }
 
     // ---- question dates
+
+    /** Card 56 changes the date a note gets, not the date a question asks about. */
+    @Test fun aMonthAndDayStillToComeInAQuestionIsLastYears() {
+        val lastYears = LocalDate.of(2025, 11, 13)
+        assertEquals(
+            Route.OnDate(DateRange(lastYears, lastYears), "on november 13"),
+            Router.route("what did I say on November 13", catalog, LocalDate.of(2026, 11, 11)),
+        )
+    }
 
     @Test fun timePhrasesResolveOnThePhone() {
         fun p(s: String) = QuestionDates.parse(s, today)

@@ -1,6 +1,6 @@
 # 56 · A date still to come is not last year
 
-**Status: written 2026-12-25, not built.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F3. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
+**Status: written and built on the PC 2026-12-25 (see the end), not installed.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F3. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 | | |
 | --- | --- |
@@ -65,3 +65,11 @@ None.
 
 - A past thing told with a month and day more than half a year back and no year ("I lent it on January fifth", said in November) loses its date. His words are kept and shown. The alternative, a fixed window ahead (say 60 days), would lose the same example; a year off was judged worse than no date.
 - A coming date more than half a year ahead is still put in the past. Rare, and no worse than today.
+
+## What was built, and what differs
+
+Built 2026-12-25. `DateResolver.resolveHappenedInNote` (`domain/DateResolver.kt`), used by `Projector.project` for `happened` and by `resolveDay`. `resolveHappened` and `QuestionDates.parse` are as before. Nothing differs from the card.
+
+Tests: `DateTest` has a new test with every row of the table, and the `resolveDay` test checks the same rows; `AskRouterTest` has the November 13 question; `ProjectorTest` has the two new tests, and `loanFillsWhereaboutsAndTheSaidDate` now expects no day. `ExtractionLogicTest` needed no change: its `DateExpr("Jan 5")` only goes to JSON and back.
+
+1481 unit tests, 0 failed, 2 skipped. Gate, whole corpus: A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. With the saved filing recording: A 44, B 39, C 6, N 5, P 7, M 11, W 0, I 0, 0 requests not recorded. Both as before.

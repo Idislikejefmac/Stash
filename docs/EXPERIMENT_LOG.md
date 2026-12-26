@@ -1423,3 +1423,10 @@ Tried and rejected, each measured on the filed scorecard:
 - Two things the card did not foresee, both in `Lookups.walk`: a note with a Private item is never quoted whole (only its non-Private item's quote); a to-do pointed out as a newer note had its age written twice.
 - Open, to be measured when real notes are filed: the place alone in unquoted words raises the doubt even when a thing was asked ("I'm at the shop. Got bread", with only the second sentence quoted). If the model often leaves the shop out of its quotes this will be noisy; a narrowing is to ignore the place when an item of that note is already filed there.
 - 1477 tests, 0 failed, 2 skipped (10 added). Both scorecards unchanged; all 171 recorded requests replay.
+
+## 2026-12-25: cards 56 (a date to come) and 57 (more ways to ask)
+
+- **Card 56:** a date said in a note is the nearer of its last and its next occurrence; when the coming one is nearer the item gets no day, instead of the same date a year back (audit F3). Questions keep the old reading (`resolveHappened`), where last year's date is right. One old expectation changed as the card said: "on January fifth", said on 11 November, now gives no day.
+- **Card 57:** router `r5`. All 33 wordings the card lists reach a walk ("we", "some of the", a trailing "and when" or "and where", "the last time I went to", "where did I last buy", "how long ago", ordering, "my last X trip"); every listed near miss still does not. Where the card was not explicit the builder took the narrower reading: the bare and "tell me" forms take only bought and purchased; "how long since I last bought X" is not yet a walk.
+- "How long ago did I buy X" is answered with the day, not a length of time (for the owner to see).
+- 1482 tests, 0 failed, 2 skipped. Both scorecards unchanged (the corpus has no filed purchases to walk, so they show only that nothing else moved); all 171 recorded requests replay.

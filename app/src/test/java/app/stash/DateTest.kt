@@ -39,6 +39,37 @@ class DateResolverTest {
             DateExpr("in 2030", year = 2030), DateExpr("5 May 2030", month = 5, day = 5, year = 2030), DateExpr("x", month = 13), DateExpr("x", day = 45),
             DateExpr("x", year = Int.MAX_VALUE),
         )) assertEquals(no.toString(), null, day(no))
+        // Card 56: a month and day, with and without a year.
+        for ((today, e, want) in monthAndDayInNotes) assertEquals("$today ${e.said}", want, day(e, today))
+    }
+
+    /** Card 56's table: the day the note was made, what he said, and the day the note gets. */
+    private val monthAndDayInNotes: List<Triple<LocalDate, DateExpr, LocalDate?>> by lazy {
+        fun md(said: String, month: Int, day: Int, year: Int? = null) = DateExpr(said, month = month, day = day, year = year)
+        listOf(
+            Triple(wed, md("November 9", 11, 9), d(2026, 11, 9)),
+            Triple(wed, md("November 11", 11, 11), wed),
+            Triple(wed, md("November 13", 11, 13), null),
+            Triple(wed, md("January 5", 1, 5), null),
+            Triple(wed, md("June 1", 6, 1), d(2026, 6, 1)),
+            Triple(d(2026, 12, 28), md("January 3", 1, 3), null),
+            Triple(d(2027, 1, 3), md("December 28", 12, 28), d(2026, 12, 28)),
+            Triple(d(2027, 1, 1), md("December 31", 12, 31), d(2026, 12, 31)),
+            Triple(d(2026, 6, 15), md("December 14", 12, 14), null),
+            Triple(d(2026, 6, 15), md("December 16", 12, 16), d(2025, 12, 16)),
+            Triple(wed, md("June 1 2020", 6, 1, 2020), d(2020, 6, 1)),
+            Triple(wed, md("5 May 2030", 5, 5, 2030), null),
+            Triple(wed, md("February 29", 2, 29), null),
+            Triple(wed, md("February 30", 2, 30), null),
+        )
+    }
+
+    @Test fun aMonthAndDayInANoteGivesNoDateWhenTheComingOneIsNearer() {
+        for ((today, e, want) in monthAndDayInNotes) assertEquals("$today ${e.said}", want, DateResolver.resolveHappenedInNote(e, today))
+        // Everything else is as for a question.
+        assertNull(DateResolver.resolveHappenedInNote(null, wed))
+        for (e in listOf(named("yesterday"), DateExpr("Saturday", weekday = "sat"), DateExpr("3 days ago", n = 3, unit = "day")))
+            assertEquals(e.said, DateResolver.resolveHappened(e, wed), DateResolver.resolveHappenedInNote(e, wed))
     }
 
     @Test fun nothingSaidIsNone() {

@@ -138,6 +138,11 @@ class WalksTest {
             assertFalse(q, repo.traces.get(r.traceId)!!.stepsJson.contains("filed_items"))
         }
         assertEquals("You bought chicken at Costco 2 days ago.", ask("When did I last buy chicken at Costco?").text)
+        for ((q, _) in moreWays()) {
+            val r = ask(q)
+            assertFalse(q, route(r) in listOf("last_at", "last_of", "by_kind"))
+            assertFalse(q, repo.traces.get(r.traceId)!!.stepsJson.contains("filed_items"))
+        }
     }
 
     @Test fun aPlaceOrThingNothingIsFiledForGoesOnAsBefore() = runBlocking {
@@ -517,7 +522,57 @@ class WalksTest {
             "What have I bought at pharmacies" to Walk.ByKind(PlaceAsked.OfKind(NameKind.PHARMACY, "pharmacy"), Act.BOUGHT), "What did I buy at the supermarket" to
                 Walk.ByKind(PlaceAsked.OfKind(NameKind.GROCERY_STORE, "supermarket"), Act.BOUGHT),
         )
-        for ((q, want) in table) assertEquals(q, want, Router.walk(q))
+        for ((q, want) in table + moreWays()) assertEquals(q, want, Router.walk(q))
+    }
+
+    /** Card 57's wordings. */
+    private fun moreWays(): List<Pair<String, Walk>> {
+        val chicken = of("chicken"); val there = of("chicken", "costco"); val costco = at("costco"); val visit = at("costco", Act.VISITED)
+        return listOf(
+            "What were the last things I bought at Costco and when" to costco,
+            "What were some of the last things I bought at Costco and when" to costco,
+            "What were the last few things I got at Costco" to costco,
+            "When did I last buy chicken and where" to chicken,
+            "When was the last time I purchased chicken and where did I get it" to chicken,
+            "What did we buy at Costco last time" to costco,
+            "When did we last buy chicken" to chicken,
+            "When was the last time we went to Costco" to visit,
+            "When were we last at Costco" to visit,
+            "When's the last time I got chicken" to of("chicken", plain = false),
+            "When is the last time I bought chicken" to chicken,
+            "Last time I bought chicken" to chicken,
+            "The last time I bought chicken at Costco" to there,
+            "Tell me the last time I bought chicken" to chicken,
+            "Can you tell me when I last bought chicken" to chicken,
+            "Do you know when I last bought chicken at Costco" to there,
+            "Do you remember what I last bought at Costco" to costco,
+            "Where did I last buy chicken" to chicken,
+            "Where did I buy the chicken" to chicken,
+            "When did I buy chicken" to chicken,
+            "When did I buy chicken at Costco" to there,
+            "How long ago did I buy chicken" to chicken,
+            "How long has it been since I bought chicken" to chicken,
+            "How long since I bought chicken at Costco" to there,
+            "How long ago did I take ibuprofen" to of("ibuprofen", act = Act.TOOK, plain = false),
+            "How long since I was last at Costco" to visit,
+            "What did I get the last time I went to Costco" to costco,
+            "What did I pick up at Costco the last time I was there" to costco,
+            "When did I last order filters" to of("filters", plain = false),
+            "What did I last order from Amazon" to at("amazon"),
+            "When was my last Costco trip" to visit,
+            "When was my last trip to Costco" to visit,
+            "What did I buy on my last Costco run" to costco,
+        )
+    }
+
+    @Test fun moreWaysToAskGiveTheSameSentences() = runBlocking {
+        design()
+        assertEquals("The last purchase you noted at Costco: bin bags, coffee. Saturday 19 December.", ask("What were some of the last things I bought at Costco and when").text)
+        for (q in listOf("When did we last buy chicken", "Where did I buy the chicken")) {
+            assertEquals(q, "The last time you noted buying chicken: Tuesday 15 December: chicken breasts, at Costco.", ask(q).text)
+        }
+        assertEquals("The last time you noted buying syrup: Tuesday 15 December (you said \"yesterday\", on Wednesday 16 December): syrup, maple syrup, at Sprouts and Costco.", ask("How long ago did I buy syrup").text)
+        assertEquals("The last time you noted being at Costco: Saturday 19 December.", ask("When was my last Costco trip").text)
     }
 
     @Test fun nearMisses() {
@@ -525,6 +580,12 @@ class WalksTest {
             "", "Did I store the ladder?", "What is my target weight?", "What do I need at Costco?", "What did I buy at Costco?", "What did I buy at Costco last week?", "What groceries do I need",
             "When did I last change the furnace filter?", "What was my pH last time?", "Where did I last see the drill", "Which drill did I buy", "What did I last say about Costco", "Who was last at Costco",
             "When did I last buy something",
+            // Card 57.
+            "What did I get at Costco", "What did we buy at Costco", "What did I buy yesterday", "What did I buy last Saturday", "What have I bought at Costco this month",
+            "When did I buy chicken last week", "When did I buy chicken at Costco in November", "How often do I buy chicken", "Do we have chicken", "Did I buy chicken at Costco",
+            "Have I bought chicken recently", "What's the last thing I bought", "What was the last thing I ordered", "When did I get home", "When did I have the flu",
+            "When did I take the car in", "Where did I put the chicken", "Where did I get the idea", "How long ago did I call the plumber", "When was my last oil change",
+            "When did we last talk to Sam", "What should I get on my next errand", "What do I need to do while I'm out", "Tell me about Costco",
         )) assertNull(q, Router.walk(q))
     }
 }

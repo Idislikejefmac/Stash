@@ -56,7 +56,7 @@ sealed interface Route {
  */
 object Router {
     /** Stored in every answer trace; bump it when a pattern changes. */
-    const val VERSION = "r4"
+    const val VERSION = "r5"
 
     private const val LEAD = "(?:(?:hey|ok|okay|so|please|um|uh)\\s+)*"
     private const val ART = "(?:(?:my|the|our|a|an)\\s+)?"
@@ -129,33 +129,66 @@ object Router {
         for (v in listOf("get", "got", "pick up", "picked up")) put(v, Act.BOUGHT to false)
         for (v in listOf("eat", "ate", "have", "had", "drink", "drank")) put(v, Act.ATE_OR_DRANK to false)
         for (v in listOf("take", "took")) put(v, Act.TOOK to false)
+        for (v in listOf("order", "ordered")) put(v, Act.BOUGHT to false)
     }
-    private const val DO = "(buy|purchase|get|pick up|eat|have|drink)"
-    private const val DID = "(bought|purchased|got|picked up|ate|had|drank)"
+    private const val DO = "(buy|purchase|get|pick up|eat|have|drink|order)"
+    private const val DID = "(bought|purchased|got|picked up|ate|had|drank|ordered)"
     private const val AT = "(?:at|from)"
+    private const val WAS = "(?:was|is)"
 
     /** What was last bought or eaten at a place: the verb, then the place. */
     private val WHAT_LAST_AT = listOf(
         Regex("^${LEAD}what did i last $DO $AT (.+)$"),
         Regex("^${LEAD}what did i $DO $AT (.+?) (?:the )?last(?: time)?$"),
-        Regex("^${LEAD}what did i $DO (?:the )?last time (?:i was )?(?:at|from|in) (.+)$"),
-        Regex("^${LEAD}what (?:was|were|is|are) the last (?:things?|stuff|items?) (?:that )?i $DID $AT (.+)$"),
+        Regex("^${LEAD}what did i $DO (?:the )?last time (?:(?:i was )?(?:at|from|in)|i went to) (.+)$"),
+        Regex("^${LEAD}what did i $DO $AT (.+?) (?:the )?last time i was there$"),
+        Regex("^${LEAD}what (?:was|were|is|are) (?:some of )?the last (?:few )?(?:things?|stuff|items?) (?:that )?i $DID $AT (.+)$"),
     )
     private val LAST_AT: List<Pair<Regex, Act>> = listOf(
         Regex("^${LEAD}what (?:was|is) (?:my|the) last purchase (?:(?:that )?i made )?$AT (.+)$") to Act.BOUGHT,
-        Regex("^${LEAD}when (?:did i last shop|was the last time (?:that )?i shopped) at (.+)$") to Act.BOUGHT,
-        Regex("^${LEAD}when (?:did i last eat|was the last time (?:that )?i ate) at (.+)$") to Act.ATE_OR_DRANK,
-        Regex("^${LEAD}when (?:was i last|was the last time (?:that )?i was) (?:at|in) (.+)$") to Act.VISITED,
+        Regex("^${LEAD}when (?:did i last shop|$WAS the last time (?:that )?i shopped) at (.+)$") to Act.BOUGHT,
+        Regex("^${LEAD}when (?:did i last eat|$WAS the last time (?:that )?i ate) at (.+)$") to Act.ATE_OR_DRANK,
+        Regex("^${LEAD}when (?:was i last|$WAS the last time (?:that )?i was) (?:at|in) (.+)$") to Act.VISITED,
         Regex("^${LEAD}when did i last (?:go to|visit) (.+)$") to Act.VISITED,
-        Regex("^${LEAD}when was the last time (?:that )?i (?:went to|visited) (.+)$") to Act.VISITED,
+        Regex("^${LEAD}when $WAS the last time (?:that )?i (?:went to|visited) (.+)$") to Act.VISITED,
+        // Card 57: "how long since", and "my last ... trip".
+        Regex("^${LEAD}how long (?:has it been )?since i was (?:last )?at (.+)$") to Act.VISITED,
+        Regex("^${LEAD}when $WAS my last (?:trip to (.+)|(.+?) (?:trip|run|visit))$") to Act.VISITED,
+        Regex("^${LEAD}what did i (?:buy|purchase) on my last (?:trip to (.+)|(.+?) (?:trip|run|visit))$") to Act.BOUGHT,
     )
 
     /** The verb, the thing, and a place when there is one. */
     private val LAST_OF = listOf(
-        Regex("^${LEAD}when did i last (buy|purchase|get|pick up|eat|have|drink|take) (.+?)(?: $AT (.+))?$"),
-        Regex("^${LEAD}when was the last time (?:that )?i (bought|purchased|got|picked up|ate|had|drank|took) (.+?)(?: $AT (.+))?$"),
-        Regex("^${LEAD}when did i (buy|purchase|get|pick up|eat|have|drink|take) (.+?)(?: $AT (.+?))? last(?: time)?$"),
+        Regex("^${LEAD}when did i last (buy|purchase|get|pick up|eat|have|drink|take|order) (.+?)(?: $AT (.+))?$"),
+        Regex("^${LEAD}when $WAS the last time (?:that )?i (bought|purchased|got|picked up|ate|had|drank|took|ordered) (.+?)(?: $AT (.+))?$"),
+        Regex("^${LEAD}when did i (buy|purchase|get|pick up|eat|have|drink|take|order) (.+?)(?: $AT (.+?))? last(?: time)?$"),
+        Regex("^${LEAD}how long ago did i (buy|purchase|get|pick up|eat|have|drink|take|order) (.+?)(?: $AT (.+))?$"),
+        Regex("^${LEAD}how long (?:has it been )?since i (bought|purchased|got|picked up|ate|had|drank|took|ordered) (.+?)(?: $AT (.+))?$"),
     )
+
+    // Card 57: with no "last", for buy and purchase only.
+    private val WHEN_BOUGHT = Regex("^${LEAD}when did i (buy|purchase) (.+?)(?: $AT (.+))?$")
+    private val WHERE_BOUGHT = Regex("^${LEAD}where did i (last )?(buy|purchase) (.+)$")
+    private val A_PLACE_IN_IT = Regex("\\b$AT\\b")
+    private const val MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december"
+    private const val DAYS = "monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+
+    /** A question about one time, not the last one. */
+    private val A_TIME = Regex(
+        "\\b(?:yesterday|today|tonight|recently|lately|ago|last|weekend|other day|$DAYS|(?:this|next) (?:morning|afternoon|evening|week|month|year)|" +
+            "(?:in|on|during|since|before|after) (?:$MONTHS|the \\d+(?:st|nd|rd|th)?|the (?:spring|summer|fall|winter)|\\d{4}))\\b",
+    )
+
+    // Card 57: other ways of saying the same question, rewritten to one the patterns above know.
+    private val WE = listOf(Regex("\\bwere we\\b") to "was i", Regex("\\bwe\\b") to "i")
+    private val TAIL = Regex("\\s+and (?:when|where)\\b.*$")
+    private const val ASKED = "(?:tell me|can you tell me|do you know|do you remember|any idea) "
+    private val REWORDED = listOf(
+        Regex("^$LEAD(?:$ASKED)?(?:the )?last time (?:that )?i (?=(?:bought|purchased) )") to "when was the last time i ",
+        Regex("^$LEAD${ASKED}when i last (?=(?:bought|purchased) )") to "when was the last time i ",
+        Regex("^$LEAD${ASKED}what i last (?:bought|purchased) (?=$AT )") to "what did i last buy ",
+    )
+
     private val ANYTHING = setOf("something", "anything", "things", "stuff")
     private val WHICH_KIND = Regex(
         "^${LEAD}(?:which|what) (.+?)(?: (?:have i been to|did i go to|do i go to|have i noted|have i mentioned|are in my notes))?$",
@@ -167,22 +200,43 @@ object Router {
      * to answer from, the question goes to [route] as before.
      */
     fun walk(question: String): Walk? {
-        val q = normalise(question)
+        val q = reworded(normalise(question))
         for (r in WHAT_LAST_AT) r.matchEntire(q)?.let { m ->
             val place = place(m.groupValues[2]) ?: return null
             return Walk.LastAt(place, VERBS.getValue(m.groupValues[1]).first)
         }
-        for ((r, act) in LAST_AT) r.matchEntire(q)?.let { m -> return place(m.groupValues[1])?.let { Walk.LastAt(it, act) } }
-        for (r in LAST_OF) r.matchEntire(q)?.let { m ->
-            val (act, plain) = VERBS.getValue(m.groupValues[1])
-            val thing = clean(m.groupValues[2].replace(Regex("^(?:some|any|more)\\s+"), "")) ?: return null
-            val at = m.groupValues[3].takeIf { it.isNotBlank() }?.let { place(it) ?: return null }
-            if (thing in ANYTHING) return at?.let { Walk.LastAt(it, act) }
-            return Walk.LastOf(thing, at, act, plain)
+        // "my last trip to X" and "my last X trip" fill one group or the other.
+        for ((r, act) in LAST_AT) r.matchEntire(q)?.let { m -> return place(m.groupValues.drop(1).first { it.isNotEmpty() })?.let { Walk.LastAt(it, act) } }
+        for (r in LAST_OF) r.matchEntire(q)?.let { m -> return lastOf(m.groupValues[1], m.groupValues[2], m.groupValues[3]) }
+        WHEN_BOUGHT.matchEntire(q)?.let { m ->
+            val (verb, thing, at) = m.destructured
+            return if (A_TIME.containsMatchIn(thing) || A_TIME.containsMatchIn(at)) null else lastOf(verb, thing, at)
+        }
+        WHERE_BOUGHT.matchEntire(q)?.let { m ->
+            val (last, verb, thing) = m.destructured
+            // "Where" asks for the place, so one that names a place is another question.
+            return if (A_PLACE_IN_IT.containsMatchIn(thing) || (last.isEmpty() && A_TIME.containsMatchIn(thing))) null else lastOf(verb, thing, "")
         }
         BOUGHT_AT_KIND.matchEntire(q)?.let { m -> return WalkWords.kindAsked(m.groupValues[1])?.let { Walk.ByKind(it, Act.BOUGHT) } }
         WHICH_KIND.matchEntire(q)?.let { m -> return WalkWords.kindAsked(m.groupValues[1])?.let { Walk.ByKind(it, null) } }
         return null
+    }
+
+    private fun reworded(q: String): String {
+        var s = q
+        for ((r, to) in WE) s = s.replace(r, to)
+        s = s.replace(TAIL, "")
+        for ((r, to) in REWORDED) s = r.replaceFirst(s, to)
+        return s
+    }
+
+    /** [at] is empty when no place was said. */
+    private fun lastOf(verb: String, said: String, at: String): Walk? {
+        val (act, plain) = VERBS.getValue(verb)
+        val thing = clean(said.replace(Regex("^(?:some|any|more)\\s+"), "")) ?: return null
+        val place = at.takeIf { it.isNotBlank() }?.let { place(it) ?: return null }
+        if (thing in ANYTHING) return place?.let { Walk.LastAt(it, act) }
+        return Walk.LastOf(thing, place, act, plain)
     }
 
     private fun place(said: String): PlaceAsked? = WalkWords.kindAsked(said) ?: clean(said)?.let(PlaceAsked::Named)
