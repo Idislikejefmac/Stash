@@ -126,7 +126,23 @@ class Walks(
 
         private fun plain(s: String) = s.replace("'", "").replace("\u2019", "")
         private fun key(s: String) = SubjectResolver.normalise(plain(s))
-        private fun keys(s: String) = Searcher.tokens(plain(s)).map(Searcher::pluralStem)
+        private fun keys(s: String) = words(s).map(Searcher::pluralStem)
+        private fun words(s: String) = Searcher.tokens(plain(s))
+        private val ADDS_ES = listOf("ches", "shes", "xes", "zes")
+
+        /**
+         * What one word of a place's name may be another form of. [Searcher.pluralStem] makes "finche" of "finches", the
+         * way speech is written down for "Finch's"; that must stay so for storage and search, so it is put right here.
+         * All the readings are kept, since "blanches" may be Blanch's or Blanche's.
+         */
+        private fun forms(w: String): Set<String> = setOfNotNull(
+            w, Searcher.pluralStem(w), w.dropLast(2).takeIf { w.length > 4 && ADDS_ES.any(w::endsWith) },
+            w.dropLast(1).takeIf { w.endsWith("sss") }, // "Ross's" without its apostrophe
+        )
+
+        /** Whether two names of a place, as words, differ only by a possessive or plural ending: "Finch's", "finches", "Finch". */
+        private fun sameName(a: List<String>, b: List<String>) =
+            a.size == b.size && a.indices.all { i -> a[i] == b[i] || forms(a[i]).any(forms(b[i])::contains) }
         private fun stems(s: String) = Searcher.tokens(plain(SubjectResolver.displayName(s))).map(Searcher::stem).toSet()
 
         /** One letter more, less or other, after the same first letter ("Cosco", "Costco"). */
@@ -164,19 +180,22 @@ class Walks(
 
     /**
      * [ids] are the names meant, [alike] others that are nearly spelled or sound the same: never counted as the place,
-     * only pointed out. [tookAs] is set when no name is spelled as asked and just one is like it.
+     * only pointed out. [tookAs] is set when no name is spelled as asked and just one is like it. [spellings] are the
+     * words of each name as written.
      */
     private class Places(val ids: Set<String>, val alike: Set<String>, val shown: String?, val tookAs: String?, val ofKind: PlaceAsked.OfKind?, val spellings: List<List<String>>)
 
     private fun places(asked: PlaceAsked): Places? {
         val all = names.filter { it.isPlace }
         val want = key(asked.said).takeIf { it.isNotEmpty() } ?: return null
-        val exact = all.filter { n -> n.spellings.any { key(it) == want } }.map { it.rootId }.toSet()
+        val said = words(SubjectResolver.displayName(asked.said))
+        val exact = all.filter { n -> n.spellings.any { sameName(words(SubjectResolver.displayName(it)), said) } }.map { it.rootId }.toSet()
         fun made(roots: Set<String>, alike: Set<String>, tookAs: String?, kind: PlaceAsked.OfKind?): Places {
-            val mine = all.filter { it.rootId in roots }
+            // The name spelled as asked comes first: it is the one shown.
+            val mine = all.filter { it.rootId in roots }.sortedByDescending { n -> n.spellings.any { key(it) == want } }
             return Places(
                 mine.map { it.id }.toSet(), all.filter { it.rootId in alike }.map { it.id }.toSet(), mine.firstOrNull()?.name.takeIf { kind == null }, tookAs, kind,
-                (mine.flatMap { it.spellings } + listOfNotNull(kind?.said)).map(::keys).filter { it.isNotEmpty() }.distinct(),
+                (mine.flatMap { it.spellings } + listOfNotNull(kind?.said)).map(::words).filter { it.isNotEmpty() }.distinct(),
             )
         }
         if (asked is PlaceAsked.OfKind) {
@@ -254,10 +273,10 @@ class Walks(
     /** Whether one of [texts] says a place's name. One made of ordinary words ("target") only after "at", "from" and the like. */
     private fun says(texts: List<String>, name: List<String>): Boolean {
         if (name.isEmpty()) return false
-        val ordinary = name.all(CommonWords::has)
-        return texts.map(::keys).any { have ->
+        val ordinary = name.all { CommonWords.has(Searcher.pluralStem(it)) }
+        return texts.map(::words).any { have ->
             have.windowed(name.size).withIndex().any { (i, w) ->
-                w == name && (!ordinary || have.take(i).dropLastWhile { it == "the" || it == "a" }.lastOrNull() in BEFORE_A_PLACE)
+                sameName(w, name) && (!ordinary || have.take(i).dropLastWhile { it == "the" || it == "a" }.lastOrNull() in BEFORE_A_PLACE)
             }
         }
     }
@@ -341,7 +360,7 @@ class Walks(
 
     /** The place of a kind that a note says, or that it is known to be at ([at]). */
     private fun placeSaid(p: Places, at: String? = null, says: (List<String>) -> Boolean): String =
-        names.firstOrNull { n -> n.id in p.ids && (n.id == at || n.spellings.any { says(keys(it)) }) }?.name ?: p.ofKind?.let { WalkWords.one(it.said) }.orEmpty()
+        names.firstOrNull { n -> n.id in p.ids && (n.id == at || n.spellings.any { says(words(it)) }) }?.name ?: p.ofKind?.let { WalkWords.one(it.said) }.orEmpty()
 
     /**
      * An item that would have been the answer, or a newer one, but was corrected by a note that names no place ("No, it

@@ -3,12 +3,17 @@ package app.stash
 import app.stash.ask.AskEngine
 import app.stash.ask.AskLoop
 import app.stash.ask.AskResult
+import app.stash.ask.Filed
 import app.stash.ask.Lookups
 import app.stash.ask.LoopOutcome
+import app.stash.ask.NameRow
+import app.stash.ask.NoteRow
 import app.stash.ask.PlaceAsked
 import app.stash.ask.Router
 import app.stash.ask.Walk
+import app.stash.ask.WalkFound
 import app.stash.ask.WalkWords
+import app.stash.ask.Walks
 import app.stash.data.*
 import app.stash.domain.Attention
 import app.stash.domain.NameKind
@@ -464,6 +469,61 @@ class WalksTest {
         val r = ask(lastAtCostco)
         assertTrue(r.text, r.text.endsWith("rope. Thursday 10 December."))
         assertEquals("A newer note also mentions Cosco: \"Got tape at Cosco\" \u00b7 8 days ago", r.extras.single().text)
+    }
+
+    /** A shop's name as it is written, heard as a plural, or bare. "Finch" is also an ordinary word (a bird). */
+    private val finch = listOf("Finch's", "Finch\u2019s", "Finches", "finches", "Finchs", "Finch")
+
+    @Test fun aPossessiveAPluralAndABareNameAreOnePlace() = runBlocking {
+        note("Picked up salmon at Finch's", 10, "Finch's", listOf("salmon"))
+        note("We ran over to finches after lunch and got limes", 18, "finches", listOf("limes"))
+        for (p in finch) {
+            val r = ask("What did I get the last time I went to $p?")
+            assertTrue("$p: ${r.text}", Regex("The last purchase you noted at (Finch's|finches): limes\\. Friday 18 December\\.").matches(r.text))
+            assertTrue(p, r.extras.isEmpty())
+        }
+        assertEquals("The last purchase you noted at Finch's: limes. Friday 18 December.", ask("What did I last buy at Finch's?").text)
+        assertEquals("The last time you noted buying salmon at Finch's: Thursday 10 December: salmon.", ask("When did I last buy salmon at Finch's?").text)
+    }
+
+    @Test fun eachFormStoredIsFoundByEachFormAsked() {
+        for (stored in finch + listOf("Max's", "Maxes", "Ross's", "Ross", "Marsh's Market", "Marshes Market")) {
+            val asked = when { stored.startsWith("Ma") && stored.endsWith("Market") -> listOf("Marsh's Market", "Marshes Market", "Marsh Market")
+                stored.startsWith("Max") -> listOf("Max's", "Maxes", "Max"); stored.startsWith("Ross") -> listOf("Ross's", "Rosses", "Ross"); else -> finch }
+            for (p in asked) assertTrue("$stored asked as $p", oneNote(stored, p, "Got rope") is WalkFound.Last && (oneNote(stored, p, "Got rope") as WalkFound.Last).tookAs == null)
+        }
+    }
+
+    @Test fun aNewerNoteThatSaysThePlaceInAnotherFormIsPointedOut() = runBlocking {
+        for (stored in finch) for (said in finch) {
+            val found = oneNote(stored, "Finch's", "Got rope", "Quiet day. We went to $said and it was busy") as WalkFound.Last
+            assertEquals("$stored, said as $said", 1, found.doubts.size)
+        }
+    }
+
+    @Test fun otherNamesStayOtherPlaces() = runBlocking {
+        for ((stored, asked) in listOf("Finley's" to "Finch's", "Finch's" to "Finley's", "Finch Lane Market" to "Finch's", "Finches" to "Finch Lane Market", "Prince's" to "Princess", "Birch's" to "Finches")) {
+            assertNull("$stored asked as $asked", oneNote(stored, asked, "Got rope"))
+        }
+        // The birds, not the shop: an ordinary word is a place only after "at", "to" and the like.
+        for (said in listOf("Watched the finches on the feeder", "Two finches again today", "We went to Finley's")) {
+            val found = oneNote("Finch's", "Finch's", "Got rope", said) as WalkFound.Last
+            assertTrue(said, found.doubts.isEmpty())
+            assertEquals("Finch's", found.place)
+        }
+    }
+
+    /** One purchase filed at [stored], then a newer note no model has filed; [asked] is what the question calls the place. */
+    private fun oneNote(stored: String, asked: String, text: String, newer: String? = null): WalkFound? {
+        val today = LocalDate.of(2026, 12, 20)
+        fun row(id: String, words: String, day: Int, filed: Filed?) = NoteRow(
+            recordId = id, captureId = "c$id", kind = RecordKind.EVENT, title = words, quote = words, captureText = words,
+            capturedAt = Instant.parse("2026-12-%02dT12:00:00Z".format(day)).toEpochMilli(), filed = filed,
+        )
+        val rows = listOfNotNull(
+            row("a", text, 10, Filed(true, Act.BOUGHT, LocalDate.of(2026, 12, 10).toEpochDay(), placeId = "p")), newer?.let { row("b", it, 18, null) },
+        )
+        return Walks(rows, listOf(NameRow("p", "p", true, stored, listOf(stored), emptyList())), emptyList(), today, ZoneOffset.UTC).run(Router.walk("What did I last buy at $asked?")!!)
     }
 
     // ---------------------------------------------------------------- kinds
