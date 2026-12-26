@@ -347,7 +347,7 @@ From the design audit and the cards written that night (50, 52b, 53c, 55 to 62).
 | 8 | Card 58: the real model sorts the 45 invented spoken-style notes, to compare with the hand-written stand-in | About 3 cents | Yes, with 9 |
 | 9 | Card 52b: change the model's sorting instruction (long shopping lists kept whole, dates that belong to something else, "reminder to ...", "next errand"), with two runs on invented notes | About 16 cents | Yes, done last |
 | 10 | Card 59, errands: its wording ("While you're out:", "At Halloran's:", "Stash stops showing this on ...", "Keep"), switched on from the start | Free | Yes |
-| 11 | Card 62: when you say where you are in one note and within the hour say what you got without naming the shop, may Stash give that shop as a fact, adding "You named Halloran's 12 minutes earlier, in another note."? | Free | Yes |
+| 11 | Card 62: when you say where you are in one note and within the hour say what you got without naming the shop, may Stash give that shop as a fact, adding "You named Halloran's 12 minutes earlier, in another note."? Built switched off; one guard is added before it is turned on (an earlier note about another day must not count) | Free | Yes |
 | 12 | Card 53c, the Names screen: its wording (the kind names, "Same as...", "Separate", "2 names look alike. Check"); names are joined only when you say so | Free | Yes |
 | 13 | Card 61: when Stash cannot tell what kind of question you asked, may it send the question alone, with none of your notes, to the model to be read, and then answer from your notes on the phone? | About a fifteenth of a cent a question | Yes |
 | 14 | Card 61's measurement, if 13 is yes: about 70 invented questions sent once | About 3 cents | Yes |
