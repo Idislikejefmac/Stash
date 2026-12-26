@@ -70,7 +70,21 @@ data class Filed(
     val replaces: String? = null,
     /** The record this one would correct, once he answers. */
     val mayCorrect: String? = null,
+    /**
+     * Card 62, for a place carried from an earlier note: how long before he made that note, and its record. Both null when
+     * that record no longer says the place.
+     */
+    val placeEarlierMs: Long? = null,
+    val placeEarlierRecord: String? = null,
 )
+
+/** Card 62. */
+object WalkRules {
+    /** Whether a place he said in a note just before counts as said. False until the owner says yes; this line is all there is to change. */
+    const val EARLIER_PLACE_LEADS = false
+
+    const val SAID_EARLIER_MS = 60 * 60_000L
+}
 
 /** A place or thing name. [rootId] is the name it was merged into, or itself; [name] and [kinds] are that one's. */
 data class NameRow(val id: String, val rootId: String, val isPlace: Boolean, val name: String, val spellings: List<String>, val kinds: List<NameKind>)
@@ -78,6 +92,8 @@ data class NameRow(val id: String, val rootId: String, val isPlace: Boolean, val
 /** One filed item an answer rests on. [day] is null when he gave no single day ([whenSaid] is then his words). */
 data class Walked(
     val row: NoteRow, val day: LocalDate?, val saidOn: LocalDate, val whenSaid: String?, val place: String?, val things: List<String>,
+    /** Card 62: the note in which he said [place], when it was not this one. */
+    val placeEarlier: NoteRow? = null,
 )
 
 /** Why a note may change the answer above it. */
@@ -105,6 +121,7 @@ sealed interface WalkFound {
  * [tasks] (Private ones are already left out); a record another one replaces is still there, marked.
  *
  * A record heads an answer only when the model filed it and was sure, he named the place himself, and it has a day.
+ * With [earlierPlaceLeads] a place he named in a note just before counts too (card 62).
  * Every other note that could be a later one is given as a [DoubtNote]. Null: nothing to walk, or no safe answer.
  */
 class Walks(
@@ -113,6 +130,7 @@ class Walks(
     private val tasks: List<TaskItem>,
     private val today: LocalDate,
     private val zone: ZoneId,
+    private val earlierPlaceLeads: Boolean = WalkRules.EARLIER_PLACE_LEADS,
 ) {
     companion object {
         const val MAX_DOUBTS = 3
@@ -151,6 +169,15 @@ class Walks(
     private val byCapture by lazy { rows.groupBy { it.captureId } }
     private val unquoted = mutableMapOf<String, List<String>>()
     private val NoteRow.f: Filed get() = filed ?: Filed(byFiler = false)
+
+    /** Card 62: the note of the same day, at most an hour before [r], in which he said the place [r] is filed at. */
+    private fun saidEarlier(r: NoteRow): NoteRow? {
+        if (!earlierPlaceLeads || r.f.placeEarlierMs !in 0..WalkRules.SAID_EARLIER_MS) return null
+        return byRecord[r.f.placeEarlierRecord]?.takeIf { saidOn(r, it.capturedAt) == saidOn(r) }
+    }
+
+    /** The place is only a guess: he did not say it, there or just before. */
+    private fun placeUnsaid(r: NoteRow) = r.f.placeGuessed && saidEarlier(r) == null
 
     fun run(walk: Walk): WalkFound? {
         return when (walk) {
@@ -227,7 +254,7 @@ class Walks(
         fun placeNotKnown(r: NoteRow) = place?.ofKind != null && r.f.placeId?.let { byId[it] }?.kinds?.isEmpty() == true
 
         /** May stand as the answer. A guessed place does not matter when no place was asked about: it is then not shown. */
-        fun firm(r: NoteRow) = r.f.byFiler && r.f.sure && matches(r) && day(r) != null && !(place != null && r.f.placeGuessed)
+        fun firm(r: NoteRow) = r.f.byFiler && r.f.sure && matches(r) && day(r) != null && !(place != null && placeUnsaid(r))
 
         fun namesPlace(r: NoteRow) = place != null && (r.f.placeId in place.ids || r.f.placeId in place.alike || place.spellings.any { says(r, it) })
         fun namesThing(r: NoteRow) = thing != null && (of(r) || r.f.things.any { it in broader } || saysThing(text(r)))
@@ -290,8 +317,9 @@ class Walks(
 
     // ---- days
 
-    private fun saidOn(r: NoteRow): LocalDate =
-        Instant.ofEpochMilli(r.capturedAt).atZone(r.zone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: zone).toLocalDate()
+    /** The day of [r]'s note, or of another moment, in that note's zone. */
+    private fun saidOn(r: NoteRow, at: Long = r.capturedAt): LocalDate =
+        Instant.ofEpochMilli(at).atZone(r.zone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: zone).toLocalDate()
 
     /** Null for no day, and for one that cannot be right. */
     private fun day(r: NoteRow): LocalDate? = r.f.day?.takeIf { it in EARLIEST..maxOf(today, saidOn(r)).toEpochDay() }?.let(LocalDate::ofEpochDay)
@@ -300,7 +328,7 @@ class Walks(
     private fun loose(r: NoteRow) = r.f.whenSaid != null && r.happenedOn != day(r)?.toString()
 
     private fun walked(r: NoteRow, things: List<String>) = Walked(
-        r, day(r).takeUnless { loose(r) }, saidOn(r), r.f.whenSaid, r.f.placeId?.let { byId[it]?.name }.takeUnless { r.f.placeGuessed }, things,
+        r, day(r).takeUnless { loose(r) }, saidOn(r), r.f.whenSaid, r.f.placeId?.let { byId[it]?.name }.takeUnless { placeUnsaid(r) }, things, saidEarlier(r),
     )
 
     private val newestFirst = compareByDescending<NoteRow> { day(it) ?: LocalDate.MIN }.thenByDescending { it.capturedAt }
@@ -322,7 +350,8 @@ class Walks(
         val doubts = mutableListOf<DoubtNote>()
         for (r in live) if (r.captureId !in captures && newer(r)) doubt(a, r)?.let { doubts += it }
         doubts += corrections(a, newest) ?: return null
-        val headIds = heads.mapNotNull { it.recordId }.toSet()
+        // What may correct the note a head's place comes from may correct the answer (card 62).
+        val headIds = heads.flatMap { listOfNotNull(it.recordId, saidEarlier(it)?.recordId) }.toSet()
         live.filter { it.f.mayCorrect in headIds }.forEach { doubts += DoubtNote(it, Doubt.CORRECTS, "") }
         val shown = chosen(doubts)
         val unsorted = if (a.place?.ofKind == null) 0
@@ -350,7 +379,7 @@ class Walks(
             a.thingUnquoted(r) -> DoubtNote(r, Doubt.MENTIONS, "it", whole = true)
             r.kind == RecordKind.TASK -> null
             a.matches(r) -> when {
-                a.place != null && f.placeGuessed -> DoubtNote(r, Doubt.GUESSED_PLACE, place)
+                a.place != null && placeUnsaid(r) -> DoubtNote(r, Doubt.GUESSED_PLACE, place)
                 day(r) == null || loose(r) -> DoubtNote(r, Doubt.NO_DAY, "")
                 else -> DoubtNote(r, Doubt.MENTIONS, about(a.thing == null))
             }
@@ -399,7 +428,7 @@ class Walks(
             if (r.f.byFiler && (a.placeUnquotedCounts(r) || a.thingUnquoted(r))) return null
             if (!a.namesThing(r) || (r.kind == RecordKind.TASK && r.f.byFiler)) continue
             when {
-                r.f.byFiler && r.f.sure && a.matches(r) && r.f.placeGuessed -> doubts += DoubtNote(r, Doubt.GUESSED_PLACE, byId[r.f.placeId]?.name.orEmpty())
+                r.f.byFiler && r.f.sure && a.matches(r) && placeUnsaid(r) -> doubts += DoubtNote(r, Doubt.GUESSED_PLACE, byId[r.f.placeId]?.name.orEmpty())
                 r.f.byFiler && a.done(r) && r.f.placeId == null && !a.namesPlace(r) -> doubts += DoubtNote(r, Doubt.NO_PLACE, "")
                 !r.f.byFiler || a.namesPlace(r) || a.placeNotKnown(r) -> return null
             }

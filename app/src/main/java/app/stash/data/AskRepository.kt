@@ -8,6 +8,7 @@ import app.stash.domain.NameKind
 import app.stash.domain.ReadingCatalog
 import app.stash.domain.ReadingFact
 import app.stash.domain.ReadingSession
+import app.stash.domain.RecordKind
 import app.stash.domain.SearchDocs
 
 /**
@@ -52,6 +53,14 @@ class AskRepository(
         // A live record that another live record supersedes is history.
         val superseded = captures.flatMap { c -> c.records }.filter { it.record.deletedAt == null }
             .mapNotNull { it.record.supersedesRecordId }.toSet()
+        val byRecord = captures.flatMap { c -> c.records.filter { it.record.deletedAt == null }.map { it.record.id to (c.capture to it) } }.toMap()
+        // Card 62: the capture and record a carried place comes from, while that record is still current, not Private and says the place.
+        fun placeSource(rec: RecordEntity): Pair<CaptureEntity, RecordEntity>? {
+            if (rec.placeFrom != PlaceFrom.EARLIER_NOTE || rec.linkKind != LinkKind.ADDS_TO || rec.placeSubjectId == null) return null
+            val (cap, from) = byRecord[rec.linkRecordId] ?: return null
+            val said = from.record.kind != RecordKind.TASK && from.record.placeSubjectId == rec.placeSubjectId && from.record.placeFrom?.guessed != true
+            return (cap to from.record).takeIf { said && from.record.id !in superseded && !cap.sensitive && !rule.names(from) }
+        }
         val things = db.recordThings().all().groupBy({ it.recordId }, { it.subjectId })
         val out = mutableListOf<Pair<NoteRow, Boolean>>()
         for (c in captures) {
@@ -73,6 +82,7 @@ class AskRepository(
                 val person = w?.personSubjectId?.let { subjects[it] }
                 val place = rec.placeSubjectId?.let { subjects[it] }
                 val private = cap.sensitive || rule.names(r)
+                val earlier = placeSource(rec)
                 out += NoteRow(
                     recordId = rec.id, captureId = cap.id, kind = rec.kind, title = rec.title, quote = rec.quote,
                     captureText = cap.text, capturedAt = cap.createdAt,
@@ -90,6 +100,7 @@ class AskRepository(
                         placeId = rec.placeSubjectId, placeGuessed = rec.placeFrom?.guessed == true, things = things[rec.id].orEmpty(),
                         replaces = rec.supersedesRecordId,
                         mayCorrect = rec.linkRecordId.takeIf { rec.linkKind == LinkKind.CORRECTS && (rec.linkState == null || rec.linkState == LinkState.ASKED) },
+                        placeEarlierMs = earlier?.let { cap.createdAt - it.first.createdAt }, placeEarlierRecord = earlier?.second?.id,
                     ),
                     otherWords = SearchDocs.jsonList(rec.otherWords),
                 ) to private

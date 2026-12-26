@@ -22,7 +22,6 @@ object WalkWords {
         return date(day, today) + if (said != null && day != w.saidOn) " ($said)" else ""
     }
 
-    private fun source(w: Walked, age: (NoteRow) -> String) = source(w.row, age)
     private fun source(r: NoteRow, age: (NoteRow) -> String) =
         SourceNote(r.recordId ?: r.captureId, r.captureId, r.title, r.quote.ifBlank { r.captureText }, age(r))
 
@@ -39,6 +38,23 @@ object WalkWords {
     }
 
     private fun extra(lead: String, s: SourceNote) = ExtraLine("$lead ${AnswerWriter.quoted(s)} \u00b7 ${s.age}", s)
+
+    /** Card 62: which note of [l] names each place, for the newest item there that does not. Nothing when every item says its own. */
+    private fun earlier(l: List<Walked>): String = l.filter { it.placeEarlier != null }.distinctBy { it.place }.joinToString("") { " " + earlier(it) }
+
+    // OWNER REVIEW (card 62)
+    private fun earlier(w: Walked): String {
+        val ago = when (val minutes = Math.round((w.row.capturedAt - w.placeEarlier!!.capturedAt) / 60_000.0)) {
+            0L -> "just before"
+            1L -> "1 minute earlier"
+            else -> "$minutes minutes earlier"
+        }
+        return "You named ${w.place} $ago, in another note."
+    }
+
+    /** The items as notes, then the notes their places come from (card 62), each once. */
+    private fun sources(l: List<Walked>, age: (NoteRow) -> String) =
+        (l.map { it.row } + l.mapNotNull { it.placeEarlier }).distinctBy { it.recordId ?: it.captureId }.map { source(it, age) }
 
     /** "a grocery store", "an electronics store". */
     fun one(kind: String) = (if (kind.first() in "aeiou") "an " else "a ") + kind
@@ -63,15 +79,16 @@ object WalkWords {
             val counted = if (found.counted.isEmpty()) "" else " Counted as ${plural(kindSaid(walk))}: ${found.counted.joinToString(", ")}."
             val lead = took(placeOf(walk), found.tookAs) + if (found.doubts.any { it.strong }) "$MAY_CHANGE " else ""
             Answer(
-                lead + claim(walk, found, today) + counted + sorted(found.unsorted, newer = true),
-                found.heads.map { source(it, age) }, found.doubts.map { extra(doubt(it), source(it, age)) }, usedBy(found.counted),
+                lead + claim(walk, found, today) + earlier(found.heads) + counted + sorted(found.unsorted, newer = true),
+                sources(found.heads, age), found.doubts.map { extra(doubt(it), source(it, age)) }, usedBy(found.counted),
                 counted = counted.isNotEmpty(),
             )
         }
         is WalkFound.None -> {
             walk as Walk.LastOf
             val extras = found.doubts.map { extra(doubt(it), source(it, age)) } +
-                extra("The last purchase you noted at ${found.other.place ?: found.place}:", source(found.other, age)) +
+                extra("The last purchase you noted at ${found.other.place ?: found.place}:", source(found.other.row, age)) +
+                listOfNotNull(found.other.placeEarlier?.let { extra(earlier(found.other), source(it, age)) }) +
                 found.todos.map { extra("On your list:", SourceNote(it.record.id, it.capture.id, it.record.title, it.record.quote, "")) }
             Answer("${took(walk.place, found.tookAs)}No note says you bought ${walk.thing} at ${found.place}.", emptyList(), extras)
         }
@@ -83,7 +100,8 @@ object WalkWords {
             else "Purchases you noted at $kinds. " + found.groups.joinToString("; ") { (n, l) ->
                 "$n: " + l.joinToString(", ") { w -> if (w.things.isEmpty()) day(w, today) else "${w.things.joinToString(", ")} (${day(w, today)})" }
             } + "."
-            Answer(body + more + sorted(found.unsorted, newer = false), found.groups.flatMap { it.second }.map { source(it, age) })
+            val items = found.groups.flatMap { it.second }
+            Answer(body + more + earlier(items) + sorted(found.unsorted, newer = false), sources(items, age))
         }
     }
 

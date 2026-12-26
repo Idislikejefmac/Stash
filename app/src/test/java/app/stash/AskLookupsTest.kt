@@ -3,6 +3,9 @@ package app.stash
 import app.stash.ask.DateRange
 import app.stash.ask.Lookups
 import app.stash.data.Direction
+import app.stash.data.LinkKind
+import app.stash.data.PlaceFrom
+import app.stash.data.RecordEntity
 import app.stash.data.Repository
 import app.stash.data.StashDatabase
 import app.stash.data.SubjectType
@@ -57,6 +60,51 @@ class AskLookupsTest {
         assertEquals(both, at(eight.id))
         assertTrue(names.separate(eight.id))
         assertEquals("garden eight" to setOf("Get pears at garden eight"), at(eight.id))
+    }
+
+    // ---- card 62: where a carried place comes from
+
+    @Test fun aCarriedPlaceKnowsTheNoteThatSaysItWhileThatNoteStillDoes() = runBlocking {
+        val shop = seed.subject("Dunmore's", SubjectType.PLACE)
+        val other = seed.subject("Ace", SubjectType.PLACE)
+        val hidden = seed.subject("the clinic", SubjectType.PLACE, sensitive = true)
+        val minute = 1.0 / (24 * 60)
+        suspend fun put(id: String, change: (RecordEntity) -> RecordEntity) = db.records().update(change(db.records().get(id)!!))
+        suspend fun fields(id: String) = repo.ask.notes(includeSensitive = false).single { it.recordId == id }.filed!!.let { it.placeEarlierMs to it.placeEarlierRecord }
+        val first = seed.note("I'm at Dunmore's", RecordKind.EVENT, daysAgo = 20 * minute)
+        val then = seed.note("And a new blade", RecordKind.EVENT, daysAgo = 8 * minute)
+        put(first.recordId) { it.copy(placeSubjectId = shop.id) }
+        val said = db.records().get(first.recordId)!!
+        val carried = db.records().get(then.recordId)!!.copy(placeSubjectId = shop.id, placeFrom = PlaceFrom.EARLIER_NOTE, linkKind = LinkKind.ADDS_TO, linkRecordId = first.recordId)
+        db.records().update(carried)
+        val known = 12 * 60_000L to first.recordId
+        val none = null to null
+        assertEquals(known, fields(then.recordId))
+        assertEquals("the note that says it", none, fields(first.recordId))
+        // How he said the place there.
+        for (from in PlaceFrom.entries) {
+            put(first.recordId) { it.copy(placeFrom = from) }
+            assertEquals(from.name, if (from == PlaceFrom.CORRECTED || from == PlaceFrom.OWNER) known else none, fields(then.recordId))
+        }
+        for ((why, change) in listOf<Pair<String, RecordEntity>>("another place" to said.copy(placeSubjectId = other.id), "no place" to said.copy(placeSubjectId = null), "a to-do" to said.copy(kind = RecordKind.TASK), "removed" to said.copy(deletedAt = 1))) {
+            db.records().update(change); assertEquals(why, none, fields(then.recordId))
+        }
+        db.records().update(said)
+        // The carrying record itself.
+        for (from in listOf(null, PlaceFrom.NEARBY, PlaceFrom.CORRECTED, PlaceFrom.OWNER)) {
+            db.records().update(carried.copy(placeFrom = from)); assertEquals("$from", none, fields(then.recordId))
+        }
+        db.records().update(carried.copy(linkRecordId = null)); assertEquals(none, fields(then.recordId))
+        db.records().update(carried); assertEquals(known, fields(then.recordId))
+        // Private, by the note or by a name in it.
+        val note = db.captures().get(first.captureId)!!
+        db.captures().update(note.copy(sensitive = true)); assertEquals("Private", none, fields(then.recordId))
+        db.captures().update(note); put(first.recordId) { it.copy(subjectId = hidden.id) }; assertEquals("names a Private place", none, fields(then.recordId))
+        db.records().update(said); assertEquals(known, fields(then.recordId))
+        val fix = seed.note("No, that was Ace", RecordKind.EVENT, supersedes = first.recordId)
+        assertEquals("replaced", none, fields(then.recordId))
+        repo.captures.purge(fix.captureId); assertEquals(known, fields(then.recordId))
+        repo.captures.softDelete(first.captureId); assertEquals("deleted", none, fields(then.recordId))
     }
 
     // ---- searchNotes

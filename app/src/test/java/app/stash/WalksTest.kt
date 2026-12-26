@@ -12,6 +12,7 @@ import app.stash.ask.PlaceAsked
 import app.stash.ask.Router
 import app.stash.ask.Walk
 import app.stash.ask.WalkFound
+import app.stash.ask.WalkRules
 import app.stash.ask.WalkWords
 import app.stash.ask.Walks
 import app.stash.data.*
@@ -53,10 +54,10 @@ class WalksTest {
     /** A note made on [on] (December 2026, or [month]) at [hour], filed as given; `filed = false` leaves it as the phone's rules would. */
     private suspend fun note(
         text: String, on: Int, place: String? = null, things: List<String> = emptyList(), act: Act? = Act.BOUGHT, filed: Boolean = true, kind: RecordKind = RecordKind.EVENT,
-        hour: Int = 12, private: Boolean = false, month: Int = 12, change: (RecordEntity) -> RecordEntity = { it },
+        hour: Int = 12, private: Boolean = false, month: Int = 12, minute: Int = 0, change: (RecordEntity) -> RecordEntity = { it },
     ): String {
         val id = "r${++n}"
-        val at = Instant.parse("2026-%02d-%02dT%02d:00:00Z".format(month, on, hour)).toEpochMilli()
+        val at = Instant.parse("2026-%02d-%02dT%02d:%02d:00Z".format(month, on, hour, minute)).toEpochMilli()
         val c = repo.captures.insertCapture(text, text, createdAt = at, zone = "UTC", sensitive = private)
         val placeId = place?.let { name(it, SubjectType.PLACE) }
         val r = RecordEntity(id, c.id, "", 0, kind, text, text, createdAt = at, updatedAt = at, placeSubjectId = placeId.takeIf { kind != RecordKind.TASK }).let {
@@ -80,9 +81,10 @@ class WalksTest {
         override suspend fun answer(question: String): LoopOutcome { asked++; return LoopOutcome.NoNote(emptyList(), emptyList(), "a") }
     }
 
-    private suspend fun ask(q: String, loop: AskLoop? = null): AskResult {
+    /** [earlier]: card 62's rule, off as in the app or on. */
+    private suspend fun ask(q: String, loop: AskLoop? = null, earlier: Boolean = false): AskResult {
         clock.t = asOf
-        return AskEngine(Lookups(repo.ask, clock::now, { ZoneOffset.UTC }), repo.traces, clock::now, { ZoneOffset.UTC }, "test", loop).ask(q)
+        return AskEngine(Lookups(repo.ask, clock::now, { ZoneOffset.UTC }).also { it.earlierPlaceLeads = earlier }, repo.traces, clock::now, { ZoneOffset.UTC }, "test", loop).ask(q)
     }
 
     private suspend fun route(r: AskResult) = repo.traces.get(r.traceId)!!.routeName
@@ -597,6 +599,147 @@ class WalksTest {
         val r = ask("How long ago did I take the allergy pill?")
         assertEquals("The last time you noted taking allergy pill: Wednesday 11 November: allergy pill.", r.text)
         assertTrue(r.extras.toString(), r.extras.isEmpty()); assertFalse("you said" in r.text)
+    }
+
+    // ---------------------------------------------------------------- card 62: a place he said minutes before
+
+    private val lastAtDunmores = "What did I last buy at Dunmore's?"
+
+    /** A note that names no place, linked by the filer to [to], whose place it was given. */
+    private suspend fun more(text: String, on: Int, to: String, things: List<String>, hour: Int = 12, minute: Int = 12, place: String = "Dunmore's", change: (RecordEntity) -> RecordEntity = { it }) =
+        note(text, on, place, things, hour = hour, minute = minute) { change(it.copy(placeFrom = PlaceFrom.EARLIER_NOTE, linkKind = LinkKind.ADDS_TO, linkRecordId = to)) }
+
+    private suspend fun both(q: String) = ask(q) to ask(q, earlier = true)
+
+    private suspend fun screws(minute: Int = 0) = note("I'm at Dunmore's getting wood screws", 19, "Dunmore's", listOf("wood screws"), minute = minute)
+    private val bladeText = "And a new blade for the hacksaw"
+    private val probably = "Probably at Dunmore's (you did not name the place): \"$bladeText\" \u00b7 yesterday"
+
+    @Test fun whatHeAddsMinutesLaterIsOfTheSamePlace() = runBlocking {
+        val first = screws()
+        more(bladeText, 19, first, listOf("blade"))
+        val (off, on) = both(lastAtDunmores)
+        assertEquals(WalkWords.MAY_CHANGE + " The last purchase you noted at Dunmore's: wood screws. Saturday 19 December.", off.text)
+        assertEquals(listOf(probably), off.extras.map { it.text })
+        assertEquals("The last purchase you noted at Dunmore's: blade, wood screws. Saturday 19 December. You named Dunmore's 12 minutes earlier, in another note.", on.text)
+        assertTrue(on.extras.toString(), on.extras.isEmpty())
+        assertEquals("the earlier note is there once", listOf(bladeText, "I'm at Dunmore's getting wood screws"), on.sources.map { it.quote })
+    }
+
+    /** The one test to turn round, with the constant, when the owner says yes. */
+    @Test fun theAppAnswersWithTheRuleOff() = runBlocking {
+        more(bladeText, 19, screws(), listOf("blade"))
+        val app = AskEngine(Lookups(repo.ask, clock::now, { ZoneOffset.UTC }), repo.traces, clock::now, { ZoneOffset.UTC }, "test").ask(lastAtDunmores)
+        assertFalse(WalkRules.EARLIER_PLACE_LEADS)
+        assertEquals(WalkWords.MAY_CHANGE + " The last purchase you noted at Dunmore's: wood screws. Saturday 19 December.", app.text)
+        assertEquals(listOf(probably), app.extras.map { it.text })
+    }
+
+    @Test fun aVisitWhoseFirstNoteBuysNothingIsStillTheNewest() = runBlocking {
+        note("Got glue at Dunmore's", 5, "Dunmore's", listOf("glue"))
+        val here = note("I'm at Dunmore's", 19, "Dunmore's", act = Act.VISITED)
+        more(bladeText, 19, here, listOf("blade"))
+        val (off, on) = both(lastAtDunmores)
+        assertEquals(WalkWords.MAY_CHANGE + " The last purchase you noted at Dunmore's: glue. Saturday 5 December.", off.text)
+        assertEquals(listOf(probably), off.extras.map { it.text })
+        assertEquals("The last purchase you noted at Dunmore's: blade. Saturday 19 December. You named Dunmore's 12 minutes earlier, in another note.", on.text)
+        assertEquals(listOf(bladeText, "I'm at Dunmore's"), on.sources.map { it.quote }); assertTrue(on.extras.isEmpty())
+        // "No note says" names that visit as the newest purchase there, and shows the note that names the shop.
+        val none = ask("When did I last buy paint at Dunmore's?", earlier = true)
+        assertEquals("No note says you bought paint at Dunmore's.", none.text)
+        assertEquals(
+            listOf("The last purchase you noted at Dunmore's: \"$bladeText\" \u00b7 yesterday", "You named Dunmore's 12 minutes earlier, in another note. \"I'm at Dunmore's\" \u00b7 yesterday"),
+            none.extras.map { it.text },
+        )
+        // Asked for the thing itself, it is found there, and never both found and doubted.
+        assertTrue(ask("When did I last buy a blade at Dunmore's?", earlier = true).text.startsWith("The last time you noted buying"))
+    }
+
+    @Test fun allThreeNotesOfOneTripAreTheAnswer() = runBlocking {
+        val first = screws()
+        more(bladeText, 19, first, listOf("blade"))
+        note("Still at Dunmore's, got twine", 19, "Dunmore's", listOf("twine"), minute = 30)
+        val (off, on) = both(lastAtDunmores)
+        assertEquals("The last purchase you noted at Dunmore's: twine, wood screws. Saturday 19 December.", off.text); assertTrue(off.extras.isEmpty())
+        assertEquals("The last purchase you noted at Dunmore's: twine, blade, wood screws. Saturday 19 December. You named Dunmore's 12 minutes earlier, in another note.", on.text)
+        assertEquals(3, on.sources.size); assertTrue(on.extras.isEmpty())
+    }
+
+    @Test fun onlyANoteOfTheLastHourThatStillSaysThePlaceCounts() = runBlocking {
+        note("Got glue at Dunmore's", 2, "Dunmore's", listOf("glue"))
+        suspend fun leads() = "blade" in ask(lastAtDunmores, earlier = true).text
+        /** Whether the blade leads, once [change] has been made to the note before it. */
+        suspend fun after(make: suspend () -> String, on: Int = 19, hour: Int = 12, minute: Int = 12, change: suspend (RecordEntity) -> Unit = {}): Boolean {
+            val first = make()
+            val blade = more(bladeText, on, first, listOf("blade"), hour, minute)
+            val capture = db.records().get(first)!!.captureId
+            change(db.records().get(first)!!)
+            val (off, now) = both(lastAtDunmores)
+            val led = leads()
+            if (!led) { assertEquals(off.text, now.text); assertEquals(off.extras.map { it.text }, now.extras.map { it.text }) }
+            for (id in listOf(db.records().get(blade)!!.captureId, capture)) repo.captures.purge(id)
+            return led
+        }
+        assertTrue("as it is", after({ screws() }))
+        assertTrue("60 minutes", after({ screws() }, hour = 13, minute = 0))
+        assertFalse("61 minutes", after({ screws() }, hour = 13, minute = 1))
+        assertFalse("the day before", after({ note("I'm at Dunmore's", 18, "Dunmore's", act = Act.VISITED, hour = 23, minute = 50) }, hour = 0, minute = 10))
+        assertFalse("a to-do", after({ note("Need screws from Dunmore's", 19, "Dunmore's", listOf("wood screws"), kind = RecordKind.TASK) }))
+        assertFalse("deleted", after({ screws() }) { repo.captures.softDelete(it.captureId) })
+        assertFalse("Private", after({ screws() }) { r -> db.captures().update(db.captures().get(r.captureId)!!.copy(sensitive = true)) })
+        assertFalse("it was only a guess there", after({ screws() }) { db.records().update(it.copy(placeFrom = PlaceFrom.NEARBY)) })
+        assertFalse("another place now", after({ screws() }) { db.records().update(it.copy(placeSubjectId = name("Ace", SubjectType.PLACE))) })
+        assertFalse("corrected", after({ screws() }) { r -> note("No, that was Ace", 19, "Ace", listOf("wood screws"), minute = 20) { it.copy(supersedesRecordId = r.id) } })
+    }
+
+    @Test fun aPlaceFromThePhonesPositionNeverLeads() = runBlocking {
+        note("Got glue at Dunmore's", 2, "Dunmore's", listOf("glue"))
+        val first = screws()
+        more(bladeText, 19, first, listOf("blade")) { it.copy(placeFrom = PlaceFrom.NEARBY) }
+        val (off, on) = both(lastAtDunmores)
+        for (r in listOf(off, on)) {
+            assertEquals(WalkWords.MAY_CHANGE + " The last purchase you noted at Dunmore's: wood screws. Saturday 19 December.", r.text)
+            assertEquals(listOf(probably), r.extras.map { it.text })
+        }
+    }
+
+    @Test fun withNoPlaceAskedThePlaceIsSaidWithTheSentence() = runBlocking {
+        val text = "And a hacksaw blade"
+        more(text, 19, screws(), listOf("hacksaw blade"))
+        val (off, on) = both("When did I last buy a hacksaw blade?")
+        assertEquals("The last time you noted buying hacksaw blade: Saturday 19 December: hacksaw blade.", off.text)
+        assertEquals(listOf(text), off.sources.map { it.quote })
+        assertEquals("The last time you noted buying hacksaw blade: Saturday 19 December: hacksaw blade, at Dunmore's. You named Dunmore's 12 minutes earlier, in another note.", on.text)
+        assertEquals(listOf(text, "I'm at Dunmore's getting wood screws"), on.sources.map { it.quote })
+    }
+
+    @Test fun theMinutesAreSaidInWords() = runBlocking {
+        val first = screws()
+        for ((minute, said) in listOf(0 to "just before", 1 to "1 minute earlier", 2 to "2 minutes earlier")) {
+            val id = more(bladeText, 19, first, listOf("blade"), minute = minute)
+            assertTrue(said, ask(lastAtDunmores, earlier = true).text.endsWith(" You named Dunmore's $said, in another note."))
+            repo.captures.purge(db.records().get(id)!!.captureId)
+        }
+    }
+
+    @Test fun aPossibleCorrectionOfTheEarlierNoteIsPointedOut() = runBlocking {
+        val here = note("I'm at Dunmore's", 19, "Dunmore's", act = Act.VISITED)
+        more(bladeText, 19, here, listOf("blade"))
+        note("Maybe that was Ace", 19, "Ace", act = null, minute = 40) { it.copy(linkKind = LinkKind.CORRECTS, linkRecordId = here, linkState = LinkState.ASKED) }
+        val r = ask(lastAtDunmores, earlier = true)
+        assertTrue(r.text, "blade" in r.text && r.text.startsWith(WalkWords.MAY_CHANGE))
+        assertEquals("A later note may correct this: \"Maybe that was Ace\" \u00b7 yesterday", r.extras.single().text)
+    }
+
+    @Test fun aListOfPurchasesByKindSaysItTooAndTheNamesOfPlacesDoNotCountIt() = runBlocking {
+        name("Dunmore's", SubjectType.PLACE, listOf(NameKind.HARDWARE_STORE))
+        val here = note("I'm at Dunmore's", 19, "Dunmore's", act = Act.VISITED)
+        more(bladeText, 19, here, listOf("blade"))
+        val on = ask("What did I buy at any hardware store?", earlier = true)
+        assertEquals("Purchases you noted at hardware stores. Dunmore's: blade (Saturday 19 December). You named Dunmore's 12 minutes earlier, in another note.", on.text)
+        assertEquals(listOf(bladeText, "I'm at Dunmore's"), on.sources.map { it.quote })
+        val (offNames, onNames) = both("Which hardware stores have I been to?")
+        assertEquals(offNames.text, onNames.text); assertEquals(listOf("I'm at Dunmore's"), onNames.sources.map { it.quote })
     }
 
     // ---------------------------------------------------------------- card 55b: a place in unquoted words

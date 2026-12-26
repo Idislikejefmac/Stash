@@ -1,6 +1,6 @@
 # 62 · A place he said minutes before counts as said
 
-**Status: written 2026-12-25, not built.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F6. It reopens one part of D103 ("place carried from an 'I am at' note within three hours, labelled"). Read cards [52](52-filer-fills-kinds.md), [53](53-walks-questions-names.md) and [55](55-walk-guards-whole-note.md) first.
+**Status: written 2026-12-25, built on the PC 2026-12-26 switched off (`WalkRules.EARLIER_PLACE_LEADS = false`; see the end), not installed. It is turned on only with the owner's yes.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F6. It reopens one part of D103 ("place carried from an 'I am at' note within three hours, labelled"). Read cards [52](52-filer-fills-kinds.md), [53](53-walks-questions-names.md) and [55](55-walk-guards-whole-note.md) first.
 
 **Buildable tonight on the PC with nothing sent: yes, switched off.** The code and tests can be built now behind one constant; the constant is turned on only after the owner's yes.
 **Needs from the owner:** one decision and one sentence (both below).
@@ -83,4 +83,19 @@ With one minute: "1 minute earlier". With none: "just before".
 
 ## What was built, and what differs
 
-(For the builder.)
+Built 2026-12-26 on the PC, **switched off**: `WalkRules.EARLIER_PLACE_LEADS` in `ask/Walk.kt` is false. To turn it on, change that one line, turn round the one test that fails with it (`WalksTest.theAppAnswersWithTheRuleOff`) and raise the spoken floors. Tests turn it on through `Lookups.earlierPlaceLeads`.
+
+With the constant on for one run (then put back), the spoken set gave `w01` A (it was C) and `w12` A with no "Probably at" (it was already A), and no other mark moved; every other unit test passed.
+
+Where the card left room, or something was added:
+
+- **Two places in one answer** ("any hardware store", two shops on one day): the sentence comes once for each place. For several items at one place, the minutes are those of the newest.
+- **The list with an act** ("what did I buy at any hardware store") counts such a row, since it uses the same rule; it then also gives the sentence and the earlier note, so that the place is never stated without saying where it came from.
+- **"No note says you bought …"** names the newest purchase there; when that one's place comes from an earlier note, a line with the sentence and that note follows it.
+- **A correction of the earlier note that he has not answered yet** is pointed out under the answer, as one of the answer's own note is.
+- Minutes are rounded to the nearest.
+- The sentence is also given when another note of the same day names the place itself, as in check 3 and `w16`.
+
+Not covered by the rule as written, to weigh before turning it on: the earlier note may be about another day ("yesterday I was at Dunmore's") or only mention the shop ("Dunmore's closes at nine"), and the item is then still taken as bought there on its own day. Such a wrong place shows only in the earlier note quoted under the answer.
+
+**OWNER REVIEW:** "You named Halloran's 12 minutes earlier, in another note.", with "1 minute earlier" and "just before".

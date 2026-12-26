@@ -211,6 +211,9 @@ class Lookups(
 ) {
     private val sound = SoundIndex()
 
+    /** Card 62. Only a test sets it. */
+    internal var earlierPlaceLeads = WalkRules.EARLIER_PLACE_LEADS
+
     companion object {
         const val MAX_NOTES = 8
 
@@ -382,7 +385,7 @@ class Lookups(
         val tasks = if (walk is Walk.LastOf && walk.place != null) {
             source.tasks(includeSensitive).filter { (it.task.state == TaskState.OPEN || it.task.state == TaskState.SNOOZED) && !TaskSections.isFolded(it) }
         } else emptyList()
-        var found = Walks(rows, names, tasks, today, zone()).run(walk) ?: return null
+        var found = Walks(rows, names, tasks, today, zone(), earlierPlaceLeads).run(walk) ?: return null
         if (found is WalkFound.Last && !includeSensitive && found.doubts.any { it.whole }) {
             // A note with an item that is Private is quoted by the item that is not, never whole (card 55).
             val hidden = source.privateNotesForCounting().map { it.captureId }.toSet()
