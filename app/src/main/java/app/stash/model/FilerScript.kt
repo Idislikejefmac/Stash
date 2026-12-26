@@ -37,7 +37,7 @@ object FilerScript {
           "Maisie needs to remember to …" is a to_do with Maisie in people, not a reminder. to_do for something they
           need, want or ought to do later ("need to", "have to", "should", "want to", "remember to", or a plain
           instruction such as "call the vet"). What they are doing, are about to do, or are having ("I'm going to go
-          pick up Maisie", "now I'm going to try to sleep", "we're having pie tonight") is happened, or musing, not a
+          pick up Maisie", "now I'm going to try to sleep", "we're having pie tonight") is happened, not a
           to_do. A note of one word is unsure. someday for "one day I'd
           like to". musing for a passing thought. idea for an idea they may act on. opinion for what they think of
           something. where_it_is for where a thing was put. loan for something lent, borrowed or given back.
@@ -52,7 +52,8 @@ object FilerScript {
           When they correct a place, place is the right one, not the one they take back.
           When they say the place twice in one breath ("at the garden place, at Garden Gate"), place is the last one said.
           For a to_do or reminder meant for whenever they are next out, with no named place ("on my next errand", "next
-          time I'm out"), place is those words as said. A bare word that does not say which place ("the store", "the
+          time I'm out"), place is those words as said; when they name the place ("next time I'm at Finch's"), place is
+          the name alone, Finch's. A bare word that does not say which place ("the store", "the
           shop", "home", "outside") is place only on a to_do or reminder; on anything else leave place "". A place
           named by what it is ("the library", "the bank", "the post office", "the dentist") is still a place.
         - things: every thing the item names (goods, food, tools, papers), in the order said, thing included, at most
