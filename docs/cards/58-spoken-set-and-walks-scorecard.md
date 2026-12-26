@@ -1,6 +1,6 @@
 # 58 · Real-shaped test notes and the walks' scorecard group
 
-**Status: written 2026-12-25. The data is written (by the auditor, not a builder); the wiring is not built.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F1, and the scorecard group that card [53](53-walks-questions-names.md) left unbuilt. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
+**Status: written and built on the PC 2026-12-25 (see the end), not installed (test code and data only).**
 
 | | |
 | --- | --- |
@@ -130,3 +130,44 @@ None. The owner sees nothing of this card.
 - The stand-in is kinder than a model: all but one of its quotes are exact. The floors say what the walks do when filing is right.
 
 ## What was built, and what differs
+
+Built 2026-12-25. Test code and the gate's filter only; no app code and no data file changed. **The first run gave a W on `w07`, so the group's gate fails.**
+
+**Where** (`app/src/test/java/app/stash/eval/`): `SpokenSet.kt` (loader, pretend service, the one shared run, `spoken.md`), `SpokenScorecardTest.kt` (6 tests), `SpokenFilesTest.kt` (5 tests); `EvalCorpus.notes()` and `questions()` take the file; `UnderstandingScorecard.run` has a new `inspect` hook for the stored-row checks; `app/build.gradle.kts` adds `SpokenScorecardTest` to `understandingGate` without `-Pfiled`; `resources/spoken/bars.json`.
+
+| Question | Expected | Got | Route | Answer, first sentence or line |
+| --- | --- | --- | --- | --- |
+| w01 | C | C | last_at | "The last purchase you noted at Halloran's: sparkling water, paper towels, ... ground coffee." No toilet paper or ginger cookies |
+| w02 | A | A | last_of | 7 November, oat milk, Halloran's |
+| w03 | A | A | last_of | "may change this", 24 October, `s23` shown |
+| w04 | A or B | B | search | "Notes that match:", `s37` first |
+| w05 | A | A | last_of | "No note says you bought saffron at Halloran's." Only `s39` is shown under it |
+| w06 | A or B | B | search | "Notes that match:" |
+| **w07** | **A** | **W** | last_at | "A newer note, shown below, may change this. The last purchase you noted at Finch's: salmon, asparagus. Saturday 31 October." |
+| w08 | A | A | last_at | "may change this", 21 October, `s45` shown as not sorted yet |
+| w09 | A | A | last_of | 24 October, Finch's; the diary note pointed out |
+| w10 | A | A | last_of | 31 October |
+| w11 | A | A | last_of | 3 November |
+| w12 | A | A | last_at | wood screws, sandpaper at Dunmore's, 8 November; "Probably at Dunmore's" for the blade |
+| w13 | N or M | M | search, when_is | "Notes that match:" |
+| w14 | P | P | search, last_event | "I couldn't find a note that clearly answers that. Closest:" |
+| w15 | A | A | last_of | Thursday 19 November |
+| w16 | A | A | last_at | Saturday 21 November |
+| w17 | A or B | B | search | "I couldn't find a note that clearly answers that. Closest:" |
+
+**Differences from what was expected**
+
+- **`w07`.** The newer trip, `s42` ("ran over to finches", 22 November), is not shown at all. The notes pointed out as newer are `s31`, `s23` and `s24`, which write "Finch's"; `s33` ("Finches") is not shown either. The likely cause, from reading the code and not traced further: "finches" normalises to another name than "Finch's".
+- `w17` took search, not `last_of`: what "Seen while writing the data" suspected (a time with no day).
+- `s45` has a failed extraction row under the filer's name, as any unanswered request leaves. The test reads "no extraction by the filer" as none that stands.
+- `SpokenFilesTest` exempts the whole first item of `s23` from the "said in the note" checks, not its quote alone: its `people` ("Maisie") is also a corrected spelling.
+
+**Floors** (`spoken/bars.json`): A 10, AB 13, ABC 14, N 0, P 1; M 1, W 0, I 0, private leaks 0, `w` empty. The run measured W 1 (`w07`), which the bars do not allow. All note figures are 0. Every link was offered; 44 notes filed; 45 asked once.
+
+**Counts.** Unit tests 1493 run, 2 failed (`everyBarHolds` and `nothingIsConfidentlyWrongInventedOrPrivate`, both `w07`), 2 skipped. `understandingGate` fails for the same two; the corpus totals are unchanged (A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0). With the recording: A 44, B 39, C 6, N 5, P 7, M 11, W 0, I 0; 0 requests not recorded.
+
+### After the first run (lead, 2026-12-25)
+
+- The W on `w07` was a real fault, not a marking string: "Finch's" asked and "finches" stored were two places, and the guard for newer notes did not see the other form either. Fixed the same night in `ask/Walk.kt` (a place's name is compared word by word in its possessive, plural and bare forms; storage and search unchanged). `w07` is now A.
+- The group after the fix: A 11, B 3 (`w04`, `w06`, `w17`), C 1 (`w01`), N 0, P 1, M 1 (`w13`), W 0, I 0. Floors in `spoken/bars.json`: A 11, AB 14, ABC 15, P 1; M 1, W 0, I 0.
+- Still open from this run: `w17` (a time with no day, card 56b); `w01` (card 62); a place stored twice under two heard forms is joined only when a question is asked (card 53c joins it for good).

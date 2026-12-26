@@ -88,7 +88,7 @@ object EvalCorpus {
         )
     }
 
-    fun notes(): List<Note> = lines(File(DIR, "notes.jsonl")).map { o ->
+    fun notes(file: File = File(DIR, "notes.jsonl")): List<Note> = lines(file).map { o ->
         o.only(NOTE_KEYS)
         val e = o.getJSONArray("expect")
         Note(
@@ -98,7 +98,7 @@ object EvalCorpus {
         )
     }
 
-    fun questions(): List<Question> = lines(File(DIR, "questions.jsonl")).map { o ->
+    fun questions(file: File = File(DIR, "questions.jsonl")): List<Question> = lines(file).map { o ->
         o.only(QUESTION_KEYS)
         Question(
             o.getString("id"), o.getString("group"), o.getString("text"), o.getJSONArray("answer_notes").strings(),

@@ -54,10 +54,12 @@ object UnderstandingScorecard {
     fun run(
         notes: List<EvalCorpus.Note>, questions: List<EvalCorpus.Question>, loop: (Lookups) -> AskLoop? = { null },
         before: (EvalCorpus.Question) -> Boolean = { true }, after: (QuestionResult) -> Unit = {}, filing: Filing? = null,
+        /** Card 58: a look at the database once every note is in, given each note id's capture id. */
+        inspect: suspend (StashDatabase, Map<String, String>) -> Unit = { _, _ -> },
     ): RunResult {
         val db = TestSupport.memoryDb()
         try {
-            return runBlocking { run(db, notes, questions, loop, before, after, filing) }
+            return runBlocking { run(db, notes, questions, loop, before, after, filing, inspect) }
         } finally {
             db.close()
         }
@@ -66,6 +68,7 @@ object UnderstandingScorecard {
     private suspend fun run(
         db: StashDatabase, notes: List<EvalCorpus.Note>, questions: List<EvalCorpus.Question>, loop: (Lookups) -> AskLoop?,
         before: (EvalCorpus.Question) -> Boolean, after: (QuestionResult) -> Unit, filing: Filing?,
+        inspect: suspend (StashDatabase, Map<String, String>) -> Unit,
     ): RunResult {
         val clock = FakeClock(NOW)
         val repo = TestSupport.repo(db, clock)
@@ -103,6 +106,7 @@ object UnderstandingScorecard {
             }
         }
         clock.t = NOW
+        inspect(db, captureOf)
 
         // Extraction, as it stands after every note is in (a later note may supersede an earlier record).
         val live = db.captures().live().associateBy { it.capture.id }

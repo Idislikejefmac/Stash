@@ -1430,3 +1430,11 @@ Tried and rejected, each measured on the filed scorecard:
 - **Card 57:** router `r5`. All 33 wordings the card lists reach a walk ("we", "some of the", a trailing "and when" or "and where", "the last time I went to", "where did I last buy", "how long ago", ordering, "my last X trip"); every listed near miss still does not. Where the card was not explicit the builder took the narrower reading: the bare and "tell me" forms take only bought and purchased; "how long since I last bought X" is not yet a walk.
 - "How long ago did I buy X" is answered with the day, not a length of time (for the owner to see).
 - 1482 tests, 0 failed, 2 skipped. Both scorecards unchanged (the corpus has no filed purchases to walk, so they show only that nothing else moved); all 171 recorded requests replay.
+
+## 2026-12-25: card 58, the spoken-shaped set, and what its first run found
+
+- **The set:** 46 invented notes in the shapes of real speech (long, run-on lists, "we", misheard names, follow-on notes), a hand-written stand-in for the filer's replies, 17 questions (`app/src/test/resources/spoken/`). It runs with the ordinary gate; its floors are in `spoken/bars.json`.
+- **First run: one confidently wrong answer, which the old corpus could not have shown.** A shop asked as "Finch's" and heard in the newest note as "finches" were two places: the answer gave an older trip and did not show the newest note at all. Cause: names were compared by a normal form that only drops a final "s" ("finch" against "finche"), in the place lookup and in the guard for newer notes; the sound-alike step refuses pairs of ordinary words on purpose.
+- **Fix, in `ask/Walk.kt` only:** a place's name is compared word by word in its possessive, plural and bare forms ("-es" after ch, sh, x, z; "Ross's"). Still different: Finch's and Finley's, Prince's and Princess; an ordinary word still counts as a place only after at, from, to, in or near. Storage is unchanged: the two heard forms stay two rows and are joined only when a question is asked. Not covered: "Thomas's" for a stored "Thomas", "-y" names heard as "-ies".
+- The group after the fix: A 11, B 3, C 1, P 1, M 1, W 0, I 0 of 17.
+- 1497 tests, 0 failed, 2 skipped. The old scorecards are unchanged; all 171 recorded requests replay.

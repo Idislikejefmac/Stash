@@ -1,0 +1,8 @@
+{
+  "_comment": "2026-12-25, card 58: floors from the first run of the walks' group (17 questions on the spoken-shaped notes, router r5). The rule of eval/bars.json holds: raised only. W and I are 0 and w is empty on purpose: that run gave W on w07. A, AB and ABC raised by one the same day, when w07 became A (the forms of a place's name in Walk.kt).",
+  "spoken": {
+    "min": { "A": 11, "AB": 14, "ABC": 15, "N": 0, "P": 1, "kinds_right": 0, "split_right": 0, "multi_split_right": 0, "fields_right": 0, "topic_right": 0, "stance_right": 0, "private_right": 0 },
+    "max": { "M": 1, "W": 0, "I": 0, "private_leaks": 0, "filed_other": 0 },
+    "w": []
+  }
+}

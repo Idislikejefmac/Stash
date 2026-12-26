@@ -116,7 +116,11 @@ afterEvaluate {
         //   gradlew :app:understandingGate -Pfiled=app/build/reports/filer/replies-scorecard-<stamp>.json
         val filed = project.findProperty("filed") as String?
         if (filed != null) systemProperty("stash.filed", rootProject.file(filed).absolutePath)
-        filter { includeTestsMatching(if (filed == null) "app.stash.eval.UnderstandingScorecardTest" else "app.stash.eval.FiledScorecardRun") }
+        // Card 58: the walks' group on the spoken-shaped notes goes with the run without a recording.
+        filter {
+            includeTestsMatching(if (filed == null) "app.stash.eval.UnderstandingScorecardTest" else "app.stash.eval.FiledScorecardRun")
+            if (filed == null) includeTestsMatching("app.stash.eval.SpokenScorecardTest")
+        }
         outputs.upToDateWhen { false }
     }
     // Card 42: asks the real model the invented questions. It SENDS the invented notes to Anthropic and COSTS money, with the
