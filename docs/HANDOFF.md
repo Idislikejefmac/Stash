@@ -3,12 +3,12 @@
 Current state only. The entry point, with the rules and the document list, is [CLAUDE.md](../CLAUDE.md), which loads this file. Restart and reset: [LANE_RULES.md](LANE_RULES.md). Keep this short: replace old state, and put history in `EXPERIMENT_LOG.md`.
 
 ## Restart block (LANE_RULES section 8)
-1. **Written:** 2026-12-26 09:27, by the Stash session, at `f4fdc87`, mid-morning, after the owner's `yes all`.
-2. **Running:** a Sonnet agent is building the rehearsal program (item 5: `Rehearsal` beside `eval/FilerScore.kt`, a Gradle task beside `scoreFiler`); it sends nothing and commits nothing, and its work is uncommitted in the tree until the lead has checked it. If it is gone after a clear, look at `git status` and finish or redo it. Our Gradle daemons may be up. The phone was NOT reachable over adb at 09:27 (the owner was asked to switch Wireless debugging on and type `phone on`).
-3. **Held for the owner:** push. Nothing else: he answered `yes all` to the 16 items (D107). Each paid run is still announced just before it starts.
-4. **Committed since the last handoff:** `f4fdc87`: card 62 turned on with a guard; card 50 resends a sorted note and reminds for a first-found to-do with a date to come; wording of cards 50, 59, 53c approved; D107.
-5. **Next action:** when the phone is reachable: safety copy (`C:\jeffsource\stash-safety-49`), `installDebug` over the top (no agent editing, no other Gradle run), then the phone checks one step at a time (cards 49, 50, 59, 53c list theirs; card 50's stop before "Sort N notes" until the rehearsal has been looked at). Then, in this order: the rehearsal on a fresh PC copy (item 5, about 10 cents, sends real non-Private notes from the PC); card 61 built, then its measurement (items 13, 14, about 3 cents); card 60 after card 54a's counts are read from the phone (item 15); last, card 52b part B with the spoken-notes run (items 8, 9, about 19 cents; the saved recording is remade then).
-6. **Only this session knows:** nothing. Still to tell the owner in plain words: a "by" date on a first-found to-do first reminds part of the way there, not on the last day; card 62's guard is as good as the model's "now" mark.
+1. **Written:** 2026-12-26 09:53, by the Stash session, at the commit that holds this file (code last changed in `663179b`).
+2. **Running:** nothing. Daemons ended by process ID, scratch files deleted. The phone was not reachable over adb all morning (last looked 09:52): the owner was asked to switch Wireless debugging on and type `phone on`. Nothing is installed.
+3. **Held for the owner:** push. Whether to hold "Sort earlier notes" on the phone until the fixes below are in (the lead recommends holding; it is his tap either way). Everything else was answered `yes all` (D107); each paid run is still announced just before it starts.
+4. **Committed since the last handoff:** `f4fdc87` (card 62 on with a guard; card 50: a sorted note is sent again, a first-found to-do with a date to come reminds; D107), `663179b` (the rehearsal program, `:app:rehearseFiler`), and the log of the rehearsal. **Spent today: $0.0947** (the rehearsal, item 5: 111 real non-Private notes sent once from the PC).
+5. **Next action:** if the phone is reachable: safety copy (`C:\jeffsource\stash-safety-49`), `installDebug` over the top, then the phone checks one step at a time (cards 49, 50, 59, 53c list theirs), stopping before card 50's "Sort N notes". Otherwise, or after: the fixes the rehearsal asks for (log, 2026-12-26, "What a read-through of the rehearsal found": days, to-dos, shop lists), phone-side checks first (replaying `C:\jeffsource\stash-rehearsal\run1\replies-*.json` costs nothing), then card 52b part B's instruction with them (item 9; the saved recording is remade then, with item 8; about 19 cents, plus about 10 cents to run the copy again). Then card 61 and its measurement (items 13, 14, about 3 cents), and card 60 after card 54a's counts are read from the phone (item 15).
+6. **Only this session knows:** nothing. Told to the owner 2026-12-26: a "by" date on a first-found to-do first reminds part of the way there; card 62's guard is as good as the model's "now" mark (the rehearsal report does not show that mark: add it to `Rehearsal.kt`'s report before judging the guard on real notes).
 
 Open: should reminders and To handle also hide a note that only names a Private person or thing (some reminders would stop)? Card 48 lists already hide them.
 
@@ -17,7 +17,7 @@ Open: should reminders and To handle also hide a note that only names a Private 
 | | State on 2026-12-23 |
 | --- | --- |
 | Branch | `card-26h`; the phone has the newest code (`72fde44`). Nothing has been pushed. |
-| Unit tests | 1661 run, 0 failed, 2 skipped (2026-12-26, 09:24); all gates pass and the debug app builds. Old corpus A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0; with model-filed notes A 44, B 39, C 6, N 5, P 7, M 11, W 0, I 0; spoken-shaped group (card 58, 17 questions) A 14, B 1, C 0, P 1, M 1, W 0, I 0. |
+| Unit tests | 1669 run, 0 failed, 2 skipped (2026-12-26, 09:37); all gates pass and the debug app builds. Old corpus A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0; with model-filed notes A 44, B 39, C 6, N 5, P 7, M 11, W 0, I 0; spoken-shaped group (card 58, 17 questions) A 14, B 1, C 0, P 1, M 1, W 0, I 0. |
 | Scorecard (112 invented questions) | A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. At the start: A 12, B 42, M 29, W 3 |
 | On the phone | `9ad8b62`, installed over the top 2026-12-25: database version 6, same counts (135 notes, 106 attachments), no crash. Key `Stash phone`, expires 2027-01-22. Latest safety copy: `C:\jeffsource\stash-safety-46` |
 | Checked on the phone | Cards 28, 29 and 31 with typed notes and questions, 2026-11-24: they behave as built; three noise problems found (`EXPERIMENT_LOG.md`, "Cards 28, 29 and 31: phone check"). Not checked: spoken questions, source-line tap, largest text, card 30's offer |
@@ -76,5 +76,6 @@ Design: `docs/ASSISTANT_DESIGN.md`, accepted 2026-12-23 (D95 to D100). It replac
 - Phone: the screen timeout is back to 300000 (restored 2026-11-24).
 - Phone: the debug screenshot toggle is **on** (`shared_prefs/debug_screen_flag.xml`, `debug_allow_screenshots`), so recents and screenshots show note text in this debug build. Font scale was restored to 1.15.
 - Phone: delete `files/spike25` (via `run-as`) when corpus work is finished.
+- PC: `C:\jeffsource\stash-rehearsal\run1` holds the rehearsal's report, recorded replies and a working copy of the database (real note text): delete it when the fixes it is replayed for are done.
 - PC, delete when no longer needed (ask first for the safety copies): `C:\jeffsource\stash-safety*` (they hold real notes), `C:\jeffsource\spike25-models`, `C:\jeffsource\stash-builds`, `C:\jeffsource\tmp26g`, `C:\jeffsource\tmp` (empty).
 - `C:\jeffsource\stash-audit\probe-2026-11-24.txt` is the audit's raw output (invented text).
