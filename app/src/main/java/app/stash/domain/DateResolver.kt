@@ -193,36 +193,70 @@ object DateResolver {
     }
 
     /**
-     * Card 56: [resolveHappened] for a time said in a note. A month and day with no year gives no date when the coming
-     * such date is nearer to [today] than the past one; with a year, none when that date is after [today].
+     * Whether what he said about time points at a time still to come on [today], the day he said it: a deadline, "next",
+     * "in two weeks", a date ahead. A time still to come is never the day a thing happened. A weekday with nothing more
+     * ("on Sunday") is not: it is the one gone by (card 56).
      */
-    fun resolveHappenedInNote(expr: DateExpr?, today: LocalDate): LocalDate? {
-        val past = resolveHappened(expr, today) ?: return null
-        if (expr == null || expr.named != null || expr.weekday in WEEKDAYS || (expr.n != null && expr.unit != null)) return past
-        // What is left of resolveHappened is a month and day.
-        val month = expr.month ?: return past
-        val day = expr.day ?: return past
-        if (expr.year != null) return past.takeUnless { it.isAfter(today) }
-        val next = dayOfYear(month, day, null, today.plusDays(1), future = true) ?: return past
-        return past.takeUnless { ChronoUnit.DAYS.between(today, next) < ChronoUnit.DAYS.between(it, today) }
+    fun toCome(expr: DateExpr, today: LocalDate): Boolean {
+        if (expr.strictness == "by" || expr.which == "next" || expr.named in NAMED_TO_COME) return true
+        val said = expr.said.trim().lowercase()
+        if (WORDS_TO_COME.containsMatchIn(said)) return true
+        if (expr.n != null && expr.unit != null && (STARTS_WITH_IN.containsMatchIn(said) || "from now" in said)) return true
+        if (expr.named == "this_weekend" && expr.which != "last" && today.dayOfWeek < DayOfWeek.SATURDAY) return true
+        val month = expr.month
+        val day = expr.day
+        val year = expr.year
+        if (month == null) return day == null && year != null && year > today.year
+        if (month !in 1..12) return false
+        if (day != null) return dayToCome(month, day, year, today)
+        if (expr.weekday != null || expr.named != null || expr.which == "last") return false
+        if (year != null) return year > today.year || (year == today.year && month > today.monthValue)
+        if (month == today.monthValue) return false
+        // A month alone is ahead only when the coming one is near and the one gone by is long ago.
+        val next = nextMonthOccurrence(month, today)
+        return ChronoUnit.DAYS.between(today, next.atDay(1)) <= MONTH_NEAR_DAYS &&
+            ChronoUnit.DAYS.between(next.minusYears(1).atEndOfMonth(), today) > MONTH_LONG_AGO_DAYS
     }
+
+    /**
+     * Card 56: a month and day with no year is to come when the coming such date is nearer to [today] than the past one;
+     * with a year, when that date is after [today]. False for a date that does not exist.
+     */
+    private fun dayToCome(month: Int, day: Int, year: Int?, today: LocalDate): Boolean {
+        if (year != null) return dayOfYear(month, day, year, today, future = false)?.isAfter(today) == true
+        val past = dayOfYear(month, day, null, today, future = false) ?: return false
+        val next = dayOfYear(month, day, null, today.plusDays(1), future = true) ?: return false
+        return ChronoUnit.DAYS.between(today, next) < ChronoUnit.DAYS.between(past, today)
+    }
+
+    private val NAMED_TO_COME = setOf("tomorrow", "next_weekend", "next_week", "end_of_month", "soon", "someday")
+    private val WORDS_TO_COME = Regex("^(by|before|until|till|no later than|within|next|this coming|coming)\\b")
+    private val STARTS_WITH_IN = Regex("^in\\b")
+    private const val MONTH_NEAR_DAYS = 45L
+    private const val MONTH_LONG_AGO_DAYS = 180L
+
+    /** [resolveHappened] for a time said in a note: none for a time [toCome]. */
+    fun resolveHappenedInNote(expr: DateExpr?, today: LocalDate): LocalDate? =
+        if (expr != null && toCome(expr, today)) null else resolveHappened(expr, today)
 
     /**
      * Card 52: the day a past thing is put on, never one to come. As [resolveHappenedInNote], and for a loose time the first day
      * of what he said: "last week" is that week's Monday, "in March" the 1st, "about three days ago" the first day it
      * could be. Null when it is no past day ("ages ago", "next Friday").
      */
-    fun resolveDay(expr: DateExpr, today: LocalDate): LocalDate? = (looseDay(expr, today) ?: resolveHappenedInNote(expr, today))
-        ?.takeUnless { it.isAfter(today) || expr.which == "next" }
+    fun resolveDay(expr: DateExpr, today: LocalDate): LocalDate? =
+        if (toCome(expr, today)) null else (looseDay(expr, today) ?: resolveHappenedInNote(expr, today))?.takeUnless { it.isAfter(today) }
 
     /**
      * Card 56b: whether a past thing told with a time of day and no day ("at seven thirty", "this morning") is of the day
      * of its note, made at [noteAt] in [zone]. Not when a time is later than the note, nor when the words put it earlier.
+     * So is a time of minutes or an hour or so ("five minutes ago"), where "ago" puts it on no other day.
      */
     fun sameDay(expr: DateExpr?, noteAt: Long, zone: ZoneId): Boolean {
         if (expr == null) return false
         if (listOf(expr.named, expr.weekday, expr.which, expr.n, expr.unit, expr.month, expr.day, expr.year).any { it != null }) return false
         val said = expr.said.lowercase()
+        if (expr.time == null && SHORT_TIME.containsMatchIn(said) && !ANOTHER_DAY.containsMatchIn(said.replace(AGO, ""))) return true
         if (ANOTHER_DAY.containsMatchIn(said)) return false
         val time = expr.time ?: return said.trim().trimEnd('.', ',', '!') in OF_THE_DAY
         if (!TIME.matches(time)) return false
@@ -230,6 +264,10 @@ object DateResolver {
     }
 
     private val OF_THE_DAY = setOf("this morning", "this afternoon", "this evening", "earlier today", "today", "earlier", "just now")
+
+    /** A time so short, before or after, that it is still the day of the note. */
+    private val SHORT_TIME = Regex("\\b(seconds?|minutes?|moments?|(an|one|half an|a couple of|a few|two|three) hours?)\\b")
+    private val AGO = Regex("\\bago\\b")
 
     /** Words that put a time on another day, or on no single one. */
     private val ANOTHER_DAY = Regex(

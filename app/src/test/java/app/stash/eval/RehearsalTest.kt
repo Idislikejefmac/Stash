@@ -43,7 +43,7 @@ class RehearsalTest {
     private val hour = 3_600_000L
 
     /** An invented copy of the phone's database, in a folder of its own, with its write-ahead file. */
-    private fun database(): File = runBlocking {
+    private fun database(vararg more: Pair<String, Long>): File = runBlocking {
         val name = "invented-${System.nanoTime()}.db"
         val db = TestSupport.fileDb(name)
         val now = System.currentTimeMillis()
@@ -52,6 +52,7 @@ class RehearsalTest {
             repo.captures.insertCapture(text, text, sensitive = sensitive, createdAt = now - ago, zone = ZoneId.systemDefault().id).id
         plain.forEachIndexed { i, text -> note(text, (i + 2) * 24 * hour) }
         note(toDo, hour)
+        more.forEach { (text, ago) -> note(text, ago) }
         note(secret, 30 * 24 * hour, sensitive = true)
         note(namesPrivate, 31 * 24 * hour)
         val kept = note(pinned, 32 * 24 * hour)
@@ -84,16 +85,20 @@ class RehearsalTest {
             val asked = JSONObject(JSONObject(r.body).getJSONArray("messages").getJSONObject(0).getJSONArray("content").getJSONObject(0).getString("text"))
             val words = asked.getString("note")
             val isToDo = words.startsWith("Remember")
-            val happened = words.startsWith("Watched")
+            val bought = words.startsWith("Got")
+            val happened = words.startsWith("Watched") || bought
+            val must = words.startsWith("Must")
             fun said(named: String, strictness: String) = JSONObject().put("said", named).put("named", named).put("weekday", "").put("which", "")
                 .put("n", JSONObject.NULL).put("unit", "").put("month", JSONObject.NULL).put("day", JSONObject.NULL)
                 .put("year", JSONObject.NULL).put("strictness", strictness).put("time", "")
-            val item = JSONObject().put("type", if (isToDo) "to_do" else if (happened) "happened" else "fact").put("title", words).put("quote", words)
+            val item = JSONObject().put("type", if (isToDo || must) "to_do" else if (happened) "happened" else "fact")
+                .put("title", if (bought) words.substringBeforeLast(' ') else words).put("quote", words)
                 .put("topic", JSONObject.NULL).put("tags", JSONArray()).put("people", JSONArray())
                 .put("place", if (words.contains("Grindlewood")) "Grindlewood market" else "").put("thing", "").put("where", "").put("direction", JSONObject.NULL)
-                .put("when", if (isToDo) said("tomorrow", "on") else if (happened) said("yesterday", "") else JSONObject.NULL)
-                .put("readings", JSONArray()).put("other_words", JSONArray()).put("link", JSONObject.NULL).put("sure", "high").put("act", "none")
-                .put("things", JSONArray().put(JSONObject().put("name", words.split(" ").maxBy { it.length }).put("kinds", JSONArray()))).put("place_kinds", JSONArray()).put("now", false)
+                .put("when", if (isToDo) said("tomorrow", "on") else if (happened && !bought) said("yesterday", "") else JSONObject.NULL)
+                .put("readings", JSONArray()).put("other_words", JSONArray()).put("link", JSONObject.NULL).put("sure", "high").put("act", if (bought) "bought" else "none")
+                .put("things", JSONArray((if (bought) words.split(" ").drop(1) else listOf(words.split(" ").maxBy { it.length })).map { JSONObject().put("name", it).put("kinds", JSONArray()) }))
+                .put("place_kinds", JSONArray()).put("now", bought)
             HttpReply(
                 200, JSONObject().put("content", JSONArray().put(JSONObject().put("type", "text").put("text", JSONObject().put("items", JSONArray().put(item)).toString())))
                     .put("stop_reason", "end_turn").put("usage", JSONObject().put("input_tokens", inputTokens).put("output_tokens", 10)).toString(),
@@ -198,6 +203,30 @@ class RehearsalTest {
         assertTrue(report(o).contains("Q: where is the kayak paddle"))
     }
 
+    @Test fun theReportCountsWhatAReadThroughLooksFor() {
+        val shopping = "Got limes figs dates plums pears kiwis melons guavas"
+        val stale = "Must oil the trellis hinges"
+        val o = options(database(shopping to 2 * hour, stale to 100 * 24 * hour), TestSupport.tempDir(), "send=yes", "maxCents=20")
+        val t = run(o, Pretend())
+        assertEquals(14, t.sorted)
+        assertEquals(0, t.noDay)
+        assertEquals(1, t.titleCutShort)
+        assertEquals(1, t.itemsAtThingsAsked)
+        assertEquals(1, t.boughtNoShop)
+        assertEquals(2, t.toDos)
+        assertEquals(1, t.toDosOpen)
+        assertEquals(1, t.toDosStopped)
+        assertEquals(1, t.toDosRemind)
+        val text = report(o)
+        for (line in listOf(
+            "items with no day: 0", "items whose title is the note cut short: 1", "items with exactly 8 things: 1",
+            "purchase items with no shop: 1", "to-dos found: 2; open: 1; stopped at once: 1; would now remind: 1",
+        )) assertTrue(line, text.contains(line))
+        val lines = text.lines()
+        assertTrue(lines.any { it.startsWith("    event |") && it.endsWith("| now") })
+        assertTrue(lines.any { it.startsWith("    task |") && it.endsWith("| expired, quiet") })
+    }
+
     @Test fun aReplayFilesAsTheRecordedRunDidAndSendsNothing() {
         val db = database()
         val sent = options(db, TestSupport.tempDir(), "send=yes", "maxCents=20")
@@ -211,6 +240,39 @@ class RehearsalTest {
         fun notes(o: Rehearsal.Options) = report(o).substringAfter("=== NOTES ===")
         assertEquals(notes(sent), notes(replayed))
         assertEquals(first.copy(databaseVersion = 0), again.copy(databaseVersion = 0))
+    }
+
+    @Test fun aReplayFindsAReplyByTheNotesWordsWhenTheRequestHasChanged() {
+        val db = database()
+        val sent = options(db, TestSupport.tempDir(), "send=yes", "maxCents=20")
+        run(sent, Pretend())
+        val recorded = sent.out.listFiles()!!.single { it.name.startsWith("replies-") }.readText()
+        fun replay(change: (JSONArray) -> Unit): Pair<Rehearsal.Totals, String> {
+            val file = File(TestSupport.tempDir(), "changed.json")
+            file.writeText(JSONObject(recorded).also { change(it.getJSONArray("exchanges")) }.toString())
+            val o = options(db, TestSupport.tempDir(), "replay=${file.path}")
+            return run(o, null) to report(o)
+        }
+
+        // One note went with another word list when it was recorded than it does now.
+        val (t, text) = replay { a ->
+            val exchange = a.getJSONObject(a.length() - 1)
+            val body = JSONObject(exchange.getString("request"))
+            val content = body.getJSONArray("messages").getJSONObject(0).getJSONArray("content").getJSONObject(0)
+            content.put("text", JSONObject(content.getString("text")).put("word_list", JSONArray().put("Quibblewick")).toString())
+            exchange.put("request", body.toString())
+        }
+        assertEquals(1, t.matchedByWords)
+        assertEquals(0, t.notRecorded)
+        assertEquals(12, t.sorted)
+        assertTrue(text.contains("replies matched by the note's words only (the request differed): 1"))
+        assertTrue(text.contains("requests with no recorded reply: 0"))
+
+        // A note with no recorded exchange at all.
+        val (gone, _) = replay { a -> a.remove(a.length() - 1) }
+        assertEquals(0, gone.matchedByWords)
+        assertTrue(gone.notRecorded > 0)
+        assertEquals(11, gone.sorted)
     }
 
     @Test fun theGivenFolderIsLeftAsItWas() {

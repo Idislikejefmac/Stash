@@ -8,6 +8,7 @@ import app.stash.ask.AnswerWriter
 import app.stash.ask.AskEngine
 import app.stash.ask.AskResult
 import app.stash.ask.Lookups
+import app.stash.data.Act
 import app.stash.data.CaptureEntity
 import app.stash.data.Clock
 import app.stash.data.EarlierNotes
@@ -135,10 +136,11 @@ object Rehearsal {
         var private: Int = 0, var namesPrivate: Int = 0, var pinned: Int = 0, var putBack: Int = 0, var eligible: Int = 0,
         var estimateCents: Long = 0,
         var requests: Int = 0, var requestBytes: Long = 0, var noteChars: Long = 0, var relatedSent: Int = 0,
-        var sorted: Int = 0, var gaveUp: Int = 0, var waiting: Int = 0, var notRecorded: Int = 0,
+        var sorted: Int = 0, var gaveUp: Int = 0, var waiting: Int = 0, var notRecorded: Int = 0, var matchedByWords: Int = 0,
         var things: Int = 0, var notesWithThings: Int = 0, var notesAtThingCap: Int = 0, var notesOverThingsAsked: Int = 0,
         var placeSaid: Int = 0, var placeCarried: Int = 0, var placeNone: Int = 0, var otherDay: Int = 0,
-        var toDos: Int = 0, var toDosRemind: Int = 0,
+        var toDos: Int = 0, var toDosOpen: Int = 0, var toDosStopped: Int = 0, var toDosRemind: Int = 0,
+        var noDay: Int = 0, var titleCutShort: Int = 0, var itemsAtThingsAsked: Int = 0, var boughtNoShop: Int = 0,
         var tokensIn: Long = 0, var tokensOut: Long = 0, var costNanos: Long = 0, var stoppedAtCap: Boolean = false,
         var keyRefused: Boolean = false, var storedQuestions: Int = 0,
         var questions: Int = 0, var bySentence: Int = 0, var byList: Int = 0, var closestOnly: Int = 0, var notAnswered: Int = 0,
@@ -193,8 +195,15 @@ object Rehearsal {
             // --- the transport ---
             val kept = mutableListOf<Exchange>()
             val replies = mutableMapOf<String, ArrayDeque<JSONObject>>()
+            // For a request that is not as recorded (the sorting before it changed what goes with the note): by note and day.
+            val byWords = mutableMapOf<Pair<String, String>, MutableList<JSONObject>>()
+            val usedByWords = mutableSetOf<JSONObject>()
+            fun words(said: JSONObject) = if (said.has("note")) said.getString("note") to said.optString("note_day") else null
             recording?.getJSONArray("exchanges")?.let { a ->
-                for (i in 0 until a.length()) a.getJSONObject(i).let { replies.getOrPut(hash(it.getString("request"))) { ArrayDeque() }.add(it) }
+                for (i in 0 until a.length()) a.getJSONObject(i).let {
+                    replies.getOrPut(hash(it.getString("request"))) { ArrayDeque() }.add(it)
+                    words(sent(it.getString("request")))?.let { w -> byWords.getOrPut(w) { mutableListOf() }.add(it) }
+                }
             }
             val recordingFile = File(o.out, "replies-$stamp.json")
             fun writeRecording() = recordingFile.writeText(
@@ -219,7 +228,10 @@ object Rehearsal {
                     // Nothing is sent: a refusal that is not tried again, so the note keeps the sorting it has.
                     Mode.DRY -> HttpReply(400, "{}")
                     Mode.REPLAY -> {
-                        val x = replies[hash(r.body)]?.removeFirstOrNull()
+                        val x = replies[hash(r.body)]?.removeFirstOrNull() ?: words(said)?.let { byWords[it] }?.let { same ->
+                            t.matchedByWords++
+                            (same.firstOrNull { it !in usedByWords } ?: same.first()).also { usedByWords += it }
+                        }
                         if (x == null) {
                             t.notRecorded++
                             throw IOException("not recorded")
@@ -395,13 +407,18 @@ object Rehearsal {
             Mode.REPLAY -> "replayed"
         }
         add("$how: ${t.requests} requests, ${t.requestBytes} bytes in all, of which note words ${t.noteChars} characters; ${t.relatedSent} earlier items with them")
+        if (o.mode == Mode.REPLAY) add("replies matched by the note's words only (the request differed): ${t.matchedByWords}")
         if (o.mode != Mode.DRY) {
             add("sorted: ${t.sorted}; given up: ${t.gaveUp}; still waiting: ${t.waiting}" + if (o.mode == Mode.REPLAY) "; requests with no recorded reply: ${t.notRecorded}" else "")
             if (t.failures.isNotEmpty()) add("failures: ${t.failures}")
             add("things kept: ${t.things} in ${t.notesWithThings} notes; notes at the cap of ${FilerShape.KEEP_THINGS} for one item: ${t.notesAtThingCap}; notes with an item over ${FilerShape.MAX_THINGS}: ${t.notesOverThingsAsked}")
             add("places: ${t.placeSaid} said; ${t.placeCarried} carried; ${t.placeNone} none")
             add("notes with a day other than the day made: ${t.otherDay}")
-            add("to-dos found: ${t.toDos}; would now remind: ${t.toDosRemind}")
+            add("items with no day: ${t.noDay}")
+            add("items whose title is the note cut short: ${t.titleCutShort}")
+            add("items with exactly ${FilerShape.MAX_THINGS} things: ${t.itemsAtThingsAsked}")
+            add("purchase items with no shop: ${t.boughtNoShop}")
+            add("to-dos found: ${t.toDos}; open: ${t.toDosOpen}; stopped at once: ${t.toDosStopped}; would now remind: ${t.toDosRemind}")
             add("tokens: ${t.tokensIn} in, ${t.tokensOut} out; cost ${dollars(t.costNanos)}" + if (o.mode == Mode.REPLAY) " (paid when recorded)" else "")
             if (t.stoppedAtCap) add("STOPPED at the cap")
             if (t.keyRefused) add("STOPPED: the key was refused")
@@ -433,6 +450,7 @@ object Rehearsal {
         val task = db.tasks().get(r.id)
         "    ${r.kind.name.lowercase()} | ${r.title} | things ${things.joinToString().ifEmpty { "-" }} | " +
             "place ${place(db, r) ?: "-"}${r.placeFrom?.let { " (${it.name.lowercase()})" }.orEmpty()} | day ${r.day?.let { LocalDate.ofEpochDay(it) } ?: "-"}" +
+            (if (r.saidNow == true) " | now" else "") +
             task?.let { " | ${it.state.name.lowercase()}${if (it.quiet) ", quiet" else ""}${it.nextNudgeOn?.let { on -> ", reminds $on" }.orEmpty()}" }.orEmpty()
     }.joinToString("\n").ifEmpty { "    (nothing)" }
 
@@ -452,9 +470,15 @@ object Rehearsal {
         }
         val made = day(c, zone).toEpochDay()
         if (mine.any { it.day != null && it.day != made }) t.otherDay++
+        t.noDay += mine.count { it.kind != RecordKind.TASK && it.day == null }
+        t.titleCutShort += mine.count { it.title.length < it.quote.length && it.quote.startsWith(it.title) }
+        t.itemsAtThingsAsked += things.count { it == FilerShape.MAX_THINGS }
+        t.boughtNoShop += mine.count { it.kind == RecordKind.EVENT && it.act == Act.BOUGHT && place(db, it) == null }
         for (r in mine.filter { it.kind == RecordKind.TASK }) {
             val task = db.tasks().get(r.id) ?: continue
             t.toDos++
+            if (task.state == TaskState.OPEN) t.toDosOpen++
+            if (task.state == TaskState.EXPIRED) t.toDosStopped++
             if (task.state == TaskState.OPEN && !task.quiet && task.nextNudgeOn != null) t.toDosRemind++
         }
     }

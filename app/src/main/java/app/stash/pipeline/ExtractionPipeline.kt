@@ -26,6 +26,7 @@ import app.stash.model.PictureOnlyExtractor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import app.stash.domain.TaskLifetimes
 import java.time.ZoneId
 
 /** A later card's work that follows a stored extraction (card 05's task closer, 07's outlier check, 17's trip builder). */
@@ -121,6 +122,7 @@ class ExtractionPipeline(
     private val earlier: EarlierQueue = NoEarlierNotes,
     /** One pass at a time in the process: the worker runs under two work names, and both would send the same note. */
     private val lock: Mutex = PROCESS_LOCK,
+    private val lifetimes: () -> TaskLifetimes = { TaskLifetimes() },
 ) {
     /** One note's turn. [earlier]: it is read as card 50 says. [current]: the extraction whose records it has now. */
     private class Turn(val c: CaptureEntity, val forced: Boolean, val earlier: Boolean, val current: ExtractionEntity?) {
@@ -153,7 +155,7 @@ class ExtractionPipeline(
         }
         val index = SearchIndex(db)
         val captures = CaptureRepository(db, index, clock)
-        val runner = ExtractionRunner(db, RecordRepository(db, index, clock), clock, { hostedExtractor() != null && hostedOn() }, zone)
+        val runner = ExtractionRunner(db, RecordRepository(db, index, clock), clock, { hostedExtractor() != null && hostedOn() }, lifetimes, zone)
 
         var processed = 0
         var nextDelay: Long? = null

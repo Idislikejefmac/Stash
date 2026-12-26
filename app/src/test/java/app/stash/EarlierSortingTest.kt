@@ -227,7 +227,7 @@ class EarlierSortingTest {
         sorting.putBack(c.id)
         assertEquals("rules-2", extractor(c))
         val t = task(c)!!
-        assertEquals(TaskState.OPEN, t.state)
+        assertEquals("two hundred days old: its life is over", TaskState.EXPIRED, t.state)
         assertTrue("it comes back quiet", t.quiet)
         assertNull(t.nextNudgeOn)
         assertFalse(NudgePlan.isDue(t, today()))

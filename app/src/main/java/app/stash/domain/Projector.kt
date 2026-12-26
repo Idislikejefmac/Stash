@@ -157,8 +157,12 @@ object Projector {
                 topic = r.topic, otherWords = SubjectResolver.aliasesJson(r.otherWords),
                 linkKind = r.link?.kind.takeIf { linkedTo != null }, linkRecordId = linkedTo,
                 act = r.act, saidNow = r.now,
-                // Only an item the filer filed has one. Null too when he said a time that is no past day ("ages ago").
-                day = if (r.now == null) null else (if (r.whenExpr == null || ofTheNote) ctx.today else DateResolver.resolveDay(r.whenExpr, ctx.today))?.toEpochDay(),
+                // Only an item the filer filed has one. A time still to come is not when it happened or was said, so the day
+                // is the note's. Null when he said a time that is no past day ("ages ago").
+                day = if (r.now == null) null else (
+                    if (r.whenExpr == null || ofTheNote || DateResolver.toCome(r.whenExpr, ctx.today)) ctx.today
+                    else DateResolver.resolveDay(r.whenExpr, ctx.today)
+                    )?.toEpochDay(),
             )
 
             val whereabouts = if (r.kind == RecordKind.PLACED || r.kind == RecordKind.LOAN) {

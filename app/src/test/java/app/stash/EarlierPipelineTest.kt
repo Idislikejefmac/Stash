@@ -571,6 +571,50 @@ class EarlierPipelineTest {
         assertEquals("one the note already had stays as it was", true to null, nudge(known))
     }
 
+    /** One whose life is over is stored as stopped, as the daily upkeep would have left it. */
+    @Test fun aToDoFirstFoundInAnEarlierNoteWhoseLifeIsOverIsStoredAsStopped() = runBlocking {
+        val undatedOld = old("Something about the gutters")
+        val tonight = old("Something about the parcel", after = 60 * DAY)
+        val undatedNew = old("Something about the kayak", after = 10 * DAY)
+        val past = old("Something about the fence", after = 25 * DAY)
+        val coming = old("Something about the permit", after = 3 * DAY)
+        clock.advance(2 * DAY) // 20 February 2027
+        answer = { a ->
+            val note = a.getString("note")
+            val item = item(note, "to_do")
+            when {
+                "parcel" in note -> item.put("when", whenOf("tonight", named = "tonight"))
+                "fence" in note -> item.put("when", byDate("on the seventeenth", 2, 17, 2027).put("strictness", "on"))
+                "permit" in note -> item.put("when", byDate("on the twenty fifth", 2, 25, 2027).put("strictness", "on"))
+            }
+            listOf(item)
+        }
+        earlier.queueRest()
+        pass()
+        suspend fun left(c: CaptureEntity) = task(c).let { Triple(it.state, it.quiet, it.nextNudgeOn) }
+        val stopped = Triple(TaskState.EXPIRED, true, null as String?)
+        val quiet = Triple(TaskState.OPEN, true, null as String?)
+        assertEquals("tonight, forty days ago", stopped, left(tonight))
+        assertEquals("undated, a hundred days old", stopped, left(undatedOld))
+        assertEquals("a date three days past", quiet, left(past))
+        assertEquals("undated, thirty days old", quiet, left(undatedNew))
+        assertEquals(Triple(TaskState.OPEN, false, "2027-02-25" as String?), left(coming))
+        assertEquals(ClosedHow.EXPIRED, task(tonight).closedHow)
+        assertEquals(clock.now(), task(tonight).closedAt)
+        assertNull(task(tonight).expiresOn)
+
+        // A new note read late is not an earlier one: it is left to the daily upkeep.
+        from = clock.now() + 1
+        clock.advance(DAY)
+        val new = repo.captures.insertCapture("Oil the trellis hinges", "Oil the trellis hinges", zone = "UTC")
+        clock.advance(100 * DAY)
+        answer = { a -> listOf(item(a.getString("note"), "to_do")) }
+        pass()
+        assertTrue(byModel(new))
+        assertEquals(TaskState.OPEN, task(new).state)
+        assertFalse(task(new).quiet)
+    }
+
     @Test fun aRepeatedToDoIsStillFoldedIntoTheOlderOne() = runBlocking {
         val a = old("Something about the gutters")
         val b = old("Something else about gutters")

@@ -811,6 +811,7 @@ class Container(
             hooks = { afterProjection.toList() }, spend = spend,
             allowed = { capabilities.isOn(Capability.MODEL_FILING) && settings.activeKey() != null },
             online = { hasNetwork() }, askForPass = { scheduler.enqueueNow() }, privateWords = { settings.alwaysPrivateWords },
+            lifetimes = { settings.lifetimes },
         )
     }
 
@@ -831,6 +832,7 @@ class Container(
             canSpend = { !spend.atLimit() },
             sendFrom = { settings.filingFrom },
             earlier = earlierNotes,
+            lifetimes = { settings.lifetimes },
         )
     }
 

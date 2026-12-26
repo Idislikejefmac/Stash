@@ -45,6 +45,17 @@ Checks for part A: `FilingTest`, `FilerFillsTest`, `FilerMappingTest`; `Anthropi
 | things | "at most 8" becomes "at most 24" (`FilerShape.MAX_THINGS = 24`; `KEEP_THINGS` is then removed) |
 | when | Add: "when is the time of this item only. A day or time that belongs to something else the note mentions, such as what a thing is for, is not this item's: 'got candles for the dinner on December 12th' has when null. 'this morning', 'this afternoon' and 'earlier today' are named today." |
 
+**Added from the rehearsal on the real notes (2026-12-26; log, "What a read-through of the rehearsal found").** The phone-side guards are card [63](63-rehearsal-fixes-phone-side.md); these are the faults only the instruction can mend. Examples are invented.
+
+| Bullet | Change |
+| --- | --- |
+| Opening, after the sentence added above | "While they are in a shop, what they say they have or have got so far ('we have walnuts', 'we've got sour cream and a thing of soap') is bought there: it belongs in that one bought item, not in a fact." |
+| type, to_do | "to_do is for something they need, want or ought to do later ('need to', 'have to', 'should', 'want to', 'remember to', or a plain instruction such as 'call the vet'). What they are doing, are about to do, or are having ('I'm going to go pick up Maisie', 'now I'm going to try to sleep', 'we're having pie tonight') is happened, or musing, not a to_do. A note of one word is unsure." |
+| when, after the sentence added above | "A day by which something is due or will arrive is not when this item happened: 'ordered a kettle, it should be here by Saturday' and 'they will send the refund sometime in January' have when null." |
+| place | Add: "A plain word for a kind of place ('the store', 'the shop', 'home', 'outside') is place only on a to_do or reminder; on anything else leave place ''." |
+
+New sentences for the measurement, beside those below: "we're at Halloran's, we have walnuts and canned soup, we've got sour cream and dish soap so far" (one bought item, four things, now); "I'm going to go pick up Maisie from the pool" (not a to-do); "ordered a kettle, it should be here by Saturday" (bought, day 0); "they said the refund comes sometime in January" (day 0); "cancel" (unsure, no to-do); "had soup at home with the bread from Finch's" (no shop on the eating).
+
 `FilerScript.VERSION` becomes "f5". The reply's shape does not change, so `FilerShape.REPLY_SCHEMA`, `FilingJson` and the database are untouched.
 
 **New sentences for the measurement** (`app/src/test/resources/filer/kinds.jsonl`, `k73` on, invented; `KindsScore.Expected` gains two optional fields, `remind` and `at_place`, marked only when present):

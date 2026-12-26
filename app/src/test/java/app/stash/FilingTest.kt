@@ -116,6 +116,44 @@ class FilingTest {
         assertTrue(FilingChecks.check(nine.take(8), note, emptySet()).codes.isEmpty())
     }
 
+    @Test fun aNoteOfOneWordGivesNoToDo() {
+        for (t in listOf(FiledType.TO_DO, FiledType.REMINDER)) {
+            val f = check(item(t, quote = "Gutters").copy(act = Act.BOUGHT), "  Gutters.  ")
+            assertEquals(t.name, FiledType.UNSURE, f.items.single().type)
+            assertNull(f.items.single().act)
+            assertEquals(listOf(FilingCode.ONE_WORD), f.codes)
+            val two = check(item(t, quote = "Gutters"), "Clean gutters")
+            assertEquals(t, two.items.single().type)
+            assertTrue(two.codes.isEmpty())
+        }
+        val each = FilingChecks.check(listOf(item(FiledType.TO_DO, quote = "Gutters"), item(FiledType.REMINDER, quote = "Gutters")), "Gutters", emptySet())
+        assertEquals(List(2) { FilingCode.ONE_WORD }, each.codes)
+        val fact = check(item(FiledType.FACT, quote = "Gutters"), "Gutters")
+        assertEquals(FiledType.FACT, fact.items.single().type)
+        assertTrue(fact.codes.isEmpty())
+    }
+
+    @Test fun theOneShopOfTheNoteIsGivenToEveryPurchaseWithNone() {
+        val text = "We are at Halloran's, got limes and soap, then Pellam's. Get bulbs"
+        val there = item(FiledType.HAPPENED, quote = "We are at Halloran's").copy(place = "Halloran's", placeKinds = listOf(NameKind.STORE), now = true)
+        val limes = item(FiledType.HAPPENED, quote = "got limes").copy(act = Act.BOUGHT)
+        val soap = item(FiledType.HAPPENED, quote = "soap").copy(act = Act.BOUGHT)
+        val bulbs = item(FiledType.TO_DO, quote = "Get bulbs").copy(act = Act.BOUGHT)
+        val visited = item(FiledType.HAPPENED, quote = "got limes")
+        fun places(vararg items: FiledItem) = FilingChecks.check(items.toList(), text, emptySet()).also { assertTrue(it.codes.isEmpty()) }.items
+
+        val one = places(there, limes, soap, bulbs, visited)
+        assertEquals(listOf("Halloran's", "Halloran's", "Halloran's", null, null), one.map { it.place })
+        assertEquals(listOf(NameKind.STORE), one[1].placeKinds)
+        assertTrue(one[3].placeKinds.isEmpty())
+
+        val elsewhere = item(FiledType.HAPPENED, quote = "then Pellam's").copy(place = "Pellam's")
+        assertEquals(listOf("Halloran's", "Pellam's", null), places(there, elsewhere, limes).map { it.place })
+        assertEquals("a bought item keeps its own", listOf("Pellam's"), places(elsewhere.copy(act = Act.BOUGHT)).map { it.place })
+        assertEquals(listOf("Halloran's", "halloran's", "Halloran's"), places(there, there.copy(place = "halloran's"), limes).map { it.place })
+        assertEquals("a to-do's place is not the shop of a purchase", listOf("Pellam's", null), places(bulbs.copy(place = "Pellam's"), limes).map { it.place })
+    }
+
     @Test fun theQuoteMustBeInTheNote() {
         val ok = check(item(quote = "The  BLUE   tent"))
         assertEquals(1, ok.items.size)

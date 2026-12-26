@@ -27,10 +27,11 @@ class DateResolverTest {
         assertEquals(d(2026, 11, 2), day(DateExpr("last week", which = "last", n = 1, unit = "week")))
         assertEquals(d(2026, 11, 9), day(named("this_week"))); assertEquals(d(2026, 11, 9), day(named("this_week"), sun))
         assertEquals(d(2026, 10, 1), day(DateExpr("last month", which = "last", unit = "month")))
-        assertEquals(d(2026, 11, 7), day(named("this_weekend"))); assertEquals(sat, day(named("this_weekend"), sun))
+        // On a weekday "this weekend" is the coming one.
+        assertNull(day(named("this_weekend"))); assertEquals(sat, day(named("this_weekend"), sun))
         assertEquals(d(2026, 11, 7), day(DateExpr("last weekend", named = "this_weekend", which = "last"), sun))
         assertEquals(d(2026, 11, 7), day(DateExpr("last weekend", named = "this_weekend", which = "last")))
-        assertEquals(d(2026, 3, 1), day(DateExpr("in March", month = 3))); assertEquals(d(2025, 12, 1), day(DateExpr("in December", month = 12)))
+        assertEquals(d(2026, 3, 1), day(DateExpr("in March", month = 3))); assertEquals(d(2025, 12, 1), day(DateExpr("in December", month = 12), d(2026, 6, 15)))
         assertEquals(d(2024, 12, 1), day(DateExpr("in December 2024", month = 12, year = 2024))); assertEquals(d(2019, 1, 1), day(DateExpr("in 2019", year = 2019)))
         assertEquals(d(2026, 11, 3), day(DateExpr("on the 3rd", day = 3))); assertEquals(d(2026, 10, 14), day(DateExpr("on the 14th", day = 14)))
         assertEquals("not every month has one", d(2026, 1, 31), day(DateExpr("the 31st", day = 31), d(2026, 3, 5)))
@@ -72,6 +73,55 @@ class DateResolverTest {
             assertEquals(e.said, DateResolver.resolveHappened(e, wed), DateResolver.resolveHappenedInNote(e, wed))
     }
 
+    @Test fun aTimeStillToComeIsToldFromWhatHeSaid() {
+        val nov = wed
+        val dec = d(2026, 12, 18)
+        fun t(said: String, today: LocalDate = nov, e: DateExpr = DateExpr(said)) = Triple(e.copy(said = said), today, said)
+        fun x(said: String, today: LocalDate = nov, make: (DateExpr) -> DateExpr) = t(said, today, make(DateExpr(said)))
+        val yes = listOf(
+            // 1 to 3: a deadline, "next", a named time ahead.
+            x("Saturday") { it.copy(weekday = "sat", strictness = "by") },
+            x("Friday") { it.copy(weekday = "fri", which = "next") },
+            x("a") { it.copy(named = "tomorrow") }, x("b") { it.copy(named = "next_weekend") }, x("c") { it.copy(named = "next_week") },
+            x("d") { it.copy(named = "end_of_month") }, x("e") { it.copy(named = "soon") }, x("f") { it.copy(named = "someday") },
+            // 4: the words it starts with.
+            t("by Friday"), t("Before the party"), t("until May"), t("till then"), t("no later than noon"), t("within a week"),
+            t("next spring"), t(" This coming Monday "), t("coming weeks"),
+            // 5: a count ahead.
+            x("in two weeks") { it.copy(n = 2, unit = "week") }, x("a week from now") { it.copy(n = 1, unit = "week") },
+            // 6: this weekend, told on a weekday.
+            x("this weekend") { it.copy(named = "this_weekend") },
+            // 7: a month and day ahead.
+            x("November 13") { it.copy(month = 11, day = 13) }, x("5 May 2030") { it.copy(month = 5, day = 5, year = 2030) },
+            // 8: a month alone, near ahead and long gone.
+            x("sometime in January", dec) { it.copy(month = 1) }, x("in December") { it.copy(month = 12) },
+            x("in December 2026") { it.copy(month = 12, year = 2026) },
+            x("in March 2027") { it.copy(month = 3, year = 2027) },
+            // 9: a year ahead.
+            x("in 2030") { it.copy(year = 2030) },
+        )
+        val no = listOf(
+            x("Saturday") { it.copy(weekday = "sat", strictness = "on") },
+            x("last Friday") { it.copy(weekday = "fri", which = "last") },
+            x("a") { it.copy(named = "today") }, x("b") { it.copy(named = "yesterday") }, x("c") { it.copy(named = "this_week") },
+            t("byron's day"), t("nearby"), t("beforehand"), t("the next day"), t("ages ago"),
+            x("two weeks ago") { it.copy(n = 2, unit = "week") }, x("inside two weeks") { it.copy(n = 2, unit = "week") },
+            t("in a bit"),
+            x("this weekend", sat) { it.copy(named = "this_weekend") }, x("this weekend", sun) { it.copy(named = "this_weekend") },
+            x("last weekend") { it.copy(named = "this_weekend", which = "last") },
+            x("November 9") { it.copy(month = 11, day = 9) }, x("June 1") { it.copy(month = 6, day = 1) },
+            x("5 May 2020") { it.copy(month = 5, day = 5, year = 2020) }, x("February 30 2030") { it.copy(month = 2, day = 30, year = 2030) },
+            x("in March") { it.copy(month = 3) }, x("in November") { it.copy(month = 11) },
+            x("in January") { it.copy(month = 1) }, x("in November 2026") { it.copy(month = 11, year = 2026) },
+            x("in June", dec) { it.copy(month = 6) }, x("in January", dec) { it.copy(month = 1, which = "last") },
+            x("a Monday in January", dec) { it.copy(month = 1, weekday = "mon") }, x("x") { it.copy(month = 13, year = 2030) },
+            x("in 2019") { it.copy(year = 2019) }, x("in 2026") { it.copy(year = 2026) },
+            x("on the 14th") { it.copy(day = 14) }, x("Sunday") { it.copy(weekday = "sun") },
+        )
+        for ((e, today, said) in yes) assertEquals("$today $said $e", true, DateResolver.toCome(e, today))
+        for ((e, today, said) in no) assertEquals("$today $said $e", false, DateResolver.toCome(e, today))
+    }
+
     @Test fun aTimeWithNoDayIsOfTheNotesDay() {
         val zone = java.time.ZoneId.of("America/Phoenix")
         val nine = wed.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
@@ -96,6 +146,11 @@ class DateResolverTest {
         for (s in listOf("this morning", "This Morning.", "this afternoon", "this evening", "earlier today", "today", "earlier", "just now"))
             assertEquals(s, true, same(DateExpr(s)))
         for (s in listOf("tonight", "in the morning", "at night", "a while back", "earlier this week")) assertEquals(s, false, same(DateExpr(s)))
+        // Minutes or an hour or so, before or after.
+        for (s in listOf("about five minutes ago", "in a few minutes", "an hour ago", "a second ago", "a moment ago", "half an hour ago", "a couple of hours ago"))
+            assertEquals(s, true, same(DateExpr(s)))
+        for (s in listOf("five minutes ago last Tuesday", "ages ago", "two weeks ago", "hours ago", "a few minutes before Monday"))
+            assertEquals(s, false, same(DateExpr(s)))
         // Any day part, and it is not this rule's business.
         for (e in listOf(
             DateExpr("x", named = "today"), DateExpr("x", weekday = "mon"), DateExpr("x", which = "this"), DateExpr("x", n = 1),

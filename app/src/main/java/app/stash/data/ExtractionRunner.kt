@@ -18,6 +18,7 @@ import app.stash.domain.ItemRecordRef
 import app.stash.domain.ProjectionContext
 import app.stash.domain.Projector
 import app.stash.domain.RecordsFromPictures
+import app.stash.domain.TaskLifetimes
 import app.stash.domain.TaskRules
 import app.stash.model.ExtractContext
 import app.stash.model.ExtractResult
@@ -63,6 +64,8 @@ class ExtractionRunner(
      * the context says to keep the note back, so that one which was not checked is never sent.
      */
     private val hostedMayRead: () -> Boolean = { false },
+    /** How long a to-do lives: one first found in an earlier note may be over already. */
+    private val lifetimes: () -> TaskLifetimes = { TaskLifetimes() },
     private val defaultZone: () -> ZoneId = { ZoneId.systemDefault() },
 ) {
     sealed interface Outcome {
@@ -262,7 +265,8 @@ class ExtractionRunner(
 
     /**
      * Card 50 item 6: a to-do first found in an earlier note is quiet, so that sorting old notes starts no wave of
-     * reminders, unless its date is today or later: that one is nudged as a dated to-do is. One the note already had goes on as it was: nudged, quiet, no longer asked about, or folded into another. Call before
+     * reminders, unless its date is today or later: that one is nudged as a dated to-do is. One whose life is over is
+     * stored as stopped. One the note already had goes on as it was: nudged, quiet, no longer asked about, or folded into another. Call before
      * the note's records are replaced.
      */
     private suspend fun quietly(capture: CaptureEntity, bundles: List<RecordBundle>): Quieted {
@@ -286,7 +290,7 @@ class ExtractionRunner(
             val t = b.task ?: return@map b
             val (r, old) = had.firstOrNull { (r, _) ->
                 only || ExtractionChecks.quoteInText(r.quote, b.record.quote) || ExtractionChecks.quoteInText(b.record.quote, r.quote)
-            } ?: return@map b.copy(task = firstFound(t, today))
+            } ?: return@map b.copy(task = firstFound(t, today, zone))
             same.putIfAbsent(r.id, b.record.id)
             val going = t.copy(
                 state = old.state, closedAt = old.closedAt, closedHow = old.closedHow, quiet = old.quiet, expiresOn = old.expiresOn,
@@ -301,9 +305,12 @@ class ExtractionRunner(
         return Quieted(out, same)
     }
 
-    private fun firstFound(t: TaskEntity, today: LocalDate): TaskEntity {
-        val on = dateToCome(t, today) ?: return t.copy(quiet = true, nextNudgeOn = null)
-        return t.copy(quiet = false, nextNudgeOn = on)
+    /** One whose life is over already, by the daily upkeep's rule, is stored as the upkeep would have left it. */
+    private fun firstFound(t: TaskEntity, today: LocalDate, zone: ZoneId): TaskEntity {
+        dateToCome(t, today)?.let { return t.copy(quiet = false, nextNudgeOn = it) }
+        val quiet = t.copy(quiet = true, nextNudgeOn = null)
+        if (!TaskRules.expiresOn(quiet, lifetimes(), zone).isBefore(today)) return quiet
+        return TaskRules.expire(quiet, clock.now()).copy(expiresOn = null)
     }
 
     /** The first nudge for a due date the to-do did not have before. */

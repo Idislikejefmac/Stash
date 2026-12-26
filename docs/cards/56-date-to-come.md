@@ -73,3 +73,5 @@ Built 2026-12-25. `DateResolver.resolveHappenedInNote` (`domain/DateResolver.kt`
 Tests: `DateTest` has a new test with every row of the table, and the `resolveDay` test checks the same rows; `AskRouterTest` has the November 13 question; `ProjectorTest` has the two new tests, and `loanFillsWhereaboutsAndTheSaidDate` now expects no day. `ExtractionLogicTest` needed no change: its `DateExpr("Jan 5")` only goes to JSON and back.
 
 1481 unit tests, 0 failed, 2 skipped. Gate, whole corpus: A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0. With the saved filing recording: A 44, B 39, C 6, N 5, P 7, M 11, W 0, I 0, 0 requests not recorded. Both as before.
+
+**Changed by card [63](63-rehearsal-fixes-phone-side.md), 2026-12-26:** an item filed by the model whose month and day are still to come is now put on the note's day (`day`), not left with none; `happened_on` is still empty.

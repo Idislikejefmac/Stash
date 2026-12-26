@@ -48,7 +48,7 @@ data class FiledItem(
 )
 
 /** Why the checks changed or dropped something. Names only. */
-enum class FilingCode { TOO_MANY, QUOTE_NOT_FOUND, NOT_SAID, LONG_NUMBER, LINK_UNKNOWN, MISSING_FIELD }
+enum class FilingCode { TOO_MANY, QUOTE_NOT_FOUND, NOT_SAID, LONG_NUMBER, LINK_UNKNOWN, MISSING_FIELD, ONE_WORD }
 
 /** The items that passed, and one code for each thing that did not. No items means there is nothing to store. */
 data class Filing(val items: List<FiledItem>, val codes: List<FilingCode>)
@@ -320,13 +320,25 @@ object FilingChecks {
     const val MAX_WORD = 30
 
     private val TIME = Regex("([01][0-9]|2[0-3]):[0-5][0-9]")
+    private val SPACES = Regex("\\s+")
 
     /** [sentNote] is the note as it was sent (numbers blanked); [offered] the related items' numbers in the request. */
     fun check(items: List<FiledItem>, sentNote: String, offered: Set<Int>): Filing {
         val codes = mutableListOf<FilingCode>()
         if (items.size > FilerShape.MAX_ITEMS) codes += FilingCode.TOO_MANY
         val kept = items.take(FilerShape.MAX_ITEMS).mapNotNull { checkOne(it, sentNote, offered, codes) }
-        return Filing(kept, codes)
+        return Filing(carryShop(kept), codes)
+    }
+
+    /** The one shop the note's happenings name is where each thing bought with no place was bought. */
+    private fun carryShop(items: List<FiledItem>): List<FiledItem> {
+        val named = items.filter { it.type == FiledType.HAPPENED && it.place != null }
+        if (named.distinctBy { SubjectResolver.normalise(it.place!!) }.size != 1) return items
+        val place = named.first().place
+        val kinds = named.firstOrNull { it.placeKinds.isNotEmpty() }?.placeKinds.orEmpty()
+        return items.map {
+            if (it.type == FiledType.HAPPENED && it.act == Act.BOUGHT && it.place == null) it.copy(place = place, placeKinds = kinds) else it
+        }
     }
 
     private fun checkOne(
@@ -371,7 +383,15 @@ object FilingChecks {
         }
         if (missing) codes += FilingCode.MISSING_FIELD
 
-        val type = if (missing) FiledType.FACT else item.type
+        // A note of one word asks for nothing to be done.
+        val oneWordTask = (item.type == FiledType.TO_DO || item.type == FiledType.REMINDER) && note.trim().split(SPACES).size <= 1
+        if (oneWordTask) codes += FilingCode.ONE_WORD
+
+        val type = when {
+            missing -> FiledType.FACT
+            oneWordTask -> FiledType.UNSURE
+            else -> item.type
+        }
 
         fun kinds(list: List<NameKind>, of: NameKind.Of) = list.filter { it.of == of }.distinct().take(NameKind.MAX)
         val things = item.things.map { it.copy(name = it.name.trim()) }.filter { said(it.name) }

@@ -120,6 +120,20 @@ class FilerMappingTest {
 
     private fun Projection.names(type: SubjectType) = newSubjects.filter { it.type == type }.map { it.name }
 
+    @Test fun thingsBoughtAreStoredAtTheShopTheNoteNames() {
+        val note = "We are at Halloran's and got limes and soap"
+        val items = JSONArray()
+        for (r in listOf(
+            reply(note, place = "Halloran's", now = true), reply(note, act = "bought", things = listOf("limes"), now = true),
+            reply(note, act = "bought", things = listOf("soap"), now = true),
+        )) items.put(JSONObject(r).getJSONArray("items").getJSONObject(0).put("title", "Item ${items.length()}"))
+        val p = stored(note, JSONObject().put("items", items).toString())
+        val shop = p.newSubjects.single { it.type == SubjectType.PLACE }
+        assertEquals("Halloran's", shop.name)
+        assertEquals(List(3) { shop.id }, p.bundles.map { it.record.placeSubjectId })
+        assertEquals(List(3) { "Halloran's" }, p.bundles.map { it.record.placeText })
+    }
+
     @Test fun aLongShoppingListIsOneItemWithEveryThingInTheOrderSaid() {
         val list = listOf("paper towels", "trash bags", "butter", "eggs", "bananas", "frozen peas", "tortillas", "rice", "coffee", "batteries", "dish soap", "sponges", "foil", "birthday card")
         val note = "we're at Halloran's and we got ${list.joinToString(" ")}"

@@ -343,7 +343,7 @@ class ProjectorTest {
         assertEquals("2026-11-05", b.record.happenedOn)
     }
 
-    @Test fun aMonthAndDayStillToComeGivesAFiledItemNoDayButKeepsHisWords() {
+    @Test fun aMonthAndDayStillToComePutsAFiledItemOnTheNotesDayAndKeepsHisWords() {
         fun filed(e: DateExpr) = Projector.project(
             capture("t"), "x",
             listOf(CheckedRecord(ExtractedRecord(RecordKind.EVENT, "t", "t", whenExpr = e, sure = Confidence.HIGH, now = false))), ctx(),
@@ -351,12 +351,37 @@ class ProjectorTest {
 
         val ahead = filed(DateExpr("November 13", month = 11, day = 13))
         assertNull(ahead.happenedOn)
-        assertNull(ahead.day)
+        assertEquals("the note's day", today.toEpochDay(), ahead.day)
         assertEquals("November 13", ahead.happenedText)
         val back = filed(DateExpr("November 9", month = 11, day = 9))
         assertEquals("2026-11-09", back.happenedOn)
         assertEquals(LocalDate.of(2026, 11, 9).toEpochDay(), back.day)
         assertEquals("November 9", back.happenedText)
+    }
+
+    @Test fun aTimeStillToComeIsNotTheDayAFiledItemHappened() {
+        fun filed(e: DateExpr, on: LocalDate = today, kind: RecordKind = RecordKind.EVENT) = Projector.project(
+            capture("t", at = on.atTime(12, 0).toInstant(zone).toEpochMilli()), "x",
+            listOf(CheckedRecord(ExtractedRecord(kind, "t", "t", whenExpr = e, sure = Confidence.HIGH, now = false))),
+            ProjectionContext(today = on, zone = zone, now = 7L, newId = counter()),
+        ).bundles.single().record
+        fun dayAndHappened(e: DateExpr, on: LocalDate = today, kind: RecordKind = RecordKind.EVENT) =
+            filed(e, on, kind).let { it.day?.let(LocalDate::ofEpochDay) to it.happenedOn }
+
+        val by = DateExpr("by Saturday", weekday = "sat", strictness = "by")
+        assertEquals(today to null, dayAndHappened(by))
+        assertEquals("by Saturday", filed(by).happenedText)
+        val dec = LocalDate.of(2026, 12, 18)
+        assertEquals(dec to null, dayAndHappened(DateExpr("sometime in January", month = 1), dec, RecordKind.REFERENCE))
+        val nov15 = LocalDate.of(2026, 11, 15)
+        assertEquals(nov15 to null, dayAndHappened(DateExpr("November seventeenth", month = 11, day = 17), nov15))
+        assertEquals(today to today.toString(), dayAndHappened(DateExpr("about five minutes ago")))
+        assertEquals(today.minusDays(1) to "2026-11-10", dayAndHappened(DateExpr("last night", named = "yesterday")))
+        val saturday = LocalDate.of(2026, 11, 14)
+        assertEquals(LocalDate.of(2026, 11, 8) to "2026-11-08", dayAndHappened(DateExpr("on Sunday", weekday = "sun"), saturday))
+        assertEquals(null to null, dayAndHappened(DateExpr("ages ago")))
+        assertEquals(today to null, dayAndHappened(DateExpr("in two weeks", n = 2, unit = "week")))
+        assertEquals(today.minusDays(14) to "2026-10-28", dayAndHappened(DateExpr("two weeks ago", n = 2, unit = "week")))
     }
 
     @Test fun placedSupersedesTheItemsNewestCurrentRecordAndPinsIt() {

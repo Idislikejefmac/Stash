@@ -11,6 +11,7 @@ import app.stash.domain.EarlierWords
 import app.stash.domain.ExtractionJson
 import app.stash.domain.FilingWords
 import app.stash.domain.SpendGuard
+import app.stash.domain.TaskLifetimes
 import app.stash.domain.Topics
 import app.stash.model.ExtractContext
 import app.stash.model.ExtractResult
@@ -85,6 +86,7 @@ class EarlierSorting(
     private val askForPass: () -> Unit,
     private val privateWords: () -> List<String> = { emptyList() },
     private val clock: Clock = Clock.System,
+    private val lifetimes: () -> TaskLifetimes = { TaskLifetimes() },
 ) {
     private val changing = Mutex()
 
@@ -135,7 +137,7 @@ class EarlierSorting(
     suspend fun putBack(captureId: String) = changing.withLock {
         if (captures.hasPinnedRecord(captureId)) return@withLock
         earlier.rememberPutBack(captureId)
-        val runner = ExtractionRunner(db, records, clock)
+        val runner = ExtractionRunner(db, records, clock, lifetimes = lifetimes)
         val outcome = runner.readWith(captureId, rules.name, earlier = true) { c, ctx ->
             ExtractionRunner.Produced(rules.name, rules.extract(c.text, ctx))
         }
