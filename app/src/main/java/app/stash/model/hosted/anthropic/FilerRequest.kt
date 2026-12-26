@@ -23,7 +23,7 @@ import java.util.Locale
  */
 object FilerRequest {
     const val MAX_TOKENS = 4_000
-    const val EFFORT = "low"
+    const val EFFORT = "medium"
     const val MAX_WORDS = 150
     const val MAX_QUOTE = 300
 

@@ -88,7 +88,7 @@ class AnthropicFilerTest {
         assertEquals("2026-10-21", r.headers["anthropic-version"])
         assertEquals(30_000, r.timeoutMs)
         assertEquals(setOf("model", "max_tokens", "system", "messages", "output_config"), body.keys().asSequence().toSet())
-        assertEquals("low", body.getJSONObject("output_config").getString("effort"))
+        assertEquals("medium", body.getJSONObject("output_config").getString("effort"))
     }
 
     /** Card 52b: the instruction may change, this paragraph of it may not. */
