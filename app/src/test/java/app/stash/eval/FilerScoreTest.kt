@@ -171,7 +171,8 @@ class FilerScoreTest {
                 "s02" -> items.remove(0)
                 "s08" -> items.put(JSONObject(o.toString()).put("quote", "Testing"))
                 "s21" -> o.put("type", "fact")
-                "s32" -> o.put("when", JSONObject.NULL)
+                // The stand-in gives the candles no when (card 52b), so here the reply is the one that gives it.
+                "s32" -> o.put("when", JSONObject("""{"said": "December 12th", "named": "", "weekday": "", "which": "", "n": null, "unit": "", "month": 12, "day": 12, "year": null, "strictness": "on", "time": ""}"""))
                 "s37" -> o.getJSONArray("things").remove(13)
             }
         }
@@ -181,7 +182,7 @@ class FilerScoreTest {
                 """s02: item missing "Made pancakes, the last of the blueberries went into them"""",
                 """s08: item added "Testing"""",
                 """s21: type happened / fact ("Took the allergy pill at seven thirty.")""",
-                """s32: when given / none ("Got the beeswax candles and the long mat")""",
+                """s32: when none / given ("Got the beeswax candles and the long mat")""",
                 """s37: things 14 / 13 ("Okay we are at Halloran's and we got pap")""",
                 "s45: no line in the stand-in",
                 "as the stand-in: 38 of 45 notes; differences: act 1, place 1, item missing 1, item added 1, type 1, when 1, things 1",
