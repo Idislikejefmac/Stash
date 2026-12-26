@@ -1,6 +1,6 @@
 # 55b · A place in unquoted words counts only when it could change the answer
 
-**Status: written 2026-12-25, built on the PC 2026-12-26 (see the end), not installed.**
+**Status: written 2026-12-25, built on the PC 2026-12-26 (see the end), not installed.** A fix to card [55](55-walk-guards-whole-note.md) as built (the lead's question (a), 2026-12-25). Read card 55 first.
 
 **Buildable tonight on the PC with nothing sent: yes.** **Needs from the owner:** nothing (no new sentence).
 

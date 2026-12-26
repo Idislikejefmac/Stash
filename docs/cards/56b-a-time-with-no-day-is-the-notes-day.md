@@ -1,6 +1,6 @@
 # 56b · "At seven thirty" with no day means the day of the note
 
-**Status: written 2026-12-25, built on the PC 2026-12-26 (see the end), not installed.**
+**Status: written 2026-12-25, built on the PC 2026-12-26 (see the end), not installed.** A fix beside card [56](56-date-to-come.md) (the lead's question (b), 2026-12-25). Seen while writing card 58's data (`s21`, question `w17`).
 
 **Buildable tonight on the PC with nothing sent: yes.** **Needs from the owner:** nothing (no new sentence).
 
