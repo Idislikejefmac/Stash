@@ -261,10 +261,10 @@ class EarlierNotes(
 
     companion object {
         /**
-         * OWNER REVIEW (card 50, item 4 and the last row of its wording table): whether a note the model has sorted is sent
-         * again, though it is older than the switch, when he corrects a word in it or taps "Read it again". Off until he
-         * has answered: such a note then goes back to the phone's own sorting.
+         * Card 50, item 4 and the last row of its wording table: whether a note the model has sorted is sent again, though
+         * it is older than the switch, when he corrects a word in it or taps "Read it again". The owner said yes
+         * (2026-12-26). Off, such a note goes back to the phone's own sorting.
          */
-        const val RESEND_SORTED_NOTES = false
+        const val RESEND_SORTED_NOTES = true
     }
 }

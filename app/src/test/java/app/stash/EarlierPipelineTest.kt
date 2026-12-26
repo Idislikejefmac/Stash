@@ -332,7 +332,7 @@ class EarlierPipelineTest {
 
     /** Item 4's second case, for both settings of [EarlierNotes.RESEND_SORTED_NOTES]. */
     @Test fun aSortedNoteReadAgainIsSentAgainOnlyIfTheOwnerSaysSo() = runBlocking {
-        assertFalse("the owner has not answered", EarlierNotes.RESEND_SORTED_NOTES)
+        assertTrue("the owner said yes", EarlierNotes.RESEND_SORTED_NOTES)
         val sorted = old("The ladder is in the shed")
         sortedBefore(sorted)
         val never = old("The rake is by the gate")
@@ -528,6 +528,47 @@ class EarlierPipelineTest {
         pass()
         assertEquals(Attention.DUPLICATE_OF_PREFIX + record(missed).id, record(new).attention)
         assertFalse(task(missed).quiet)
+    }
+
+    /** Item 6 as the owner changed it: a date still to come reminds. Today counts as still to come. */
+    @Test fun aToDoFirstFoundInAnEarlierNoteRemindsOnlyForADateStillToCome() = runBlocking {
+        val later = old("Something about the permit")
+        val deadline = old("Something about the form")
+        val today = old("Something about the parcel")
+        val past = old("Something about the fence")
+        val none = old("Something about the gutters")
+        val soon = old("Something about the shed")
+        val known = old("I need to remember to buy lamp oil soon")
+        // One the phone has stopped asking about: a date the model now reads for it does not wake it.
+        db.tasks().update(task(known).copy(quiet = true, nextNudgeOn = null))
+        clock.t = java.time.Instant.parse("2026-11-25T12:00:00Z").toEpochMilli()
+        fun on(said: String, month: Int, day: Int) = byDate(said, month, day, 2026).put("strictness", "on")
+        answer = { a ->
+            val note = a.getString("note")
+            val item = item(note, "to_do")
+            when {
+                "permit" in note -> item.put("when", on("on the first", 12, 1))
+                "form" in note -> item.put("when", byDate("by the fifth", 12, 5, 2026))
+                "parcel" in note -> item.put("when", on("on the twenty fifth", 11, 25))
+                "fence" in note -> item.put("when", on("on the twentieth", 11, 20))
+                "shed" in note -> item.put("when", whenOf("before long", named = "soon"))
+                "lamp" in note -> item.put("when", on("on the second", 12, 2))
+                else -> item
+            }
+            listOf(item)
+        }
+        earlier.queueRest()
+        pass()
+        suspend fun nudge(c: CaptureEntity) = task(c).let { it.quiet to it.nextNudgeOn }
+        assertEquals(DueKind.ON, task(later).dueKind)
+        assertEquals("on its date", false to "2026-12-01", nudge(later))
+        // A deadline is nudged as any deadline is: half way from today.
+        assertEquals(false to "2026-11-30", nudge(deadline))
+        assertEquals("today", false to "2026-11-25", nudge(today))
+        assertEquals("a past date", true to null, nudge(past))
+        assertEquals("no date", true to null, nudge(none))
+        assertEquals("soon is no date", true to null, nudge(soon))
+        assertEquals("one the note already had stays as it was", true to null, nudge(known))
     }
 
     @Test fun aRepeatedToDoIsStillFoldedIntoTheOlderOne() = runBlocking {

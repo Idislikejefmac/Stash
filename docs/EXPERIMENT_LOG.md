@@ -1493,3 +1493,10 @@ Tried and rejected, each measured on the filed scorecard:
 - **Before it is turned on:** an earlier note about another day ("yesterday I was at ..."), or one that only mentions the shop, would also make the next item "bought there". No guard was built; add one first.
 - **Card 52b part A:** the check on the model's reply keeps up to 24 things (`Filing.KEEP_THINGS`); the instruction text still says eight and is unchanged, so every recorded request replays. Spoken `w04` from B to A: the group is A 13, B 1, C 1, P 1, M 1, W 0, I 0 and its A floor is 13. `FilingTest`'s "eight at most" expectation became 24 (the card had not named it). The `remark` on `s37` in `spoken/filed.jsonl` still says eight are kept.
 - 1659 tests, 0 failed, 2 skipped. Old scorecards unchanged; the debug app builds.
+
+## 2026-12-26: the owner's "yes all" (D107); card 62 turned on with a guard, two changes to card 50, PC only
+
+- The owner answered "yes all" to the 16 items of the morning list at 09:10. Built from it the same morning by a Sonnet agent, then checked by the lead (diff read, all unit tests, the gate run afresh, the debug app built).
+- **Card 62 is on** (`WalkRules.EARLIER_PLACE_LEADS = true`) with a guard: the earlier note must hold a "happened" item the filer marked as said of now, of the day the note was made, and the item answered must be of that day too. Another day, a plan, or a shop only mentioned leaves the answer at "Probably at ...". The guard is as good as the model's `now` mark. Spoken `w01` from C to A; the group is A 14, B 1, C 0, P 1, M 1, W 0, I 0; floors A 14, AB 15.
+- **Card 50:** a note the model sorted is sent again when corrected or read again (`RESEND_SORTED_NOTES = true`; the sentence saying so is now in `PRIVACY.md`). A to-do first found in an earlier note reminds if its date is today or later, by the ordinary rule (a "by" date first reminds part of the way there, not on the last day).
+- 1661 tests, 0 failed, 2 skipped. Old corpus and model-filed scorecards unchanged (A 39 and A 44, W 0, I 0); the recording replays. Nothing installed, sent or spent.

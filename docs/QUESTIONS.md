@@ -335,6 +335,8 @@ By default API inputs are not used for training and are kept for a limited perio
 
 From the design audit and the cards written that night (50, 52b, 53c, 55 to 62). Answer with the numbers: `yes all`, or `yes 1 2 3` and `no 13`. Each line says what it costs and what the audit recommends. Keep this list true: strike a line when it is answered.
 
+**Answered 2026-12-26, 09:10: the owner typed `yes all`. All 16 are yes.** A yes to a paid run covers that run at about the cost shown, not more. What is done and what is still to do for each is in the handoff.
+
 | # | What | Cost | Recommended |
 | --- | --- | --- | --- |
 | 1 | Install: card 49 and what the night built go on the phone, after a safety copy. The new switch stays off until you turn it on | Free | Yes |

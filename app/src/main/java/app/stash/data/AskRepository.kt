@@ -101,6 +101,7 @@ class AskRepository(
                         replaces = rec.supersedesRecordId,
                         mayCorrect = rec.linkRecordId.takeIf { rec.linkKind == LinkKind.CORRECTS && (rec.linkState == null || rec.linkState == LinkState.ASKED) },
                         placeEarlierMs = earlier?.let { cap.createdAt - it.first.createdAt }, placeEarlierRecord = earlier?.second?.id,
+                        now = rec.saidNow == true,
                     ),
                     otherWords = SearchDocs.jsonList(rec.otherWords),
                 ) to private

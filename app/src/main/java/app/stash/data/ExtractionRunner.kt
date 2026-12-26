@@ -122,7 +122,7 @@ class ExtractionRunner(
     /**
      * Like [run], but [produce] chooses the extractor name and may report a hosted failure. It may throw. [earlier]: a note
      * the owner asked to have sorted long after he made it (card 50). It is offered only what he said in the hours before
-     * it, it closes and corrects nothing, and a to-do first found in it is quiet.
+     * it, it closes and corrects nothing, and a to-do first found in it is quiet unless its date is still to come.
      */
     suspend fun readWith(
         captureId: String,
@@ -261,8 +261,8 @@ class ExtractionRunner(
     private class Quieted(val bundles: List<RecordBundle>, val same: Map<String, String> = emptyMap())
 
     /**
-     * Card 50 item 6: a to-do first found in an earlier note is quiet, so that sorting old notes starts no reminders. One
-     * the note already had goes on as it was: nudged, quiet, no longer asked about, or folded into another. Call before
+     * Card 50 item 6: a to-do first found in an earlier note is quiet, so that sorting old notes starts no wave of
+     * reminders, unless its date is today or later: that one is nudged as a dated to-do is. One the note already had goes on as it was: nudged, quiet, no longer asked about, or folded into another. Call before
      * the note's records are replaced.
      */
     private suspend fun quietly(capture: CaptureEntity, bundles: List<RecordBundle>): Quieted {
@@ -286,7 +286,7 @@ class ExtractionRunner(
             val t = b.task ?: return@map b
             val (r, old) = had.firstOrNull { (r, _) ->
                 only || ExtractionChecks.quoteInText(r.quote, b.record.quote) || ExtractionChecks.quoteInText(b.record.quote, r.quote)
-            } ?: return@map b.copy(task = t.copy(quiet = true, nextNudgeOn = null))
+            } ?: return@map b.copy(task = firstFound(t, today))
             same.putIfAbsent(r.id, b.record.id)
             val going = t.copy(
                 state = old.state, closedAt = old.closedAt, closedHow = old.closedHow, quiet = old.quiet, expiresOn = old.expiresOn,
@@ -301,12 +301,20 @@ class ExtractionRunner(
         return Quieted(out, same)
     }
 
+    private fun firstFound(t: TaskEntity, today: LocalDate): TaskEntity {
+        val on = dateToCome(t, today) ?: return t.copy(quiet = true, nextNudgeOn = null)
+        return t.copy(quiet = false, nextNudgeOn = on)
+    }
+
+    /** The first nudge for a due date the to-do did not have before. */
+    private fun newDate(t: TaskEntity, old: TaskEntity, today: LocalDate): String? =
+        if (t.dueKind == old.dueKind && t.dueFrom == old.dueFrom && t.dueTo == old.dueTo) null else dateToCome(t, today)
+
     /**
-     * The first nudge for a due date the to-do did not have before, only while that date is still to come. A date long
-     * past, or "soon" said long ago, starts nothing.
+     * The first nudge for [t]'s due date, only while that date is still to come: today counts. A date long past, no date,
+     * or "soon" said long ago, starts nothing.
      */
-    private fun newDate(t: TaskEntity, old: TaskEntity, today: LocalDate): String? {
-        if (t.dueKind == old.dueKind && t.dueFrom == old.dueFrom && t.dueTo == old.dueTo) return null
+    private fun dateToCome(t: TaskEntity, today: LocalDate): String? {
         val end = TaskRules.dueEnd(t)?.takeIf { !it.isBefore(today) } ?: return null
         return NudgePlan.firstNudgeOn(t, today)?.let { maxOf(it, today) }?.takeIf { !it.isAfter(end) }?.toString()
     }

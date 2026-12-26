@@ -1,6 +1,6 @@
 # 53c · The Names screen, with "Same as…" for a name heard two ways
 
-**Status: written 2026-12-25, built on the PC 2026-12-26 (see the end), not installed. Its wording awaits the owner.** This is part C of card [53](53-walks-questions-names.md), changed by [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F9, and with its wording written out as card 53 asked. [KINDS_DESIGN.md](../KINDS_DESIGN.md) section 7. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
+**Status: written 2026-12-25, built on the PC 2026-12-26 (see the end), not installed. Its wording was approved 2026-12-26 (the owner: "yes all", D107).** This is part C of card [53](53-walks-questions-names.md), changed by [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F9, and with its wording written out as card 53 asked. [KINDS_DESIGN.md](../KINDS_DESIGN.md) section 7. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 **Buildable tonight on the PC with nothing sent: yes.** No database version change (`subject.merged_into_id`, `subject.kinds`, `kinds_by` and `revision` are all there).
 **Needs from the owner:** the wording at the end; a phone check after the install.

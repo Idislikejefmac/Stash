@@ -1,6 +1,6 @@
 # 59 · Errands: "next time I'm out", and things for a place
 
-**Status: written 2026-12-25, built on the PC 2026-12-26 (see the end), not installed. Its wording awaits the owner.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F8 and section 5. It rewrites stage 1 of card [11](11-place-reminders.md) without location; the location part is card [60](60-youre-here.md). Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
+**Status: written 2026-12-25, built on the PC 2026-12-26 (see the end), not installed. Its wording was approved 2026-12-26 (the owner: "yes all", D107).** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F8 and section 5. It rewrites stage 1 of card [11](11-place-reminders.md) without location; the location part is card [60](60-youre-here.md). Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 **Buildable tonight on the PC with nothing sent: yes.** No database version change, no new permission, no change to the rules or to the filer's instruction.
 **Needs from the owner:** the wording at the end, and a phone check after the install (`install ok`).

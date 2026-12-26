@@ -1,6 +1,6 @@
 # 62 · A place he said minutes before counts as said
 
-**Status: written 2026-12-25, built on the PC 2026-12-26 switched off (`WalkRules.EARLIER_PLACE_LEADS = false`; see the end), not installed. It is turned on only with the owner's yes.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F6. It reopens one part of D103 ("place carried from an 'I am at' note within three hours, labelled"). Read cards [52](52-filer-fills-kinds.md), [53](53-walks-questions-names.md) and [55](55-walk-guards-whole-note.md) first.
+**Status: written 2026-12-25, built on the PC 2026-12-26, and turned on the same day with a guard on the owner's yes ("yes all", D107; see "Turned on" at the end), not installed.** From [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F6. It reopens one part of D103 ("place carried from an 'I am at' note within three hours, labelled"). Read cards [52](52-filer-fills-kinds.md), [53](53-walks-questions-names.md) and [55](55-walk-guards-whole-note.md) first.
 
 **Buildable tonight on the PC with nothing sent: yes, switched off.** The code and tests can be built now behind one constant; the constant is turned on only after the owner's yes.
 **Needs from the owner:** one decision and one sentence (both below).
@@ -99,3 +99,18 @@ Where the card left room, or something was added:
 Not covered by the rule as written, to weigh before turning it on: the earlier note may be about another day ("yesterday I was at Dunmore's") or only mention the shop ("Dunmore's closes at nine"), and the item is then still taken as bought there on its own day. Such a wrong place shows only in the earlier note quoted under the answer.
 
 **OWNER REVIEW:** "You named Halloran's 12 minutes earlier, in another note.", with "1 minute earlier" and "just before".
+
+## Turned on, with a guard (2026-12-26, D107)
+
+`WalkRules.EARLIER_PLACE_LEADS` is `true`. `Walks.saidEarlier` now also asks, beside the 60 minutes and the same day:
+
+- the earlier note's linked item is a "happened" item (`RecordKind.EVENT`) that the filer marked as said of now (`saidNow`, carried to the walk as `Filed.now`), and its stored day is the day the note was made. So "yesterday I was at Dunmore's", "tomorrow I'm going to Dunmore's" and "Dunmore's closes at nine" (filed as a fact) do not count;
+- the item being answered is of that same day too, so "yesterday I also got a blade" said after "I'm at Dunmore's" is not given as bought there.
+
+When any of these fails the answer says "Probably at ..." as before. Limits:
+
+- It is as good as the model's `now`. Something that happened and is wrongly marked as now (a call from the shop) would still count.
+- It errs towards "Probably at": an earlier "I got screws at Dunmore's" with no sign of being there now no longer counts.
+- Only the linked item of the earlier note is looked at, not its other items.
+
+Tests: `WalksTest.aShopMentionedOrSaidOfAnotherDayDoesNotLead` (new), `theAppAnswersWithTheRuleOn` (was `...Off`, turned round); the "I'm at ..." seed notes in `WalksTest` now set `saidNow`, as the filer does. Spoken group: `w01` from C to A; A 14, B 1, C 0, P 1, M 1, W 0, I 0; floors A 13 to 14 and AB 14 to 15 (`spoken/bars.json`).

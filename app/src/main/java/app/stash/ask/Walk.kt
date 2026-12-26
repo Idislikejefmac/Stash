@@ -76,12 +76,14 @@ data class Filed(
      */
     val placeEarlierMs: Long? = null,
     val placeEarlierRecord: String? = null,
+    /** Card 62: he spoke as being there, or as just having been. */
+    val now: Boolean = false,
 )
 
 /** Card 62. */
 object WalkRules {
-    /** Whether a place he said in a note just before counts as said. False until the owner says yes; this line is all there is to change. */
-    const val EARLIER_PLACE_LEADS = false
+    /** Whether a place he said in a note just before counts as said. The owner said yes (2026-12-26). */
+    const val EARLIER_PLACE_LEADS = true
 
     const val SAID_EARLIER_MS = 60 * 60_000L
 }
@@ -170,11 +172,18 @@ class Walks(
     private val unquoted = mutableMapOf<String, List<String>>()
     private val NoteRow.f: Filed get() = filed ?: Filed(byFiler = false)
 
-    /** Card 62: the note of the same day, at most an hour before [r], in which he said the place [r] is filed at. */
+    /**
+     * Card 62: the note of the same day, at most an hour before [r], in which he said he was at the place [r] is filed at.
+     * [r] too must be of that day.
+     */
     private fun saidEarlier(r: NoteRow): NoteRow? {
         if (!earlierPlaceLeads || r.f.placeEarlierMs !in 0..WalkRules.SAID_EARLIER_MS) return null
-        return byRecord[r.f.placeEarlierRecord]?.takeIf { saidOn(r, it.capturedAt) == saidOn(r) }
+        val day = saidOn(r)
+        return byRecord[r.f.placeEarlierRecord]?.takeIf { saidOn(r, it.capturedAt) == day && r.f.day == day.toEpochDay() && saysThere(it) }
     }
+
+    /** He is there, or has just been: not a shop's hours, a plan, or another day. */
+    private fun saysThere(r: NoteRow) = r.kind == RecordKind.EVENT && r.f.now && r.f.day == saidOn(r).toEpochDay()
 
     /** The place is only a guess: he did not say it, there or just before. */
     private fun placeUnsaid(r: NoteRow) = r.f.placeGuessed && saidEarlier(r) == null

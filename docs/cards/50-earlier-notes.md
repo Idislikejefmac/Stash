@@ -1,6 +1,6 @@
 # 50 · Earlier notes: ten to judge, then the rest
 
-**Status: written 2026-12-23, revised 2026-12-25, built on the PC 2026-12-26 (both passes, reviewed; see the end), not installed. Its wording awaits the owner.** Step 2, slice 7 (list in [44](44-filer-reply-shape.md)). Design section 4.5. Read [00-READ-FIRST.md](00-READ-FIRST.md), card [49](49-filer-switch-and-wording.md) with its "What was built", and [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md) F5 first.
+**Status: written 2026-12-23, revised 2026-12-25, built on the PC 2026-12-26 (both passes, reviewed; see the end), not installed. Its wording and its two choices were approved 2026-12-26 (the owner: "yes all", D107); see "After the owner's yes" at the end.** Step 2, slice 7 (list in [44](44-filer-reply-shape.md)). Design section 4.5. Read [00-READ-FIRST.md](00-READ-FIRST.md), card [49](49-filer-switch-and-wording.md) with its "What was built", and [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md) F5 first.
 
 | | |
 | --- | --- |
@@ -170,7 +170,7 @@ For part 2, which must not assume:
 | The earlier sorting stays (item 12) | `ExtractionPipeline.keeps`, `ExtractionRunner.Outcome.Kept` |
 | Wiring, the switch turned off, a restore | `Container.earlierNotes`, `Settings.onFilingOff`, `EarlierNotes.stop`, `forgetAfterRestore` |
 
-**The owner's choice (item 4, second case): `EarlierNotes.RESEND_SORTED_NOTES`, set to `false`.** Both settings are tested.
+**The owner's choice (item 4, second case): `EarlierNotes.RESEND_SORTED_NOTES`, set to `false`** (set to `true` 2026-12-26 on his yes). Both settings are tested.
 
 Results: 1527 unit tests, 0 failed, 2 skipped (22 more than part 1: `EarlierPipelineTest` 16, `EarlierContainerTest` 2, `EarlierSpokenTest` 1, `EarlierNotesTest` 3 more; no test of another card changed). Both gates pass with unchanged totals; 0 requests not recorded. No database change. The item 12 test was seen to fail first.
 
@@ -224,7 +224,7 @@ Results: 1554 unit tests, 0 failed, 2 skipped; both gates pass with unchanged to
 Open:
 
 - 7. "Sort again" removes a question about a link that he has not answered yet ("did this finish ...?").
-- A to-do **first found** in an earlier note stays quiet even when its date is still to come (item 6 as written).
+- A to-do **first found** in an earlier note stayed quiet even when its date was still to come (item 6 as written). Changed 2026-12-26: see "After the owner's yes".
 - A key that stays refused still uses up a note's six tries, one note at a time; that note then leaves the queue unsorted and is offered again.
 - "Read it again" on an ordinary note by the phone's rules still brings back an expired to-do, as before this card.
 - For pass 2: after "Put it back", file the note with the rules at once; until then it keeps the model's sorting. The nudge trap in the list above still stands.
@@ -279,3 +279,13 @@ Phone checks for the lead, with the owner, one step at a time (after a safety co
 8. Tap "Sort the rest" or "Not now", as he chooses; if sorting, try "Stop" only if he wants it.
 9. Aeroplane mode during a run shows "Waiting (no network)."
 10. Largest text: the part reads whole and the buttons are reachable.
+
+## After the owner's yes (2026-12-26, D107)
+
+The owner answered "yes all" to the morning list (`QUESTIONS.md`, items 2, 3, 4 and 16 are this card's). Built on the PC the same day, not installed:
+
+- **Wording** approved as written.
+- **A sorted note is sent again** when he corrects a word in it or taps "Read it again": `EarlierNotes.RESEND_SORTED_NOTES` is `true`. The sentence "A note sorted this way is sent again if you later correct a word in it or have it read again." is now in `PRIVACY.md`, "What does leave, and when", item 2. It is not a sentence on the screen.
+- **A to-do first found in an earlier note reminds when its date is still to come** (`ExtractionRunner.firstFound`). Today counts as still to come; "today" is the day of sorting. A past date, no date, or "soon" stays quiet as before. The reminder follows the app's ordinary rule: an "on" date or the first day of a window reminds on that day; a "by" date first reminds part of the way there, not on the last day itself. A to-do the note already had goes on as it was.
+- Not handled: if the note's old to-do quoted words that do not overlap the model's quote, the to-do counts as first found (as before) and may now remind.
+- Test: `EarlierPipelineTest.aToDoFirstFoundInAnEarlierNoteRemindsOnlyForADateStillToCome`; the pinned default in `aSortedNoteReadAgainIsSentAgainOnlyIfTheOwnerSaysSo` is now true.
