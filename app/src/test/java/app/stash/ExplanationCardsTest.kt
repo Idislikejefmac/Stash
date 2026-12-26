@@ -149,7 +149,9 @@ class ExplanationCardsTest {
         assertEquals("Let the model sort new notes", t.title)
         assertEquals(t.title, Capability.MODEL_FILING.plainName)
         val sent = "The words of each new note, the day you made it, your word list, and up to ten of your earlier notes that look related " +
-            "(your words and their dates). Never a Private note, never audio, pictures or your location. Numbers of six or more digits are blanked first."
+            "(your words and their dates). An earlier note goes the same way only when you ask for earlier notes to be sorted, with up to " +
+            "three notes from the three hours before it. Never a Private note, never audio, pictures or your location. Numbers of six or " +
+            "more digits are blanked first."
         assertEquals(sent, ExplanationTexts.row(Outbound.EXTRACT_NOTE).sent)
         assertEquals(sent, Outbound.EXTRACT_NOTE.sends)
         assertTrue(t.sends, t.sends.startsWith(sent))

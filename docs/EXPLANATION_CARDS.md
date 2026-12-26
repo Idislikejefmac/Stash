@@ -81,7 +81,7 @@ Under it, when a provider is being chosen:
 Its own switch, off until turned on. It needs the switch above and a key.
 
 - **What you get:** Each new note is sorted into to-dos, reminders, ideas, musings and more, with a topic, and with extra words so that loose questions find it. A note that finishes or corrects an older one is linked to it.
-- **What it sends:** The words of each new note, the day you made it, your word list, and up to ten of your earlier notes that look related (your words and their dates). Never a Private note, never audio, pictures or your location. Numbers of six or more digits are blanked first. They go to **<provider>**, under that company's terms (<link>). It deletes them within 30 days, or keeps them for up to 2 years if it flags them as breaking its rules.
+- **What it sends:** The words of each new note, the day you made it, your word list, and up to ten of your earlier notes that look related (your words and their dates). An earlier note goes the same way only when you ask for earlier notes to be sorted, with up to three notes from the three hours before it. Never a Private note, never audio, pictures or your location. Numbers of six or more digits are blanked first. They go to **<provider>**, under that company's terms (<link>). It deletes them within 30 days, or keeps them for up to 2 years if it flags them as breaking its rules.
 - **If it's off:** Notes are still saved and sorted by the phone. Nothing is sent when you add a note.
 - **What it costs:** About a fifteenth of a cent a note, from your own key. It shares the $2 monthly limit with questions.
 
@@ -89,9 +89,19 @@ State line, one of: **Off.** · **On. 14 notes sorted this month.** · **On, but
 
 Waiting line on the Ask and Notes screens, only when some note is waiting: **3 notes are waiting for the model (no network).** · **(this month's limit is reached).** · **(the key was refused).** · **(it will try again).** One note: **1 note is waiting…**
 
-And when the model is switched on with earlier notes waiting:
+#### Sort earlier notes *(card 50, for the owner to review)*
 
-> **File your <N> earlier notes with the model?** About <cents> cents. This sends their words to <provider>. Private notes are not sent. · **File them** · **Not now**
+Under the switch above, only while it is on with the model switch on and a key saved. Numbers are examples.
+
+- Before the first tap: "Your earlier notes were sorted by the phone. The model can sort them again. Start with the newest few and see what you think. This sends those 12 notes." (one: "This sends that 1 note.") · **Sort 12 notes**
+- Nothing to sort: "There are no earlier notes to sort."
+- The first batch, each note: "The phone had: …" · "The model has: …" · **Put it back**, then "Put back." A note changed since: "You have changed this one, so it stays as it is." Kinds are named: where it is, loan, to-do, measurement, happened, fact, idea, musing, opinion, someday, other; a place shows as ", at <place>".
+- The offer: "480 more notes can be sorted. About $0.25. You have about $1.60 left this month." · "Left out: 12 Private notes, and 30 notes you have changed, which stay as they are." (or either count alone) · **Sort the rest** / **Not now** · "Earlier notes are sorted oldest first. A note made within three hours of another can take its place from it, as new notes do. Sorting them does not tick off or correct other notes."
+- Over the limit: "This is more than is left this month. Sorting will stop at the limit; you can carry on next month."
+- Running: "Sorted 120 of 480." · "Sorted 120 of 480. Waiting (no network)." (or card 49's other three reasons) · **Stop**
+- Done or stopped: "Done. 480 notes sorted for about $0.22. 3 put back." · "Stopped. 120 notes sorted for about $0.06."
+- Phone numbers: "Some notes are Private only because they hold a phone number. Review them"
+- Sort again: "The way notes are sorted has changed. 118 notes the model sorted before can be sorted again. About $0.08. You have about $1.60 left this month." · "Left out: 6 notes you have changed, which stay as they are." · **Sort again** / **Not now** · "Sorted again 40 of 118." · "Done. 118 notes sorted again for about $0.08." · "Stopped. 40 notes sorted again for about $0.03."
 
 ### A model on this phone *(shown only if card 12's spike passed and the phone supports it)*
 
@@ -269,9 +279,8 @@ Then every kind of outbound request the app is able to make, on or off, each as 
 
 | Row | Goes to | Sent | State (examples) |
 | --- | --- | --- | --- |
-| Sorting a note | <provider> | the words of each new note, the day you made it, your word list, and up to ten related earlier notes (the card's "What it sends") | **On** · 212 this month · last today 9:14 |
+| Sorting a note | <provider> | the words of each new note, the day you made it, your word list, and up to ten related earlier notes; an earlier note only when you ask, with up to three from the three hours before it (the card's "What it sends") | **On** · 212 this month · last today 9:14 |
 | Answering a question | <provider> | your question, today's date, your notes of the last 30 days, your open to-dos, and older notes the model searches for, with their dates | **On** · 6 this month |
-| Filing earlier notes | <provider> | the words of older notes, once, when you ask | Not running |
 | Words read from a picture | <provider> | printed text from a picture, with its note | **Off** |
 | A picture | <provider> | one picture, each time you agree | **Never without asking** · 0 so far |
 | Watch: Saves the Day | Ticketmaster | "Saves the Day", "Phoenix, AZ" | **On** · monthly · last 3 Nov |

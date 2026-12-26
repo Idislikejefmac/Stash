@@ -460,6 +460,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // --- card 50: earlier notes ---
+
+    /** "Sort earlier notes", or null while it is not shown. */
+    val earlier = MutableStateFlow<app.stash.domain.EarlierScreenState?>(null)
+    private var notNowRest = false
+    private var notNowAgain = false
+
+    fun refreshEarlier() { viewModelScope.launch { loadEarlier() } }
+
+    private suspend fun loadEarlier() {
+        earlier.value = withContext(Dispatchers.IO) { container.earlierSorting.facts() }
+            ?.let { app.stash.domain.EarlierScreenState.of(it, notNowRest, notNowAgain) }
+    }
+
+    private fun earlierDoes(work: suspend app.stash.data.EarlierSorting.() -> Unit) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { container.earlierSorting.work() }
+            loadEarlier()
+        }
+    }
+
+    val earlierActions = EarlierActions(
+        sortFirst = { earlierDoes { sortFirst() } },
+        sortRest = { earlierDoes { sortRest() } },
+        sortAgain = { earlierDoes { sortAgain() } },
+        notNowRest = { notNowRest = true; refreshEarlier() },
+        notNowAgain = { notNowAgain = true; refreshEarlier() },
+        stop = { earlierDoes { stop() } },
+        putBack = { id -> earlierDoes { putBack(id) } },
+    )
+
+    /** The phone-number list of card 31, asked for from Settings: shown whether or not it was answered before. */
+    fun openPhoneReview() = viewModelScope.launch(Dispatchers.IO) {
+        phoneReview.value = repo.captures.phoneNumberNotes(settings.alwaysPrivateWords)
+    }
+
     fun setCapability(c: Capability, on: Boolean) {
         container.capabilities.setSwitch(c, on)
         // Card 49: a note waiting for the model is settled, or sent, at once when the model's switches change.

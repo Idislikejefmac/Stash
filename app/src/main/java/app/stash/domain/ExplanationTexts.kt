@@ -79,8 +79,11 @@ object ExplanationTexts {
     /** Card 49, "what it sends" for filing: on the card, in "What leaves my phone" and in the register. */
     const val FILING_SENDS =
         "The words of each new note, the day you made it, your word list, and up to ten of your earlier notes that look " +
-            "related (your words and their dates). Never a Private note, never audio, pictures or your location. Numbers " +
-            "of six or more digits are blanked first."
+            "related (your words and their dates). " +
+            // OWNER REVIEW (card 50): a change to card 49's approved sentence.
+            "An earlier note goes the same way only when you ask for earlier notes to be sorted, with up to three notes " +
+            "from the three hours before it. " +
+            "Never a Private note, never audio, pictures or your location. Numbers of six or more digits are blanked first."
 
     /** Who receives it, and Anthropic's keeping: the sentences of the card for questions, shared by both cards. */
     private fun goesTo(live: CardLive) =

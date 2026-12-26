@@ -717,6 +717,7 @@ class Container(
             appVersion = version,
             afterRestore = {
                 earlierNotes.forgetAfterRestore()
+                earlierSorting.forget()
                 scheduler.enqueueNow()
                 transcriptionScheduler.requestNow()
                 reminders.scheduleAlarms()
@@ -786,8 +787,18 @@ class Container(
         )
     }
 
+    /** Card 50: the "Sort earlier notes" part of Settings. */
+    val earlierSorting: EarlierSorting by lazy {
+        EarlierSorting(
+            database(), repo.captures, repo.records, earlierNotes, PrefsEarlierRunStore(app, "earlier_run"), RulesExtractor(),
+            hooks = { afterProjection.toList() }, spend = spend,
+            allowed = { capabilities.isOn(Capability.MODEL_FILING) && settings.activeKey() != null },
+            online = { hasNetwork() }, askForPass = { scheduler.enqueueNow() }, privateWords = { settings.alwaysPrivateWords },
+        )
+    }
+
     init {
-        settings.onFilingOff = { earlierNotes.stop() }
+        settings.onFilingOff = { earlierSorting.stop(ask = false) }
     }
 
     val pipeline: ExtractionPipeline by lazy {

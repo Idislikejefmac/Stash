@@ -608,6 +608,26 @@ private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.N
     var key by remember { mutableStateOf("") }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var showNotices by remember { mutableStateOf(false) }
+    // Card 50: earlier notes, under the filing switch. Asked again when a note changes, and while the queue runs.
+    val earlier by vm.earlier.collectAsState()
+    val notesNow by vm.notes.collectAsState()
+    val filingOn = capRows.any { it.capability == Capability.MODEL_FILING && it.on }
+    androidx.compose.runtime.LaunchedEffect(notesNow, filingOn, hosted, hasKey) { vm.refreshEarlier() }
+    androidx.compose.runtime.LaunchedEffect(earlier?.running != null) {
+        while (vm.earlier.value?.running != null) { kotlinx.coroutines.delay(3_000); vm.refreshEarlier(); vm.refreshFiling() }
+    }
+    var reviewPhones by remember { mutableStateOf(false) }
+    val phoneNotes by vm.phoneReview.collectAsState()
+    if (reviewPhones && phoneNotes.isNotEmpty()) {
+        val now = System.currentTimeMillis()
+        PhoneReviewScreen(
+            phoneNotes.map { PhoneReviewNote(it.id, it.text, Age.describe(it.createdAt, now)) },
+            onAnswer = { ids -> vm.answerPhoneReview(ids) { vm.refreshEarlier() }; reviewPhones = false },
+            onNotNow = { vm.refreshPhoneReview(); reviewPhones = false },
+            modifier = Modifier.padding(top = 24.dp),
+        )
+        return
+    }
     if (showNotices) {
         OpenSourceNoticesScreen(vm.notices, { vm.noticeText(it) }, onClose = { showNotices = false })
         return
@@ -709,6 +729,9 @@ private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.N
                         if (vm.provider.needsRecheck(java.time.LocalDate.now())) {
                             Text(vm.provider.recheckLine(), style = MaterialTheme.typography.bodyMedium)
                         }
+                    }
+                    if (c == Capability.MODEL_FILING && row.on) {
+                        earlier?.let { EarlierSection(it, vm.earlierActions.withPhoneReview { vm.openPhoneReview(); reviewPhones = true }) }
                     }
                 },
             )

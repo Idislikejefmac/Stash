@@ -1,6 +1,6 @@
 # 50 · Earlier notes: ten to judge, then the rest
 
-**Status: written 2026-12-23, revised 2026-12-25 after the design audit (finding F5), not built.** Step 2, slice 7 (list in [44](44-filer-reply-shape.md)). Design section 4.5. Read [00-READ-FIRST.md](00-READ-FIRST.md), card [49](49-filer-switch-and-wording.md) with its "What was built", and [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md) F5 first.
+**Status: written 2026-12-23, revised 2026-12-25, built on the PC 2026-12-26 (both passes, reviewed; see the end), not installed. Its wording awaits the owner.** Step 2, slice 7 (list in [44](44-filer-reply-shape.md)). Design section 4.5. Read [00-READ-FIRST.md](00-READ-FIRST.md), card [49](49-filer-switch-and-wording.md) with its "What was built", and [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md) F5 first.
 
 | | |
 | --- | --- |
@@ -228,3 +228,54 @@ Open:
 - A key that stays refused still uses up a note's six tries, one note at a time; that note then leaves the queue unsorted and is offered again.
 - "Read it again" on an ordinary note by the phone's rules still brings back an expired to-do, as before this card.
 - For pass 2: after "Put it back", file the note with the rules at once; until then it keeps the model's sorting. The nudge trap in the list above still stands.
+
+### Pass 2 (2026-12-26, PC only; nothing sent, nothing installed)
+
+| What | Where |
+| --- | --- |
+| Every sentence, and what is shown in each state (items 7 to 11) | `domain/EarlierWords.kt` (`EarlierScreenState.of`, pure) |
+| What the buttons do, what the screen knows, "Put it back" | `data/EarlierSorting.kt`; the last run's ids and time in preferences `earlier_run` |
+| Screen, under the filing switch | `ui/EarlierSection.kt`, `ui/MainActivity.kt`, `ui/MainViewModel.kt` |
+| Wiring, switch off, restore | `data/Container.kt` |
+| Event codes (item 13): counts and an id only | `EARLIER_QUEUED`, `EARLIER_STOPPED`, `PUT_BACK` in `domain/Dbg.kt` |
+| Words and documents | `ExplanationTexts.FILING_SENDS`, `PRIVACY.md`, `EXPLANATION_CARDS.md` |
+
+Nothing changed in `pipeline/`, `ExtractionRunner.kt` or `EarlierNotes.kt`. No database change.
+
+**Put it back** remembers the note, then files it by the rules as an earlier note is filed (`ExtractionRunner.readWith(earlier = true)` and the hooks' `afterEarlier`): it finishes nothing, a to-do it already had keeps its nudges as they were, and one that comes back is quiet.
+
+Results: 1572 unit tests, 0 failed, 2 skipped (18 more: `EarlierScreenTest` 8, `EarlierSortingTest` 10). `ExplanationCardsTest` changed for the new sentence. Ordinary gate (A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0; spoken A 12, B 2, C 1, N 0, P 1, M 1, W 0, I 0) and filed gate (A 44, B 39, C 6, N 5, P 7, M 11, W 0, I 0; 0 requests not recorded) unchanged; `assembleDebug` builds.
+
+New or changed sentences (all OWNER REVIEW): the wording table's rows as written, under Settings, "Let the model sort new notes", "Sort earlier notes"; the changed "what it sends" is also the "Sorting a note" row of "What leaves my phone". Added wording:
+
+- "This sends that 1 note." (before the first tap, one note)
+- "1 more note can be sorted." (the offer, one note)
+- "Left out: 12 Private notes." and "Left out: 30 notes you have changed, which stay as they are." (one count alone)
+- "Stopped. 40 notes sorted again for about $0.03." (Sort again, stopped)
+- "You have changed this one, so it stays as it is." (first batch, no "Put it back")
+- The kinds in "The phone had" and "The model has": where it is, loan, to-do, measurement, happened, fact, idea, musing, opinion, someday, other.
+
+Differences and choices:
+
+- The part is also hidden while the model switch is off or there is no key: nothing could be sorted, and the switch's state line says why.
+- "Put it back" is not offered on a note he has acted on since it was sorted.
+- "Ten first" is offered until the model has sorted at least one note at his asking.
+- The progress line counts the last tap's notes; the done line after "Sort the rest" counts that and the first batch together, with what was put back. "N put back." is left out when none was.
+- "Not now" lasts while the app's screen model lives; the offer then returns.
+- The done line stays until the next tap or a restore.
+- The real cost is from the stored token counts of replies that were kept. A failed try or a reply with no items is in the month's spend but not in that figure.
+- The phone-number line shows also after the one-time list was answered "Keep them all private".
+- The Notes list line "Filed by simple rules. Will try a model again later." is unchanged: still untrue of a note that kept the model's sorting; the card gives no wording for it.
+
+Phone checks for the lead, with the owner, one step at a time (after a safety copy and an install with the owner's yes):
+
+1. Settings: with "Let the model sort new notes" off, "Sort earlier notes" is not there.
+2. Turn the switch on: the part appears with the real number on the button. Check the count of "Sorting a note" is unchanged.
+3. Read "What it sends" on the card and the row in "What leaves my phone".
+4. Tap the "Sort N notes" button: progress moves, then "Done." with a count and a price.
+5. Judge each note: "The phone had" and "The model has", and places.
+6. Tap "Put it back" on one: "Put back.", no notification, and To do holds no new reminder for it.
+7. Read the offer: how many, the price, what is left, the left-out counts.
+8. Tap "Sort the rest" or "Not now", as he chooses; if sorting, try "Stop" only if he wants it.
+9. Aeroplane mode during a run shows "Waiting (no network)."
+10. Largest text: the part reads whole and the buttons are reachable.

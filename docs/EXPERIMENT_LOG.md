@@ -1462,3 +1462,11 @@ Tried and rejected, each measured on the filed scorecard:
 - The worker's decision to run again is now a small function with its own test (`ExtractionSchedulerTest`); WorkManager itself is not run in tests.
 - Open (in the card): "Sort again" removes a link question not yet answered; a key that stays refused uses up each note's six tries one at a time; a to-do first found in an earlier note stays quiet even with a date still to come (asked of the owner, QUESTIONS item 16).
 - 1554 tests, 0 failed, 2 skipped. All gates unchanged; the 171 recorded requests replay.
+
+## 2026-12-26: card 50 pass 2 (the "Sort earlier notes" screen, words, privacy text), PC only
+
+- Under Settings, beside "Let the model sort new notes": a first small batch, a before-and-after line for each of those notes with "Put it back", then the offer for the rest with its price and what is left this month, progress with the waiting reason, Stop, and "Sort again" when the instruction has changed. Every price comes from pass 1's sums. Hidden while the filing switch or the model switch is off, or there is no key.
+- "Put it back" files the note by the phone's rules as an earlier note; a test shows no old reminder becomes due.
+- `FILING_SENDS` (approved for card 49) gains a sentence about earlier notes, so it needs the owner's word again; `PRIVACY.md` and `EXPLANATION_CARDS.md` say the same. All the screen's sentences are in the card ("Pass 2"), with ten phone checks.
+- Not tested: the wiring in `MainActivity` and `MainViewModel` (the Settings gate, the 3-second refresh); "Put it back" when the rules filing itself fails. Unchanged and still untrue of a note that kept the model's sorting: the Notes list line "Filed by simple rules. Will try a model again later."
+- 1572 tests, 0 failed, 2 skipped. All gates unchanged; the 171 recorded requests replay; the debug app builds.

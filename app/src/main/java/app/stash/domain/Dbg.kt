@@ -79,6 +79,12 @@ enum class DbgCode {
     RESTORED, REPAIR_LEFT,
 
     /**
+     * Card 50 (component EXTRACT): earlier notes queued (n1 how many, n2 0 first batch, 1 the rest, 2 again); stopped
+     * (n1 how many were still waiting); one note put back to the phone's sorting (refId). Never words.
+     */
+    EARLIER_QUEUED, EARLIER_STOPPED, PUT_BACK,
+
+    /**
      * Card 54a (component CAPTURE, refId = the capture): what became of one note's request for a position: n1 1 = a
      * usable position was attached, 0 = none. Never coordinates.
      */
