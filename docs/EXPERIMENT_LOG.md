@@ -1373,3 +1373,37 @@ Lead rerun of card 49's build: 1455 unit tests, 0 failed, 2 skipped; ordinary ga
 - `./gradlew.bat :app:understandingGate -Pfiled=app/src/test/resources/filer/scorecard-replies-20261225.json` repeats it, sending nothing. A failing run prints question ids, held-out ones included: read the totals only.
 - The first recording attempt sent 171 requests with a key that was refused (401) and cost nothing: the session's environment held the key from before the owner replaced it. Read the user variable fresh for a paid run. The recorder should stop at the first refused key; it does not.
 - Baseline correction: the suite was 1439 before card 49, not 1437.
+
+## 2026-12-25: the filed scorecard passes: added words and the never-noted floor
+
+Cause of the missed floor (N 3 of 15, floor 5), confirmed on the two tuning questions that changed: the filer's added search words (`other_words`) were read as words the note says.
+
+- "What do I need at the pharmacy?": notes with "pharmacy" only among their added words were listed under "Notes that mention it". They do not mention it.
+- "When did I last service the boiler?": no note holds "boiler" in any form; two notes had "service" only as an added word and were shown as "Closest:".
+
+Fix (`Lookups.rank`, `searchHolding`, `AskEngine.search`; `AddedWordsSearchTest`, 11 tests):
+
+- A note "mentions" a place only in its own words.
+- For "when did I last" and "did I", a note that holds words of the question only among added words, and none of them a word of the thing asked of, is left out.
+- "Also:" notes count only a note's own words.
+- The index answers for a whole capture, so added words are pooled over a capture's records when judging this.
+
+| Whole corpus, 112, notes filed by the model | A | B | C | N | P | M | W | I |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before | 44 | 39 | 6 | 3 | 7 | 13 | 0 | 0 |
+| After | 44 | 39 | 6 | 5 | 7 | 11 | 0 | 0 |
+
+Phone's rules only: unchanged (39, 24, 13, 5, 7, 24, 0, 0). 1466 unit tests, 0 failed, 2 skipped. Both gates pass. Nothing was sent: the saved recording replayed in full.
+
+Tried and rejected, each measured on the filed scorecard:
+
+| Rule | B | C | N | M | Why not |
+| --- | --- | --- | --- | --- | --- |
+| An added-only word counts for half | 28 | 10 | 5 | 18 | Loses 11 notes that loose questions found ("What medicine should I use for pain?") |
+| The same at 0.7 | 34 | 8 | 4 | 15 | Loses five and misses the floor |
+| A note matched only by added words is dropped when the question has a word no note holds | 34 | 5 | 5 | 17 | Loses five of the no-shared-word questions |
+| A note under the threshold with only added words is not among the closest; the single-holder exemption for own words only | 39 | 5 | 5 | 12 | Gains nothing and loses one closest list |
+
+- **The related notes sent with a new note are chosen by the same ranking (`Lookups.matching`).** Any change to how `rank` scores or drops changes the filing requests, and the recording then no longer replays: the first form of the fix made 139 of 171 requests differ, and the scorecard quietly fell back to the phone's rules for those notes (the `recording` line in the failures is the sign). The final fix leaves `matching` as it was.
+- The never-noted floor is met exactly, as with the phone's rules: 10 of the 15 never-noted questions still get a list. The two held-out ones that pass did so before the fix.
+- Held-out exposure this session: the gate's failure line was printed once and names the ids of the never-noted questions that miss, held-out ones included (ids only, no text); two held-out note ids were seen as listed, their text not read.

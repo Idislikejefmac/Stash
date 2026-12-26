@@ -64,6 +64,8 @@ data class NoteRow(
     val topic: String? = null,
     /** Card 53: what the filer says of the record. */
     val filed: Filed? = null,
+    /** The filer's added search words (card 45): searched, but never his own words. */
+    val otherWords: List<String> = emptyList(),
 )
 
 /** What a lookup reads. Implemented over the repositories (`data/AskRepository`); tests may pass their own. */
@@ -322,16 +324,17 @@ class Lookups(
         includeSensitive: Boolean,
         words: WordHits = wordHits(),
         asked: String? = query,
-    ): SearchFound = searchUpTo(MAX_NOTES, query, kind, on, place, hasPicture, includeSensitive, words, asked)
+        about: String? = null,
+    ): SearchFound = searchUpTo(MAX_NOTES, query, kind, on, place, hasPicture, includeSensitive, words, asked, about = about)
 
     private suspend fun searchUpTo(
         limit: Int, query: String?, kind: RecordKind?, on: DateRange?, place: String?, hasPicture: Boolean?, includeSensitive: Boolean,
-        words: WordHits, asked: String?,
+        words: WordHits, asked: String?, about: String? = null,
     ): SearchFound {
         val rows = source.notes(includeSensitive)
         val read = read(query)
         val names = QuestionNames.of(asked.orEmpty(), read.words)
-        val ranked = rank(rows, rows, read, words, kind, on, place, hasPicture, names)
+        val ranked = rank(rows, rows, read, words, kind, on, place, hasPicture, names, about)
         val first = ranked.rows.firstOrNull()
         val next = ranked.rows.indices.firstOrNull { ranked.rows[it].captureId != first?.captureId }
         fun shown(n: NoteRow) = hit(n, ranked.inPicture[n].orEmpty())
@@ -445,11 +448,11 @@ class Lookups(
         }.toMap()
     }
 
-    /** [search]'s notes that hold every word of [query]. */
+    /** [search]'s notes that hold every word of [query], none of them only among the filer's added words. */
     suspend fun searchHolding(query: String, on: DateRange?, includeSensitive: Boolean, words: WordHits = wordHits()): List<NoteHit> {
         val rows = source.notes(includeSensitive)
         val ranked = rank(rows, rows, read(query), words, null, on, null, null)
-        return ranked.rows.filterIndexed { i, _ -> ranked.covers.getOrElse(i) { false } }.take(MAX_NOTES)
+        return ranked.rows.filterIndexed { i, n -> ranked.covers.getOrElse(i) { false } && n !in ranked.added }.take(MAX_NOTES)
             .map { hit(it, ranked.inPicture[it].orEmpty()) }
     }
 
@@ -483,11 +486,17 @@ class Lookups(
         val ownShares: List<Double> = emptyList(),
         /** The question's words a note holds only in its picture's text, for the notes that do. */
         val inPicture: Map<NoteRow, List<String>> = emptyMap(),
+        /** The indices of the question's words a note holds only among the filer's added words, for the notes that do. */
+        val added: Map<NoteRow, List<Int>> = emptyMap(),
     )
 
     /**
      * [rows] are ranked; [corpus] is what a word's rarity is measured over. [names] may be matched by sound; none are
-     * unless the caller gives them (never when counting Private notes).
+     * unless the caller gives them (never when counting Private notes). [about] is the thing a "when did I
+     * last" or "did I" question asks of: a note that holds words of the question only among the filer's added words
+     * ([NoteRow.otherWords]), and none of the thing's, is left out, not even one of the closest. Otherwise an added word
+     * ranks as a word found elsewhere in the note: counting it for less lost notes that loose questions found (log,
+     * 2026-12-25).
      */
     private suspend fun rank(
         rows: List<NoteRow>,
@@ -499,6 +508,7 @@ class Lookups(
         place: String?,
         hasPicture: Boolean?,
         names: List<Name> = emptyList(),
+        about: String? = null,
     ): Ranked {
         val words = read.words
         if (words.isEmpty() && on == null && place.isNullOrBlank()) return Ranked(emptyList(), emptyList())
@@ -531,6 +541,12 @@ class Lookups(
         val version = source.indexVersion()
         val sounds = mutableMapOf<NoteRow, List<SoundMatch>>()
         val pictured = mutableMapOf<NoteRow, List<Int>>()
+        val added = mutableMapOf<NoteRow, List<Int>>()
+        // By capture: the index answers for a whole capture, so a record also matches by another record's added words.
+        val guessedIn = corpus.filter { it.otherWords.isNotEmpty() }.groupBy({ it.captureId }, { it.otherWords })
+            .mapValues { (_, lists) -> stemmed(lists.flatten()) }
+        // The question's words that are the thing asked of.
+        val thing = about?.let { a -> Searcher.tokens(a).map(Searcher::stem).toSet() }.orEmpty().let { t -> words.indices.filter { words[it].stem in t } }
         val scored = candidates.mapNotNull { n ->
             val matched = words.indices.filter { holds(n, found[it]) }
             val heard = if (unfound.isEmpty()) emptyList() else names.mapNotNull { sound.find(it, unfound, n, version) }
@@ -552,6 +568,17 @@ class Lookups(
                 val only = matched.filter { i -> own.none { it.startsWith(words[i].stem) } && picture.any { it.startsWith(words[i].stem) } }
                 if (only.isNotEmpty()) pictured[n] = only
             }
+            val guessed = guessedIn[n.captureId]
+            val addedOnly = if (guessed == null) emptyList() else {
+                val own = stemmed(
+                    listOf(n.captureText, n.quote, n.title, n.subjectName, n.itemText, n.place, n.whereText, n.personText, n.pictureText) +
+                        n.itemNames + n.subjectAliases,
+                )
+                matched.filter { i -> guessed.any { it.startsWith(words[i].stem) } && own.none { it.startsWith(words[i].stem) } }
+            }
+            if (addedOnly.isNotEmpty()) added[n] = addedOnly
+            // Only the filer's guesses, and none of them for the thing asked of: the note is about something else.
+            if (thing.isNotEmpty() && bySound.isEmpty() && matched.all { it in addedOnly } && matched.none { it in thing }) return@mapNotNull null
             val score = matched.sumOf { i ->
                 val stem = words[i].stem
                 weights[i] * (fields.firstOrNull { (_, have) -> have.any { it.startsWith(stem) } }?.first ?: ELSEWHERE)
@@ -576,10 +603,11 @@ class Lookups(
             covers = ordered.map { it.matched.size == words.size },
             sounds = sounds,
             ownShares = ordered.map { o ->
-                val own = o.matched - pictured[o.row].orEmpty().toSet()
+                val own = o.matched - (pictured[o.row].orEmpty() + added[o.row].orEmpty()).toSet()
                 if (whole == 0.0) 0.0 else own.sumOf { weights[it] } / whole
             },
             inPicture = pictured.mapValues { (_, l) -> l.map { words[it].said } },
+            added = added,
         )
     }
 

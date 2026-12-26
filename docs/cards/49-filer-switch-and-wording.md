@@ -93,5 +93,6 @@ Differences from the card, and cases it left open:
 
 - The owner was shown the switch name and the "what you get", "what it sends" and cost lines (with "a fifteenth of a cent"), and the spoken-note limit, and typed: "wording ok". Not shown yet, so not approved: the "without it" and "if it's off" lines, the state and waiting lines, the singular forms, "(it will try again)", and the removal of "It does not sort your notes yet." from the question card.
 - Tests rerun by the lead: 1455, 0 failed, 2 skipped; ordinary gate passes.
-- **Not ready to install:** with notes filed by the model the scorecard misses the never-noted floor (N 3, floor 5); see the experiment log, same date. Also open before the install: a reminder with a time and no day is never nudged (card 45), and `HOSTED_SETTINGS` and the question card's cost line speak only of questions.
+- The never-noted floor: missed at first with notes filed by the model (N 3, floor 5), **met after a fix on 2026-12-25** (N 5; A 44, B 39, C 6, P 7, M 11, W 0, I 0; log, "the filed scorecard passes"). A note's added search words no longer count as the note mentioning a place, nor make it a closest note for a "when did I last" or "did I" question about something else.
+- **Still open before the install:** a reminder with a time and no day is never nudged (card 45); `HOSTED_SETTINGS` and the question card's cost line speak only of questions; the wording not yet shown to the owner (above); a safety copy.
 - Measured cost: $0.108 for 171 requests, about a sixteenth of a cent each.

@@ -91,6 +91,7 @@ class AskRepository(
                         replaces = rec.supersedesRecordId,
                         mayCorrect = rec.linkRecordId.takeIf { rec.linkKind == LinkKind.CORRECTS && (rec.linkState == null || rec.linkState == LinkState.ASKED) },
                     ),
+                    otherWords = SearchDocs.jsonList(rec.otherWords),
                 ) to private
             }
         }

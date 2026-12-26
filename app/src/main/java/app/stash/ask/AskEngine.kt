@@ -288,7 +288,9 @@ class AskEngine(
         // A date said in the question still counts when only the name is searched for.
         val query = name ?: question
         val on = whole.on
-        val found = lookups.search(query, on = on, includeSensitive = false, words = wordHits(run), asked = question)
+        // "When did I last service the boiler?" is about the boiler.
+        val about = (route as? Route.LastEvent)?.query ?: (route as? Route.DidI)?.query
+        val found = lookups.search(query, on = on, includeSensitive = false, words = wordHits(run), asked = question, about = about?.let(lookups::thingAsked))
         val place = (route as? Route.OpenTasks)?.atPlace
         val hidden = lookups.privateMatchCount(query, on, wordHits(run))
         // The notes that hold the whole of a place's name, as written.
