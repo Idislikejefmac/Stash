@@ -41,6 +41,24 @@ class AskLookupsTest {
 
     @After fun tearDown() = db.close()
 
+    // ---- card 59 with card 53c
+
+    @Test fun afterTwoNamesAreJoinedAToDoAtEitherShowsForThePlace() = runBlocking {
+        val eight = seed.subject("garden eight", SubjectType.PLACE)
+        val gate = seed.subject("Garden Gate", SubjectType.PLACE)
+        seed.note("Get twine at Garden Gate", RecordKind.TASK, atPlace = "Garden Gate")
+        seed.note("Get pears at garden eight", RecordKind.TASK, atPlace = "garden eight")
+        suspend fun at(id: String) = lookups.outingToDos(id, includeSensitive = false).let { o -> o.place to o.atPlace.map { it.record.title }.toSet() }
+        assertEquals("Garden Gate" to setOf("Get twine at Garden Gate"), at(gate.id))
+        val names = app.stash.data.NamesRepository(db, clock)
+        assertTrue(names.join(eight.id, gate.id))
+        val both = "Garden Gate" to setOf("Get twine at Garden Gate", "Get pears at garden eight")
+        assertEquals(both, at(gate.id))
+        assertEquals(both, at(eight.id))
+        assertTrue(names.separate(eight.id))
+        assertEquals("garden eight" to setOf("Get pears at garden eight"), at(eight.id))
+    }
+
     // ---- searchNotes
 
     @Test fun searchRanksSubjectAboveTitleAboveQuoteThenNewer() = runBlocking {

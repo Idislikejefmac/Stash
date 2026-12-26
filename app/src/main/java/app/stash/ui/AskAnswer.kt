@@ -13,6 +13,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -21,6 +22,7 @@ import app.stash.ask.AnswerWriter
 import app.stash.ask.AskResult
 import app.stash.ask.SourceNote
 import app.stash.data.WrittenBy
+import app.stash.domain.NamesWords
 
 /** Card 08 item 15: the line under an answer when Private notes also match. A count only; they are not shown here. */
 fun privateLine(n: Int): String? = when {
@@ -56,6 +58,7 @@ fun AskAnswer(
     onOpenNote: (String) -> Unit,
     onWhy: () -> Unit,
     onWrong: () -> Unit,
+    onChange: () -> Unit = {},
 ) {
     Card(Modifier.fillMaxWidth().testTag("askAnswer"), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -64,6 +67,8 @@ fun AskAnswer(
                 AskResult.Kind.QUOTE -> Text("\"${result.text}\"", style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("askText"))
                 else -> Text(result.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("askText"))
             }
+            // Card 53c: under "Counted as ...", the way to say what a place is.
+            if (result.counted) TextButton(onClick = onChange, modifier = Modifier.heightIn(min = 56.dp).testTag("askChange")) { Text(NamesWords.CHANGE) }
             if (result.writtenBy == WrittenBy.MODEL) Text("Written by the model", style = MaterialTheme.typography.labelMedium)
             result.extras.forEach { e -> NoteLine(e.source, e.text, onOpenNote) }
             result.sources.forEachIndexed { i, s ->

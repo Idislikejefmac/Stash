@@ -144,6 +144,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
+    /** The Names screen (card 53c); null until it is first read. Private names are not in it. */
+    val names = MutableStateFlow<app.stash.domain.NameBook?>(null)
+
+    suspend fun refreshNames() { names.value = withContext(Dispatchers.IO) { repo.names.book() } }
+
+    val namesActions: NamesActions = object : NamesActions {
+        private suspend fun <T> done(change: suspend () -> T): T = withContext(Dispatchers.IO) { change() }.also { refreshNames() }
+
+        override suspend fun setKinds(id: String, kinds: List<app.stash.domain.NameKind>) { done { repo.names.setKinds(id, kinds) } }
+        override suspend fun join(id: String, intoId: String) = done { repo.names.join(id, intoId) }
+        override suspend fun separate(id: String) = done { repo.names.separate(id) }
+        override suspend fun different(a: String, b: String) { done { repo.names.different(a, b) } }
+    }
+
     suspend fun undoChange(c: Change): Boolean = withContext(Dispatchers.IO) { repo.changes.undo(c.record.id) }
     suspend fun answerChange(c: Change, yes: Boolean): Boolean =
         withContext(Dispatchers.IO) { if (yes) repo.changes.yes(c.record.id) else repo.changes.no(c.record.id) }

@@ -1478,3 +1478,11 @@ Tried and rejected, each measured on the filed scorecard:
 - **Limit that matters:** with the phone's rules alone, "I'm at <shop>" gets no place, so no card appears; a note the model filed does start one. "Running errands", "heading out", "on my way out", "out and about" work either way.
 - Not fixed: the rules make no to-do of "when I go on my next errand, remember to ..."; "out in the garden" would count as out; `EXPLANATION_CARDS.md` lacks the new switch and `PRIVACY.md` the new preferences file; "Delete everything", when built, must call `Outings.forget()`. Not tested: Undo after the last line is ticked on the Saved screen (a fault the builder fixed).
 - 1615 tests, 0 failed, 2 skipped. All gates unchanged; the 171 recorded requests replay; the debug app builds.
+
+## 2026-12-26: card 53c (the Names screen with "Same as"), PC only
+
+- A Names screen (from Settings and Lists): each place and thing with its kinds ("set by the model" or "set by you"), "Same as..." to join two heard spellings, "Separate" to undo, and a line offering pairs that look alike. Names are joined only by the owner (D39); a join deletes nothing and notes keep the words said. No database version change (three new `RevisionKind`s).
+- The walks did not follow a join for things, only for places: fixed in `Walk.kt`. Names said only in Private notes are hidden. A restore remaps both ids of a join.
+- Found, not fixed: notes made while two names were joined stay under the kept name after Separate; only the walks and the outing card read a join, not plain search or other question shapes; after a join, a new note on the same outing may show the outing card again.
+- Not checked: the phone, TalkBack, the Settings, Lists and Back wiring in `MainActivity` (compiled only).
+- 1643 tests, 0 failed, 2 skipped (28 added). All gates unchanged; the 171 recorded requests replay; the debug app builds.

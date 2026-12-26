@@ -384,6 +384,27 @@ class BackupModelTest {
         assertEquals("[\"GENERAL_STORE\"]" to KindsBy.MODEL, names.getValue("b4").let { it.kinds to it.kindsBy })
     }
 
+    @Test fun aJoinOfTwoNamesSurvivesBackupAndRestore() = runBlocking {
+        val a = phone()
+        a.name("g8", "garden eight", SubjectType.PLACE); a.name("gg", "Garden Gate", SubjectType.PLACE); a.name("cg", "Cosco", SubjectType.PLACE); a.name("cc", "Costco", SubjectType.PLACE)
+        a.name("x", "coffee")
+        a.purchase("k", "g8", "x"); a.purchase("m", "gg", "x"); a.purchase("o", "cg", "x"); a.purchase("p", "cc", "x")
+        val names = NamesRepository(a.db, a.clock)
+        assertTrue(names.join("g8", "gg"))
+        assertTrue(names.different("cg", "cc"))
+        // The other phone has the kept name already, under another id.
+        val b = phone()
+        b.name("other-gg", "Garden Gate", SubjectType.PLACE); b.name("other-cc", "Costco", SubjectType.PLACE)
+        b.purchase("n", "other-gg"); b.purchase("q", "other-cc")
+        b.restore(a.backup())
+        assertEquals("other-gg", b.db.subjects().all().first { it.id == "g8" }.mergedIntoId)
+        val book = NamesRepository(b.db, b.clock).book()
+        assertEquals(listOf("garden eight"), book.entry("other-gg")!!.also.map { it.name })
+        assertTrue("he said they differ", book.pairs.isEmpty())
+        assertTrue(NamesRepository(b.db, b.clock).separate("g8"))
+        assertNull(b.db.subjects().all().first { it.id == "g8" }.mergedIntoId)
+    }
+
     @Test fun theOwnersKindsWinForTheSameNameWhicheverRowIsNewer() = runBlocking {
         val drink = "[\"DRINK\"]"; val food = "[\"FOOD\"]"; val tool = "[\"TOOL\"]"
         val a = phone(); val b = phone()

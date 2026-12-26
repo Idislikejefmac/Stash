@@ -434,6 +434,13 @@ interface MetricDao {
     suspend fun deleteUnusedForSubject(subjectId: String)
 }
 
+class NameUse(
+    @ColumnInfo(name = "subject_id") val subjectId: String,
+    @ColumnInfo(name = "record_id") val recordId: String,
+    val sensitive: Boolean,
+    val binned: Boolean,
+)
+
 @Dao
 interface SubjectDao {
     @Insert
@@ -456,6 +463,17 @@ interface SubjectDao {
 
     @Query("SELECT COUNT(*) FROM task WHERE at_place_subject_id = :id")
     suspend fun taskUses(id: String): Int
+
+    /** Card 53c: every use of a name by a record, binned ones too, and whether that record's note is Private. */
+    @Query(
+        "SELECT u.subject_id AS subject_id, u.record_id AS record_id, c.sensitive AS sensitive, c.deleted_at IS NOT NULL OR r.deleted_at IS NOT NULL AS binned FROM (" +
+            "SELECT subject_id, id AS record_id FROM record UNION SELECT place_subject_id, id FROM record " +
+            "UNION SELECT at_place_subject_id, record_id FROM task UNION SELECT item_subject_id, record_id FROM whereabouts " +
+            "UNION SELECT person_subject_id, record_id FROM whereabouts UNION SELECT subject_id, record_id FROM record_thing " +
+            "UNION SELECT subject_id, record_id FROM reading" +
+            ") u JOIN record r ON r.id = u.record_id JOIN capture c ON c.id = r.capture_id WHERE u.subject_id IS NOT NULL",
+    )
+    suspend fun uses(): List<NameUse>
 
     @Query("SELECT COUNT(*) FROM subject WHERE merged_into_id = :id")
     suspend fun mergedUses(id: String): Int
@@ -546,6 +564,10 @@ interface RevisionDao {
 
     @Query("SELECT * FROM revision WHERE capture_id = :captureId OR record_id IN (SELECT id FROM record WHERE capture_id = :captureId) ORDER BY at")
     suspend fun forCapture(captureId: String): List<RevisionEntity>
+
+    /** Card 53c: what was done to names, oldest first. */
+    @Query("SELECT * FROM revision WHERE what IN ('MERGED', 'SEPARATED', 'NAMES_DIFFERENT', 'KINDS_SET') ORDER BY at, rowid")
+    suspend fun ofNames(): List<RevisionEntity>
 
     @Query("DELETE FROM revision WHERE capture_id = :captureId")
     suspend fun deleteForCapture(captureId: String)

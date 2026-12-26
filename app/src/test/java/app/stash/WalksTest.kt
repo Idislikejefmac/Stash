@@ -133,6 +133,68 @@ class WalksTest {
         )
     }
 
+    // ---------------------------------------------------------------- card 53c: "Same as" and Separate
+
+    private fun names() = NamesRepository(db, clock)
+
+    private suspend fun said(q: String) = ask(q).let { r -> listOf(r.text) + r.extras.map { it.text } }
+
+    @Test fun twoNamesNoLikenessFindsAreOnePlaceOnlyOnceHeJoinsThem() = runBlocking {
+        val gate = note("Got twine at Garden Gate", 10, "Garden Gate", listOf("twine"))
+        note("Got pears at garden eight", 18, "garden eight", listOf("pears"))
+        note("Got jam at garden eight", 18, "garden eight", listOf("jam"), hour = 13)
+        val q = "What did I last buy at Garden Gate?"
+        val alone = listOf("The last purchase you noted at Garden Gate: twine. Thursday 10 December.")
+        assertEquals(alone, said(q))
+        assertTrue(names().join("PLACE-garden eight", "PLACE-Garden Gate"))
+        val joined = listOf("The last purchase you noted at Garden Gate: jam, pears. Friday 18 December.")
+        assertEquals(joined, said(q))
+        assertEquals(joined, said("What did I last buy at garden eight?"))
+        assertEquals("The last time you noted buying twine at Garden Gate: Thursday 10 December: twine.", said("When did I last buy twine at garden eight?").first())
+        clock.advance()
+        assertTrue(names().separate("PLACE-garden eight"))
+        assertEquals(alone, said(q))
+        assertTrue(db.records().get(gate) != null)
+    }
+
+    @Test fun twoNamesALetterApartAreAtMostPointedOutUntilJoined() = runBlocking {
+        note("Got rope at Dunmore", 10, "Dunmore", listOf("rope"))
+        note("Got tape at Dunmoor", 18, "Dunmoor", listOf("tape"))
+        val q = "What did I last buy at Dunmore?"
+        val before = said(q)
+        assertEquals(WalkWords.MAY_CHANGE + " The last purchase you noted at Dunmore: rope. Thursday 10 December.", before.first())
+        assertEquals(2, before.size)
+        names().join("PLACE-Dunmoor", "PLACE-Dunmore")
+        for (place in listOf("Dunmore", "Dunmoor")) {
+            assertEquals(listOf("The last purchase you noted at Dunmore: tape. Friday 18 December."), said("What did I last buy at $place?"))
+        }
+        clock.advance(); names().separate("PLACE-Dunmoor")
+        assertEquals(before, said(q))
+    }
+
+    @Test fun twoNamesOfAThingAreOneThingOnceJoinedInFiledAndUnsortedNotes() = runBlocking {
+        note("Got washing liquid at Costco", 10, "Costco", listOf("washing liquid"))
+        note("Got detergent at Costco", 18, "Costco", listOf("detergent"))
+        val q = "When did I last buy washing liquid?"
+        val before = said(q)
+        assertTrue(before.toString(), "Thursday 10 December" in before.first())
+        names().join("THING-detergent", "THING-washing liquid")
+        for (thing in listOf("washing liquid", "detergent")) {
+            val now = said("When did I last buy $thing?").first()
+            assertTrue(now, "Friday 18 December" in now)
+        }
+        note("more detergent today", 19, filed = false)
+        assertEquals(2, said(q).size)
+        clock.advance(); names().separate("THING-detergent")
+        assertEquals(before, said(q))
+    }
+
+    @Test fun onlyAnAnswerThatSaysWhatItCountedOffersToChangeIt() = runBlocking {
+        shops(); design()
+        assertTrue(ask("What did I last buy at a grocery store?").counted)
+        assertFalse(ask(lastAtCostco).counted)
+    }
+
     // ---------------------------------------------------------------- nothing filed: as before
 
     @Test fun withNothingFiledEveryShapeIsAnsweredAsBefore() = runBlocking {

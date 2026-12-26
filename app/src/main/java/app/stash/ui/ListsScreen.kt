@@ -48,7 +48,7 @@ fun ListsRow(onOpen: () -> Unit) {
 
 /** "Lists" (docs/cards/48). Only `MainActivity` draws it, so nothing here shows on a locked phone. */
 @Composable
-fun ListsScreen(vm: MainViewModel, snackbar: SnackbarHostState, onToHandle: () -> Unit, onClose: () -> Unit) {
+fun ListsScreen(vm: MainViewModel, snackbar: SnackbarHostState, onToHandle: () -> Unit, onClose: () -> Unit, onOpenNames: () -> Unit) {
     val lists by vm.lists.collectAsState()
     val notes by vm.notes.collectAsState()
     val sections by vm.taskSections.collectAsState()
@@ -56,7 +56,7 @@ fun ListsScreen(vm: MainViewModel, snackbar: SnackbarHostState, onToHandle: () -
     val actions = taskActions(vm, snackbar) { detail = it }
     BackHandler(onBack = onClose)
     lists?.let {
-        ListsContent(it, sections.openCount, System.currentTimeMillis(), ZoneId.systemDefault(), actions, openNote = { id -> detail = id }, onToHandle, onClose)
+        ListsContent(it, sections.openCount, System.currentTimeMillis(), ZoneId.systemDefault(), actions, openNote = { id -> detail = id }, onToHandle, onClose, onOpenNames)
     }
     detail?.let { id ->
         val n = notes.firstOrNull { it.capture.id == id }
@@ -86,6 +86,7 @@ fun ListsContent(
     openNote: (String) -> Unit,
     onToHandle: () -> Unit,
     onClose: () -> Unit,
+    onOpenNames: () -> Unit = {},
 ) {
     var chosen by rememberSaveable { mutableStateOf<ListKind?>(null) }
     var topic by rememberSaveable { mutableStateOf<String?>(null) }
@@ -110,6 +111,7 @@ fun ListsContent(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("list-$kind"),
                 ) { Text(ListsWords.row(nameOf(kind), count(kind))) }
             }
+            NamesRow(onOpenNames)
             TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 56.dp)) { Text(ListsWords.CLOSE) }
         } else {
             val all = lists.getValue(open)

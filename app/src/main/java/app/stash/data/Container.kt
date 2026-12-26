@@ -334,6 +334,9 @@ class Repository(
 
     /** Card 08: what the read-only lookups read, and the answer traces with the miss log. */
     val ask = AskRepository(db, index, readings)
+
+    /** Card 53c: the place and thing names, and what the owner does to them. */
+    val names = NamesRepository(db, clock)
     val traces = AnswerTraceRepository(db, clock)
 
     // --- the owner's word list and corrections (unchanged from the prototype) ---

@@ -115,6 +115,8 @@ data class AskResult(
     val sounds: List<SoundMatch> = emptyList(),
     /** Why the model did not write this, when it was wanted (card 42). */
     val model: ModelNote? = null,
+    /** The headline says which places it counted as a kind, so "Change" goes under it (card 53c). */
+    val counted: Boolean = false,
 ) {
     /** [QUOTE] is one clear note and no fields: the headline is its words. */
     enum class Kind { ANSWER, QUOTE, LIST, NOTHING }
@@ -212,7 +214,7 @@ class AskEngine(
                 run.steps += TraceStep("filed_items", emptyMap(), (a.sources + a.extras.map { it.source }).map { it.id })
                 if (loop != null) run.model = ModelNote.PHONE_ANSWERED
                 return finish(question, w.words, run, id, start, TraceRoute.ROUTER, a.text, AskResult.Kind.ANSWER, a.sources, WrittenBy.CODE,
-                    TraceOutcome.ANSWERED, extras = a.extras, extraIds = a.also)
+                    TraceOutcome.ANSWERED, extras = a.extras, extraIds = a.also, counted = a.counted)
             }
         }
         val route = Router.route(question, lookups.catalog(includeSensitive = false), today)
@@ -467,6 +469,7 @@ class AskEngine(
         sources: List<SourceNote>, writtenBy: WrittenBy, outcome: TraceOutcome,
         error: String? = null, prompt: String? = null, extraIds: List<String> = emptyList(),
         extras: List<ExtraLine> = emptyList(), hidden: Int? = null, sounds: List<SoundMatch> = emptyList(),
+        counted: Boolean = false,
     ): AskResult {
         // After any answer: how many Private notes also match. A number only; never stored in the trace.
         val privateCount = hidden ?: lookups.privateMatchCount(searched, lookups.read(question).on, wordHits(run))
@@ -479,7 +482,7 @@ class AskEngine(
         val stored = (listOf(text) + added.map { it.text }).joinToString("\n")
         traces.write(trace(id, question, run, route, ids, stored, writtenBy, outcome, error, ms, prompt))
         Dbg.event(DbgComponent.ASK, DbgCode.ASKED, n1 = code(route), n2 = code(outcome), refId = id, ms = ms)
-        return AskResult(id, text, kind, shown, writtenBy, privateCount, added, sounds, run.model)
+        return AskResult(id, text, kind, shown, writtenBy, privateCount, added, sounds, run.model, counted)
     }
 
     private fun trace(

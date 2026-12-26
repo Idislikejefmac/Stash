@@ -65,6 +65,7 @@ object WalkWords {
             Answer(
                 lead + claim(walk, found, today) + counted + sorted(found.unsorted, newer = true),
                 found.heads.map { source(it, age) }, found.doubts.map { extra(doubt(it), source(it, age)) }, usedBy(found.counted),
+                counted = counted.isNotEmpty(),
             )
         }
         is WalkFound.None -> {

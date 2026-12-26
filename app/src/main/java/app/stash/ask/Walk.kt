@@ -4,9 +4,9 @@ import app.stash.data.Act
 import app.stash.data.TaskItem
 import app.stash.domain.CommonWords
 import app.stash.domain.NameKind
+import app.stash.domain.NameLikeness
 import app.stash.domain.RecordKind
 import app.stash.domain.Searcher
-import app.stash.domain.SoundKey
 import app.stash.domain.SubjectResolver
 import java.time.Instant
 import java.time.LocalDate
@@ -126,7 +126,6 @@ class Walks(
 
         private fun plain(s: String) = s.replace("'", "").replace("\u2019", "")
         private fun key(s: String) = SubjectResolver.normalise(plain(s))
-        private fun keys(s: String) = words(s).map(Searcher::pluralStem)
         private fun words(s: String) = Searcher.tokens(plain(s))
         private val ADDS_ES = listOf("ches", "shes", "xes", "zes")
 
@@ -144,14 +143,6 @@ class Walks(
         private fun sameName(a: List<String>, b: List<String>) =
             a.size == b.size && a.indices.all { i -> a[i] == b[i] || forms(a[i]).any(forms(b[i])::contains) }
         private fun stems(s: String) = Searcher.tokens(plain(SubjectResolver.displayName(s))).map(Searcher::stem).toSet()
-
-        /** One letter more, less or other, after the same first letter ("Cosco", "Costco"). */
-        private fun oneApart(a: String, b: String): Boolean {
-            if (a == b || minOf(a.length, b.length) < 5 || kotlin.math.abs(a.length - b.length) > 1 || a[0] != b[0]) return false
-            val same = a.commonPrefixWith(b).length
-            val (x, y) = a.drop(same) to b.drop(same)
-            return x.drop(1) == y.drop(1) || x.drop(1) == y || x == y.drop(1)
-        }
     }
 
     private val byId = names.associateBy { it.id }
@@ -203,12 +194,7 @@ class Walks(
             val roots = all.filter { n -> n.kinds.any { it in kinds } }.map { it.rootId }.toSet() + exact
             return if (roots.isEmpty()) null else made(roots, emptySet(), null, asked)
         }
-        val like = all.filter { n ->
-            n.rootId !in exact && n.spellings.any { s ->
-                val k = key(s)
-                (oneApart(want, k) && !(CommonWords.has(want) && CommonWords.has(k))) || SoundKey.sameName(keys(want), keys(k), CommonWords::has)
-            }
-        }.map { it.rootId }.toSet()
+        val like = all.filter { n -> n.rootId !in exact && n.spellings.any { NameLikeness.alike(want, key(it)) } }.map { it.rootId }.toSet()
         return when {
             exact.isNotEmpty() -> made(exact, like, null, null)
             like.size == 1 -> made(like, emptySet(), all.first { it.id == like.single() || it.rootId == like.single() }.name, null)
@@ -217,7 +203,18 @@ class Walks(
     }
 
     private inner class Asked(val act: Act, val place: Places?, val thing: Set<String>?) {
-        private val thingIds = thing?.let { t -> names.filter { n -> !n.isPlace && n.spellings.any { stems(it).containsAll(t) } }.map { it.id }.toSet() }.orEmpty()
+        /** The names of the thing, and every name he joined with one of them ("Same as", card 53c). */
+        private val thingNames = thing?.let { t ->
+            val roots = names.filter { n -> !n.isPlace && n.spellings.any { stems(it).containsAll(t) } }.map { it.rootId }.toSet()
+            names.filter { !it.isPlace && it.rootId in roots }
+        }.orEmpty()
+        private val thingIds = thingNames.map { it.id }.toSet()
+
+        /** The other words a joined thing goes by: a note that says one says the thing too. */
+        private val otherWords = thingNames.groupBy { it.rootId }.values.filter { it.size > 1 }.flatten().flatMap { it.spellings }
+            .map(::stems).filter { it.isNotEmpty() && !it.containsAll(thing.orEmpty()) }
+
+        private fun saysThing(text: String) = stems(text).let { said -> said.containsAll(thing.orEmpty()) || otherWords.any(said::containsAll) }
 
         /** Things named more broadly than asked: "chicken", when chicken breasts were asked about. */
         private val broader = thing?.let { t -> names.filter { n -> !n.isPlace && n.spellings.any { s -> stems(s).let { it.isNotEmpty() && t.containsAll(it) } } }.map { it.id }.toSet() }.orEmpty() - thingIds
@@ -233,11 +230,11 @@ class Walks(
         fun firm(r: NoteRow) = r.f.byFiler && r.f.sure && matches(r) && day(r) != null && !(place != null && r.f.placeGuessed)
 
         fun namesPlace(r: NoteRow) = place != null && (r.f.placeId in place.ids || r.f.placeId in place.alike || place.spellings.any { says(r, it) })
-        fun namesThing(r: NoteRow) = thing != null && (of(r) || r.f.things.any { it in broader } || stems(text(r)).containsAll(thing))
+        fun namesThing(r: NoteRow) = thing != null && (of(r) || r.f.things.any { it in broader } || saysThing(text(r)))
 
         /** Whether the words of its note that no item quotes say the place, or the thing. Only of a filed row. */
         fun placeUnquoted(r: NoteRow) = place != null && place.spellings.any { says(unquoted(r), it) }
-        fun thingUnquoted(r: NoteRow) = thing != null && stems(unquoted(r).joinToString(" ")).containsAll(thing)
+        fun thingUnquoted(r: NoteRow) = thing != null && saysThing(unquoted(r).joinToString(" "))
 
         /**
          * Card 55b: whether [placeUnquoted] could change the answer. It does when nothing of the note is filed as happened

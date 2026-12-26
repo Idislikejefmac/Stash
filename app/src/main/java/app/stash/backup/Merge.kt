@@ -367,7 +367,9 @@ class Merge(
             val capture = r.str("capture_id") ?: r.str("record_id")?.let { s("record")[it]?.str("capture_id") }
             // Revisions hold the words before and after: those of a note that stays deleted stay deleted too.
             if (capture != null && (capture !in f("capture") || "capture" to capture in goneHere)) continue
-            f("revision")[id] = r.mapped("subject_id", subjects)
+            // Card 53c: in these the new value is a name too.
+            val row = if (r.str("what") == "MERGED" || r.str("what") == "NAMES_DIFFERENT") r.mapped("new_value", subjects) else r
+            f("revision")[id] = row.mapped("subject_id", subjects)
         }
     }
 

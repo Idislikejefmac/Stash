@@ -32,6 +32,8 @@ data class Answer(
     val text: String, val sources: List<SourceNote>, val extras: List<ExtraLine> = emptyList(),
     /** Other notes whose words are in [text], for the trace (card 53). */
     val also: List<String> = emptyList(),
+    /** [text] says which places it counted as a kind: he may want to change that (card 53c). */
+    val counted: Boolean = false,
 )
 
 /**

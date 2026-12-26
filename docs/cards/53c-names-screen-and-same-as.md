@@ -1,6 +1,6 @@
 # 53c · The Names screen, with "Same as…" for a name heard two ways
 
-**Status: written 2026-12-25, not built.** This is part C of card [53](53-walks-questions-names.md), changed by [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F9, and with its wording written out as card 53 asked. [KINDS_DESIGN.md](../KINDS_DESIGN.md) section 7. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
+**Status: written 2026-12-25, built on the PC 2026-12-26 (see the end), not installed. Its wording awaits the owner.** This is part C of card [53](53-walks-questions-names.md), changed by [DESIGN_AUDIT_2026-12-25.md](../DESIGN_AUDIT_2026-12-25.md), finding F9, and with its wording written out as card 53 asked. [KINDS_DESIGN.md](../KINDS_DESIGN.md) section 7. Read [00-READ-FIRST.md](00-READ-FIRST.md) first.
 
 **Buildable tonight on the PC with nothing sent: yes.** No database version change (`subject.merged_into_id`, `subject.kinds`, `kinds_by` and `revision` are all there).
 **Needs from the owner:** the wording at the end; a phone check after the install.
@@ -83,4 +83,73 @@ People (no kinds, and joining two people is another matter: D39); correcting the
 
 ## What was built, and what differs
 
-(For the builder.)
+Built 2026-12-26 on the PC. Not installed, nothing sent. No database version change; three new `RevisionKind` values (`KINDS_SET`, `SEPARATED`, `NAMES_DIFFERENT`). Unit tests: 1643 run, 0 failed, 2 skipped (28 new; before: 1615). Both gates unchanged: old corpus A 39, B 24, C 13, N 5, P 7, M 24, W 0, I 0; spoken group A 12, B 2, C 1, N 0, P 1, M 1, W 0, I 0; filed replay A 44, B 39, C 6, N 5, P 7, M 11, W 0, I 0, 0 requests not recorded. `assembleDebug` builds.
+
+| What | Where |
+| --- | --- |
+| Data: kinds, join, Separate, Different, which names are shown | `data/NamesRepository.kt`, two queries in `data/Daos.kt` |
+| Grouping, the order of "Same as…", look-alike pairs | `domain/NameBook.kt`, `domain/NameLikeness.kt` (the likeness moved out of `ask/Walk.kt`) |
+| Words | `domain/NamesWords.kt` |
+| Screen | `ui/NamesScreen.kt`; opened from Settings, Lists and "Change" under an answer |
+| Walks of a joined thing | `ask/Walk.kt` |
+| Restore | `backup/Merge.kt` |
+
+**Differs from the card, or settles what it left open**
+
+- **A joined thing needed a change in the walks.** Places already followed `rootId`; things did not. A walk now takes every name joined with the thing asked, in filed items and in the words of notes not yet sorted.
+- **A name that only Private notes say is not listed**, offered or changed, besides the names marked Private: listing it would show what such a note says.
+- **Restore** also re-points the second name inside a "Same as…" or "Different" revision when the other phone holds that name under another id.
+- **Separate and Undo** put back under a name whatever had come with it into a later join.
+- **Kinds are saved at each tick**; there is no Save button.
+- **In a look-alike pair** the name used by more items is kept (then the older); the first name in the question goes under the second.
+- **Choosing a name that is under another** means the one it is under, as the card says.
+- The kept name takes the other's kinds whenever it has none, also when he had unticked them all.
+
+**Limits**
+
+- A note made while two names are joined is filed under the kept name, and stays there after Separate.
+- Only the walks and the "While you're out" card read a join. Plain search and the other question shapes still take each spelling by itself.
+- Just after a join, a new note at the same outing can count as a new place and show the outing card once more.
+
+### Every sentence (OWNER REVIEW)
+
+| Words | Where it shows |
+| --- | --- |
+| "Names" | Screen title; the rows in Settings and Lists |
+| "Places", "Things" | Sections of the screen |
+| "No kind yet" | Group heading |
+| "set by the model", "set by you" | A name's page, under the kinds |
+| "What is Finch's? Tick up to three." | Heading of a name's page |
+| The 16 kinds of places and 12 of things, as listed below under New wording | Ticks, group headings |
+| "Same as…" | Button on a name's page |
+| "Which name is this the same as?" | Above the list to choose from |
+| "Count "garden eight" and "Garden Gate" as the same place? Your notes keep the words you said." | The question |
+| "Yes, the same", "Cancel" | Its two buttons |
+| "Joined with Garden Gate.", "Undo" | Snackbar after it |
+| "Also said as: garden eight", "Separate" | The kept name's page (the first also under the name in the list) |
+| "Separated." | Snackbar |
+| "2 names look alike. Check" | Top of the screen |
+| ""Dunmore's" and "Dunmoor's"", "Same", "Different" | A pair |
+| "Change" | Under an answer with a "Counted as …" line |
+
+Added wording (not in the card's list):
+
+| Words | Where it shows |
+| --- | --- |
+| "Count "syrup" and "maple syrup" as the same thing? Your notes keep the words you said." | The question, for things |
+| "Back" | Bottom of every Names page |
+| "No names yet." | The screen with no names |
+| "No other names." | "Same as…" with nothing to offer, or nothing matching what was typed |
+
+### Phone checks (one step each)
+
+1. Open Settings and tap "Names".
+2. Read whether places and things are grouped as you would expect.
+3. Open one place and tick its kind.
+4. Go Back, then open a name that was heard wrong and tap "Same as…".
+5. Choose the right name and read the question: is it clear which spelling is kept?
+6. Tap "Yes, the same", then "Undo".
+7. Join them again, then ask when you were last there, by the wrong spelling.
+8. On the kept name's page, tap "Separate".
+9. If the top line says names look alike, open it and answer one pair.
+10. Ask about a kind of store and tap "Change" under the answer.

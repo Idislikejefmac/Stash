@@ -36,6 +36,12 @@ enum class RevisionKind {
      * correction, `new` the earlier record, `old` what was taken: `THINGS`, `ACT`, `DAY:` and the day it had). For Undo.
      */
     LINK_COPIED,
+    /**
+     * Card 53c, all about a name (`subject_id`). `KINDS_SET`: he ticked its kinds (`old` and `new` = the stored lists).
+     * `SEPARATED`: taken out from under the name it was joined with (`old`). `NAMES_DIFFERENT`: he said it is not the
+     * name `new`, so the two are not offered again. `MERGED` (above) puts it under `new`.
+     */
+    KINDS_SET, SEPARATED, NAMES_DIFFERENT,
 }
 
 /** Card 45: what a record does to the earlier one it points at. */

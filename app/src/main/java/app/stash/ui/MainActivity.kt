@@ -151,6 +151,7 @@ private fun App(vm: MainViewModel) {
     var showReview by remember { mutableStateOf(false) }
     var showChanges by remember { mutableStateOf(false) }
     var showLists by remember { mutableStateOf(false) }
+    var showNames by remember { mutableStateOf(false) }
     val viewing by vm.pictures.viewer.collectAsState()
     val panelFor by vm.listen.openPanel.collectAsState()
     // A tap on a reminder: "To do", or the weekly review (docs/cards/06 item 11).
@@ -159,7 +160,7 @@ private fun App(vm: MainViewModel) {
             "to_handle" -> { tab = 2; showReview = false }
             "review" -> showReview = true
         }
-        if (openRequest != null) { showChanges = false; showLists = false }
+        if (openRequest != null) { showChanges = false; showLists = false; showNames = false }
         if (openRequest != null) vm.openRequest.value = null
     }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
@@ -175,7 +176,7 @@ private fun App(vm: MainViewModel) {
             NavigationBar {
                 listOf("Ask", "Notes", "To do", "Readings", "Settings").forEachIndexed { i, label ->
                     NavigationBarItem(
-                        selected = tab == i, onClick = { tab = i; showChanges = false; showLists = false }, icon = {},
+                        selected = tab == i, onClick = { tab = i; showChanges = false; showLists = false; showNames = false }, icon = {},
                         label = {
                             if (i == 2 && sections.badge > 0) {
                                 BadgedBox(
@@ -201,6 +202,12 @@ private fun App(vm: MainViewModel) {
                 )
                 return@Column
             }
+            // Card 53c: above whatever it was opened from, so that Back returns there.
+            if (showNames) {
+                ScreenNameLine("Names")
+                NamesScreen(vm, snackbar, onClose = { showNames = false })
+                return@Column
+            }
             if (showChanges) {
                 ScreenNameLine("Changes")
                 ChangesScreen(vm, onClose = { showChanges = false })
@@ -208,7 +215,7 @@ private fun App(vm: MainViewModel) {
             }
             if (showLists) {
                 ScreenNameLine("Lists")
-                ListsScreen(vm, snackbar, onToHandle = { tab = 2; showLists = false }, onClose = { showLists = false })
+                ListsScreen(vm, snackbar, onToHandle = { tab = 2; showLists = false }, onClose = { showLists = false }, onOpenNames = { showNames = true })
                 return@Column
             }
             ScreenNameLine(listOf("Ask", "Notes", "To do", "Readings", "Settings").getOrElse(tab) { "Main" })
@@ -222,12 +229,12 @@ private fun App(vm: MainViewModel) {
             when (tab) {
                 0 -> AskScreen(
                     vm, onOpenChanges = { showChanges = true }, onOpenLists = { showLists = true }, onOpenToDo = { tab = 2 },
-                    onDone = { id -> act(MARKED_DONE) { vm.markDone(id) } },
+                    onDone = { id -> act(MARKED_DONE) { vm.markDone(id) } }, onOpenNames = { showNames = true },
                 )
                 1 -> NotesScreen(vm)
                 2 -> TasksScreen(vm, snackbar)
                 3 -> ReadingsScreen(vm)
-                else -> SettingsScreen(vm, onOpenNotes = { f -> vm.notesFilter.value = f; tab = 1 })
+                else -> SettingsScreen(vm, onOpenNotes = { f -> vm.notesFilter.value = f; tab = 1 }, onOpenNames = { showNames = true })
             }
         }
 
@@ -249,7 +256,7 @@ private fun AddNoteButton(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AskScreen(vm: MainViewModel, onOpenChanges: () -> Unit, onOpenLists: () -> Unit, onOpenToDo: () -> Unit, onDone: (String) -> Unit) {
+private fun AskScreen(vm: MainViewModel, onOpenChanges: () -> Unit, onOpenLists: () -> Unit, onOpenToDo: () -> Unit, onDone: (String) -> Unit, onOpenNames: () -> Unit) {
     val outing by vm.outingCard.collectAsState()
     val changes by vm.changes.collectAsState()
     val st by vm.ask.collectAsState()
@@ -284,7 +291,7 @@ private fun AskScreen(vm: MainViewModel, onOpenChanges: () -> Unit, onOpenLists:
         }
         app.stash.ui.AskProgress(st.message, st.working, vm::cancelQuestion)
         st.result?.let { r ->
-            AskAnswer(r, st.why, st.wrongList, onOpenNote = { detail = it }, onWhy = vm::toggleWhy, onWrong = vm::markWrong)
+            AskAnswer(r, st.why, st.wrongList, onOpenNote = { detail = it }, onWhy = vm::toggleWhy, onWrong = vm::markWrong, onChange = onOpenNames)
         }
     }
     // A source tapped: the note it came from (card 08 F17), the same view as the "To do" tab's.
@@ -594,7 +601,7 @@ private fun CorrectDialog(
 }
 
 @Composable
-private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.NotesFilter) -> Unit) {
+private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.NotesFilter) -> Unit, onOpenNames: () -> Unit) {
     val vocab by vm.vocab.collectAsState()
     val corrections by vm.corrections.collectAsState()
     val hosted by vm.hostedEnabled.collectAsState()
@@ -709,6 +716,7 @@ private fun SettingsScreen(vm: MainViewModel, onOpenNotes: (app.stash.ui.audio.N
                 Text(app.stash.domain.BackupWords.TITLE)
             }
         }
+        item { NamesRow(onOpenNames) }
         item { Text("What Stash may use", style = MaterialTheme.typography.titleMedium) }
         // Card 23 item 3: each capability as its explanation card. Card 26j item 4: "Keep a recording of each voice
         // note" is drawn in the Voice notes section instead, as its card "Keep the recording" (card 26k).
