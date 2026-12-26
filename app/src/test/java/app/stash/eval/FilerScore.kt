@@ -40,7 +40,8 @@ import kotlin.system.exitProcess
 object FilerScore {
     /**
      * [set]: `corpus`, or `kinds` for card 52's sentences with their expected results ([KindsScore]), all of them unless
-     * [cases] says; or `scorecard` (card 49), which records every request the filed scorecard gate will make.
+     * [cases] says; `spoken`, card 58's notes, compared with their hand-written stand-in ([SpokenCompare]);
+     * or `scorecard` (card 49), which records every request the filed scorecard gate will make.
      */
     data class Options(val cases: Int = 20, val maxCents: Int = 10, val replay: File? = null, val set: String = "corpus") {
         companion object {
@@ -50,7 +51,7 @@ object FilerScore {
                 require(unknown.isEmpty()) { "unknown option $unknown" }
                 val d = Options()
                 val set = m["set"] ?: d.set
-                require(set in setOf("corpus", "kinds", "scorecard")) { "unknown set $set" }
+                require(set in setOf("corpus", "kinds", "spoken", "scorecard")) { "unknown set $set" }
                 require(set != "scorecard" || "cases" !in m && "replay" !in m) { "the scorecard set records the whole corpus: no cases or replay" }
                 val cases = m["cases"]?.toInt() ?: if (set == "corpus") d.cases else Int.MAX_VALUE
                 val cents = m["maxCents"]?.toInt() ?: if (set == "scorecard") FiledScorecard.MAX_CENTS else d.maxCents
@@ -118,6 +119,17 @@ object FilerScore {
             db.close()
         }
     }
+
+    /** [run] on card 58's notes, then where the replies differ from the stand-in. */
+    fun runSpoken(o: Options, poster: HttpPoster, key: String, asking: (String) -> Unit, say: (String) -> Unit): Int {
+        val notes = SpokenSet.notes()
+        val compare = SpokenCompare(notes, SpokenSet.filed(), poster)
+        val asked = mutableListOf<String>()
+        return run(notes, o, compare.poster, key, asking = { asked += it; asking(it) }, say = say).also {
+            say("against the hand-written stand-in (stand-in / model):")
+            compare.report(asked).forEach(say)
+        }
+    }
 }
 
 /**
@@ -149,11 +161,14 @@ class FilerScoreRun {
         val recorder = AssistantScore.Recorder(UrlConnectionPoster())
         val key = if (replay != null) "replay" else checkNotNull(System.getenv(KEY)?.takeIf { it.isNotBlank() }) { "$KEY is not set" }
         try {
+            val poster = replay?.poster ?: recorder.poster
+            val asking = { id: String -> recorder.question = id; replay?.question = id }
+            if (o.set == "spoken") { FilerScore.runSpoken(o, poster, key, asking, say); return }
             val cases = if (o.set == "kinds") KindsScore.load() else emptyList()
             val filed = mutableListOf<KindsScore.Filed>()
             FilerScore.run(
-                if (o.set == "kinds") KindsScore.notes(cases) else EvalCorpus.notes(), o, replay?.poster ?: recorder.poster, key,
-                asking = { recorder.question = it; replay?.question = it }, filedAs = { filed += it }, say = say,
+                if (o.set == "kinds") KindsScore.notes(cases) else EvalCorpus.notes(), o, poster, key,
+                asking = asking, filedAs = { filed += it }, say = say,
             )
             if (o.set == "kinds") KindsScore.grade(cases, filed).lines.forEach(say)
         } finally {

@@ -137,10 +137,10 @@ object Rehearsal {
         var estimateCents: Long = 0,
         var requests: Int = 0, var requestBytes: Long = 0, var noteChars: Long = 0, var relatedSent: Int = 0,
         var sorted: Int = 0, var gaveUp: Int = 0, var waiting: Int = 0, var notRecorded: Int = 0, var matchedByWords: Int = 0,
-        var things: Int = 0, var notesWithThings: Int = 0, var notesAtThingCap: Int = 0, var notesOverThingsAsked: Int = 0,
+        var things: Int = 0, var notesWithThings: Int = 0, var notesAtThingCap: Int = 0,
         var placeSaid: Int = 0, var placeCarried: Int = 0, var placeNone: Int = 0, var otherDay: Int = 0,
         var toDos: Int = 0, var toDosOpen: Int = 0, var toDosStopped: Int = 0, var toDosRemind: Int = 0,
-        var noDay: Int = 0, var titleCutShort: Int = 0, var itemsAtThingsAsked: Int = 0, var boughtNoShop: Int = 0,
+        var noDay: Int = 0, var titleCutShort: Int = 0, var boughtNoShop: Int = 0,
         var tokensIn: Long = 0, var tokensOut: Long = 0, var costNanos: Long = 0, var stoppedAtCap: Boolean = false,
         var keyRefused: Boolean = false, var storedQuestions: Int = 0,
         var questions: Int = 0, var bySentence: Int = 0, var byList: Int = 0, var closestOnly: Int = 0, var notAnswered: Int = 0,
@@ -411,12 +411,11 @@ object Rehearsal {
         if (o.mode != Mode.DRY) {
             add("sorted: ${t.sorted}; given up: ${t.gaveUp}; still waiting: ${t.waiting}" + if (o.mode == Mode.REPLAY) "; requests with no recorded reply: ${t.notRecorded}" else "")
             if (t.failures.isNotEmpty()) add("failures: ${t.failures}")
-            add("things kept: ${t.things} in ${t.notesWithThings} notes; notes at the cap of ${FilerShape.KEEP_THINGS} for one item: ${t.notesAtThingCap}; notes with an item over ${FilerShape.MAX_THINGS}: ${t.notesOverThingsAsked}")
+            add("things kept: ${t.things} in ${t.notesWithThings} notes; notes at the cap of ${FilerShape.MAX_THINGS} for one item: ${t.notesAtThingCap}")
             add("places: ${t.placeSaid} said; ${t.placeCarried} carried; ${t.placeNone} none")
             add("notes with a day other than the day made: ${t.otherDay}")
             add("items with no day: ${t.noDay}")
             add("items whose title is the note cut short: ${t.titleCutShort}")
-            add("items with exactly ${FilerShape.MAX_THINGS} things: ${t.itemsAtThingsAsked}")
             add("purchase items with no shop: ${t.boughtNoShop}")
             add("to-dos found: ${t.toDos}; open: ${t.toDosOpen}; stopped at once: ${t.toDosStopped}; would now remind: ${t.toDosRemind}")
             add("tokens: ${t.tokensIn} in, ${t.tokensOut} out; cost ${dollars(t.costNanos)}" + if (o.mode == Mode.REPLAY) " (paid when recorded)" else "")
@@ -459,8 +458,7 @@ object Rehearsal {
         val things = mine.map { db.recordThings().forRecord(it.id).size }
         t.things += things.sum()
         if (things.sum() > 0) t.notesWithThings++
-        if (things.any { it >= FilerShape.KEEP_THINGS }) t.notesAtThingCap++
-        if (things.any { it > FilerShape.MAX_THINGS }) t.notesOverThingsAsked++
+        if (things.any { it >= FilerShape.MAX_THINGS }) t.notesAtThingCap++
         val places = mine.filter { place(db, it) != null }
         val carried = setOf(PlaceFrom.EARLIER_NOTE, PlaceFrom.NEARBY)
         when {
@@ -472,7 +470,6 @@ object Rehearsal {
         if (mine.any { it.day != null && it.day != made }) t.otherDay++
         t.noDay += mine.count { it.kind != RecordKind.TASK && it.day == null }
         t.titleCutShort += mine.count { it.title.length < it.quote.length && it.quote.startsWith(it.title) }
-        t.itemsAtThingsAsked += things.count { it == FilerShape.MAX_THINGS }
         t.boughtNoShop += mine.count { it.kind == RecordKind.EVENT && it.act == Act.BOUGHT && place(db, it) == null }
         for (r in mine.filter { it.kind == RecordKind.TASK }) {
             val task = db.tasks().get(r.id) ?: continue

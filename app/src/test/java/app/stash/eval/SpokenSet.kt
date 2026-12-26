@@ -5,6 +5,7 @@ import app.stash.data.PlaceFrom
 import app.stash.domain.ExtractionChecks
 import app.stash.model.hosted.HttpPoster
 import app.stash.model.hosted.HttpReply
+import app.stash.model.hosted.HttpRequest
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -27,6 +28,14 @@ object SpokenSet {
     fun filed(): Map<String, JSONArray> =
         EvalCorpus.lines(File(DIR, "filed.jsonl")).associate { it.getString("id") to it.getJSONArray("items") }
 
+    /** The request's own JSON of the note, as sent. */
+    fun asked(r: HttpRequest) = JSONObject(JSONObject(r.body).getJSONArray("messages").getJSONObject(0).getJSONArray("content").getJSONObject(0).getString("text"))
+
+    /** The note a request is about, by its words. */
+    fun noteOf(notes: List<EvalCorpus.Note>, asked: JSONObject): EvalCorpus.Note? = asked.getString("note").let { words ->
+        notes.firstOrNull { ExtractionChecks.quoteInText(it.text, words) && ExtractionChecks.quoteInText(words, it.text) }
+    }
+
     class Service(private val notes: List<EvalCorpus.Note>, private val filed: Map<String, JSONArray>) {
         /** Requests for each note id. */
         val requests = linkedMapOf<String, Int>()
@@ -38,9 +47,8 @@ object SpokenSet {
         val faults = mutableListOf<String>()
 
         val poster = HttpPoster { r ->
-            val asked = JSONObject(JSONObject(r.body).getJSONArray("messages").getJSONObject(0).getJSONArray("content").getJSONObject(0).getString("text"))
-            val words = asked.getString("note")
-            val note = notes.firstOrNull { ExtractionChecks.quoteInText(it.text, words) && ExtractionChecks.quoteInText(words, it.text) }
+            val asked = asked(r)
+            val note = noteOf(notes, asked)
             if (note == null || note.id == PRIVATE) {
                 faults += note?.id ?: "a note that is not in the set"
                 throw IOException("must not be asked")

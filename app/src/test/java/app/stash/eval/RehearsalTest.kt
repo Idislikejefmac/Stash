@@ -204,14 +204,15 @@ class RehearsalTest {
     }
 
     @Test fun theReportCountsWhatAReadThroughLooksFor() {
-        val shopping = "Got limes figs dates plums pears kiwis melons guavas"
+        val shopping = "Got limes figs dates plums pears kiwis melons guavas leeks radishes onions beets corn okra kale squash " +
+            "basil thyme sage flour sugar salt rice lentils"
         val stale = "Must oil the trellis hinges"
         val o = options(database(shopping to 2 * hour, stale to 100 * 24 * hour), TestSupport.tempDir(), "send=yes", "maxCents=20")
         val t = run(o, Pretend())
         assertEquals(14, t.sorted)
         assertEquals(0, t.noDay)
         assertEquals(1, t.titleCutShort)
-        assertEquals(1, t.itemsAtThingsAsked)
+        assertEquals(1, t.notesAtThingCap)
         assertEquals(1, t.boughtNoShop)
         assertEquals(2, t.toDos)
         assertEquals(1, t.toDosOpen)
@@ -219,7 +220,7 @@ class RehearsalTest {
         assertEquals(1, t.toDosRemind)
         val text = report(o)
         for (line in listOf(
-            "items with no day: 0", "items whose title is the note cut short: 1", "items with exactly 8 things: 1",
+            "items with no day: 0", "items whose title is the note cut short: 1", "notes at the cap of 24 for one item: 1",
             "purchase items with no shop: 1", "to-dos found: 2; open: 1; stopped at once: 1; would now remind: 1",
         )) assertTrue(line, text.contains(line))
         val lines = text.lines()

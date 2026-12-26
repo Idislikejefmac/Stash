@@ -278,7 +278,6 @@ class FilingTest {
         val many = (1..25).map { "thing$it" }
         val g = check(item(quote = "thing1").copy(things = many.map { ExtractedThing(it) }), many.joinToString(" "))
         assertEquals(many.take(24), g.items.single().things.map { it.name })
-        assertEquals("what the instruction asks for is unchanged", 8, FilerShape.MAX_THINGS)
     }
 
     @Test fun anActIsOnlyOnWhatHappenedOrIsToBeDone() {

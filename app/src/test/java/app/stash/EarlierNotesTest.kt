@@ -12,6 +12,7 @@ import app.stash.data.SubjectEntity
 import app.stash.data.SubjectType
 import app.stash.model.ExtractContext
 import app.stash.model.ExtractResult
+import app.stash.model.FilerScript
 import app.stash.model.hosted.anthropic.AnthropicApi
 import app.stash.model.rules.RulesExtractor
 import kotlinx.coroutines.runBlocking
@@ -55,7 +56,7 @@ class EarlierNotesTest {
         return c
     }
 
-    private suspend fun sortedByModel(c: CaptureEntity, version: String = "f4", tokensIn: Int = 2_000, tokensOut: Int = 400) {
+    private suspend fun sortedByModel(c: CaptureEntity, version: String = FilerScript.VERSION, tokensIn: Int = 2_000, tokensOut: Int = 400) {
         clock.advance(1)
         runner.run(c.id, "anthropic-filer-$version") { capture, _ ->
             (RulesExtractor().extract(capture.text, ExtractContext()) as ExtractResult.Ok).copy(tokensIn = tokensIn, tokensOut = tokensOut)

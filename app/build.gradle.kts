@@ -144,7 +144,8 @@ afterEvaluate {
     // Card 46: has the real model file invented notes. It SENDS them to Anthropic and COSTS money, as above.
     //   gradlew :app:scoreFiler -Pcases=20 [-PmaxCents=10]              files, and records the replies
     //   gradlew :app:scoreFiler -Pcases=20 -Preplay=<recorded file>     files from recorded replies; sends nothing
-    //   gradlew :app:scoreFiler -Pset=kinds [-Preplay=<recorded file>]  card 52's 60 sentences, marked against its floors
+    //   gradlew :app:scoreFiler -Pset=kinds [-Preplay=<recorded file>]  the sentences of cards 52 and 52b, marked against the floors
+    //   gradlew :app:scoreFiler -Pset=spoken [-Preplay=<recorded file>] card 58's notes, compared with their hand-written stand-in
     //   gradlew :app:scoreFiler -Pset=scorecard [-PmaxCents=40]         records what `understandingGate -Pfiled=` replays
     tasks.register<JavaExec>("scoreFiler") {
         group = "verification"

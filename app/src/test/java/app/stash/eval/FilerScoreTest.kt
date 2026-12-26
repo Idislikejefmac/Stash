@@ -59,11 +59,11 @@ class FilerScoreTest {
     private val cases = KindsScore.load()
 
     @Test fun theSentencesAreWellFormedAndNotOfTheCorpus() {
-        assertEquals(72, cases.size); assertEquals(72, cases.map { it.id }.toSet().size)
+        assertEquals((1..89).map { "k%02d".format(it) }, cases.map { it.id })
         for (c in cases) for (e in c.items) {
             assertTrue(c.id, app.stash.domain.ExtractionChecks.quoteInText(e.word, c.text))
             // Everything expected is said there, but for what comes from the note before.
-            if (e.from == null) for (x in e.things.orEmpty() + listOfNotNull(e.place?.takeIf { it.isNotEmpty() })) assertTrue("${c.id} $x", app.stash.domain.ExtractionChecks.quoteInText(x, c.text))
+            if (e.from == null) for (x in e.things.orEmpty() + listOfNotNull(e.place?.takeIf { it.isNotEmpty() }, e.atPlace)) assertTrue("${c.id} $x", app.stash.domain.ExtractionChecks.quoteInText(x, c.text))
         }
         val notes = KindsScore.notes(cases)
         assertEquals(cases.map { it.id }, notes.sortedByDescending { it.daysAgo }.map { it.id })
@@ -81,14 +81,14 @@ class FilerScoreTest {
             fun numberOf(text: String) = (0 until related.length()).map { related.getJSONObject(it) }.first { text == it.getString("words") }.getInt("n")
             val items = JSONArray(c.items.map { e ->
                 val kind = e.kinds.first().name
-                val type = when (kind) { "EVENT" -> "happened"; "TASK" -> "to_do"; "PLACED" -> "where_it_is"; else -> kind.lowercase() }
+                val type = when (kind) { "EVENT" -> "happened"; "TASK" -> if (e.remind == true) "reminder" else "to_do"; "OTHER" -> "unsure"; "REFERENCE" -> "fact"; "PLACED" -> "where_it_is"; else -> kind.lowercase() }
                 val said = if (e.from == null) e else e.copy(things = if (e.from.name == "CORRECTED") emptyList() else e.things, place = if (e.from.name == "CORRECTED") e.place else "")
                 val before = cases[cases.indexOf(c) - if (c.id == "k30") 2 else 1.coerceAtMost(cases.indexOf(c))]
                 val link = e.link?.name?.lowercase() ?: if (e.from != null) "adds_to" else null
                 JSONObject(
                     """{"type":"$type","title":"","topic":null,"tags":[],"people":[],"where":"","direction":null,"when":null,"readings":[],"other_words":[],"link":null,"sure":"high"}""",
                 ).put("quote", c.text).put("act", e.act?.takeIf { it.isNotEmpty() && e.from?.name != "CORRECTED" } ?: "none").put("now", e.now == true)
-                    .put("place", said.place.orEmpty()).put("thing", if (kind == "PLACED") said.things!!.first() else "").put("where", if (kind == "PLACED") "in the garage drawer" else "")
+                    .put("place", said.atPlace ?: said.place.orEmpty()).put("thing", if (kind == "PLACED") said.things!!.first() else "").put("where", if (kind == "PLACED") "in the garage drawer" else "")
                     .put("things", JSONArray(said.things.orEmpty().map { JSONObject().put("name", it).put("kinds", JSONArray()) }))
                     .put("place_kinds", JSONArray(e.placeKinds.orEmpty().take(1).map { it.replyName }))
                     .apply {
@@ -125,6 +125,69 @@ class FilerScoreTest {
         assertEquals(listOf("now on a past purchase"), failed { id, o -> if (id == "k11") o.put("now", true) })
         assertEquals(listOf("place of the wrong parent kind"), failed { id, o -> if (id == "k01") o.put("place_kinds", JSONArray(listOf("restaurant"))) })
         assertEquals(listOf("place of a wrong kind"), failed { id, o -> if (id in setOf("k01", "k02", "k03", "k04")) o.put("place_kinds", JSONArray(listOf("pet_store"))) })
+    }
+
+    /** Card 52b's two marks, told with no floor, and marked only where a sentence expects them. */
+    @Test fun aReminderAndAnOutingAreMarkedWhereExpected() {
+        fun line(name: String, change: (String, JSONObject) -> Unit = { _, _ -> }) = marks(change).also { assertTrue(it.lines.joinToString("\n"), it.passed) }.lines.single { "$name:" in it }.trim()
+        val remind = "reminder and to-do confused"
+        assertEquals("$remind: 0 of 2", line(remind))
+        assertEquals("$remind: 1 of 2  k77", line(remind) { id, o -> if (id == "k77") o.put("type", "to_do") })
+        assertEquals("$remind: 1 of 2  k78", line(remind) { id, o -> if (id == "k78") o.put("type", "reminder") })
+        val place = "to-do's place, or outing, wrong or missing"
+        assertEquals("$place: 0 of 2", line(place))
+        assertEquals("the first word may be there or not", "$place: 0 of 2", line(place) { id, o -> if (id == "k79") o.put("place", "on my next errand") })
+        assertEquals("the phone finds the words itself, but the model did not", "$place: 1 of 2  k79", line(place) { id, o -> if (id == "k79") o.put("place", "") })
+    }
+
+    // ---------- card 52b: card 58's notes against their stand-in
+
+    /** Records a run on the pretend service, changed by [change], and gives the report of its replay. */
+    private fun spoken(change: (String, JSONArray) -> Unit = { _, _ -> }): List<String> {
+        val notes = SpokenSet.notes()
+        val filed = SpokenSet.filed().onEach { (id, items) -> change(id, items) }
+        // The stand-in leaves s45 unanswered; the real service answers it, here with another note's one plain item in its words.
+        val s45 = JSONObject(filed.getValue("s08").getJSONObject(0).toString()).put("quote", notes.single { it.id == "s45" }.text)
+        val service = SpokenSet.Service(notes, filed + ("s45" to JSONArray().put(s45)))
+        val o = FilerScore.Options.parse(arrayOf("set=spoken"))
+        val recorder = AssistantScore.Recorder(service.poster)
+        FilerScore.runSpoken(o, recorder.poster, "k", { recorder.question = it }) { }
+        val sent = service.requests.toMap()
+        assertEquals(notes.map { it.id }.toSet() - SpokenSet.PRIVATE, sent.keys)
+        assertEquals(emptyList<String>(), service.faults)
+        val again = AssistantScore.Replayer(recorder.json())
+        val said = mutableListOf<String>()
+        FilerScore.runSpoken(o, again.poster, "x", { again.question = it }) { said += it }
+        assertEquals("nothing was sent for the replay", sent, service.requests.toMap())
+        return said.dropWhile { !it.startsWith("against the hand-written") }.drop(1)
+    }
+
+    @Test fun theSpokenSetSaysWhereAReplyDiffersFromTheStandIn() {
+        assertEquals(listOf("s45: no line in the stand-in", "as the stand-in: 44 of 45 notes"), spoken())
+        val said = spoken { id, items ->
+            val o = items.getJSONObject(0)
+            when (id) {
+                "s01" -> o.put("place", "").put("act", "none")
+                "s02" -> items.remove(0)
+                "s08" -> items.put(JSONObject(o.toString()).put("quote", "Testing"))
+                "s21" -> o.put("type", "fact")
+                "s32" -> o.put("when", JSONObject.NULL)
+                "s37" -> o.getJSONArray("things").remove(13)
+            }
+        }
+        assertEquals(
+            listOf(
+                """s01: act bought / none ("We're at Halloran's and we got oat milk,"); place Halloran's / - ("We're at Halloran's and we got oat milk,")""",
+                """s02: item missing "Made pancakes, the last of the blueberries went into them"""",
+                """s08: item added "Testing"""",
+                """s21: type happened / fact ("Took the allergy pill at seven thirty.")""",
+                """s32: when given / none ("Got the beeswax candles and the long mat")""",
+                """s37: things 14 / 13 ("Okay we are at Halloran's and we got pap")""",
+                "s45: no line in the stand-in",
+                "as the stand-in: 38 of 45 notes; differences: act 1, place 1, item missing 1, item added 1, type 1, when 1, things 1",
+            ),
+            said,
+        )
     }
 
     @Test fun oneWrongIsAllowedAndANoteFiledByThePhoneOrNotRunIsNotAPass() {

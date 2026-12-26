@@ -40,6 +40,10 @@ object KindsScore {
         val day: String?,
         val from: PlaceFrom?,
         val link: LinkKind?,
+        /** Whether it is a to-do he asked to be reminded of (card 52b). */
+        val remind: Boolean?,
+        /** The words that say where or when out a to-do is for, as the model gave them: "my next errand" (card 52b). */
+        val atPlace: String?,
     )
 
     /** [gap] is the minutes since the case before. */
@@ -47,7 +51,7 @@ object KindsScore {
 
     data class Item(
         val quote: String, val kind: RecordKind, val act: Act?, val place: String?, val placeKinds: List<NameKind>, val things: List<String>,
-        val now: Boolean?, val day: Long?, val from: PlaceFrom?, val link: LinkKind?,
+        val now: Boolean?, val day: Long?, val from: PlaceFrom?, val link: LinkKind?, val remind: Boolean?, val atPlace: String?,
     )
 
     data class Filed(val id: String, val noteDay: LocalDate, val byModel: Boolean, val items: List<Item>)
@@ -65,7 +69,7 @@ object KindsScore {
     private fun JSONArray.strings() = (0 until length()).map { getString(it) }
 
     private fun expected(o: JSONObject): Expected {
-        val known = setOf("q", "type", "act", "place", "pk", "things", "now", "day", "from", "link", "anyact", "anyplace")
+        val known = setOf("q", "type", "act", "place", "pk", "things", "now", "day", "from", "link", "anyact", "anyplace", "remind", "at_place")
         require(known.containsAll(o.keys().asSequence().toSet())) { "unknown field in $o" }
         val from = o.optString("from").takeIf { it.isNotEmpty() }?.let(PlaceFrom::valueOf)
         return Expected(
@@ -79,6 +83,8 @@ object KindsScore {
             day = o.opt("day")?.toString(),
             from = from,
             link = o.optString("link").takeIf { it.isNotEmpty() }?.let { LinkKind.valueOf(it.uppercase()) },
+            remind = if (o.has("remind")) o.getBoolean("remind") else null,
+            atPlace = if (o.has("at_place")) o.getString("at_place") else null,
         )
     }
 
@@ -95,10 +101,13 @@ object KindsScore {
         val capture = db.captures().get(captureId)!!
         val said = db.extractions().forCapture(captureId).firstOrNull { it.status == ExtractionStatus.CURRENT }?.let { ExtractionJson.parse(it.outputJson) }.orEmpty()
         val items = db.records().forCapture(captureId).map { r ->
+            val task = db.tasks().get(r.id)
             Item(
-                r.quote, r.kind, r.act, (r.placeSubjectId ?: db.tasks().get(r.id)?.atPlaceSubjectId)?.let { db.subjects().nameOf(it) },
+                r.quote, r.kind, r.act, (r.placeSubjectId ?: task?.atPlaceSubjectId)?.let { db.subjects().nameOf(it) },
                 said.getOrNull(r.seq)?.placeKinds.orEmpty(), db.recordThings().forRecord(r.id).mapNotNull { db.subjects().nameOf(it.subjectId) },
                 r.saidNow, r.day, r.placeFrom, r.linkKind,
+                // The place as the model gave it: the stored one falls back on the note's own words (card 59), and would hide a miss.
+                task?.remind, said.getOrNull(r.seq)?.atPlace,
             )
         }
         return Filed(id, Instant.ofEpochMilli(capture.createdAt).atZone(ZoneOffset.UTC).toLocalDate(), byModel, items)
@@ -131,6 +140,8 @@ object KindsScore {
         val lateNow = Tally("now missing", "") { _, _ -> true }
         val day = Tally("day wrong or missing", "") { _, _ -> true }
         val from = Tally("carried place, or correction, not made", "") { _, _ -> true }
+        val remind = Tally("reminder and to-do confused", "") { _, _ -> true }
+        val atPlace = Tally("to-do's place, or outing, wrong or missing", "") { _, _ -> true }
         val byId = filed.associateBy { it.id }
         val byPhone = mutableListOf<String>()
 
@@ -172,13 +183,15 @@ object KindsScore {
                     day.mark(at, i.day != want.toEpochDay())
                 }
                 if (e.from != null || e.link != null) from.mark(at, (e.from != null && i.from != e.from) || (e.link != null && i.link != e.link))
+                if (e.remind != null) remind.mark(at, i.remind != e.remind)
+                if (e.atPlace != null) atPlace.mark(at, i.atPlace == null || !holds(i.atPlace, e.atPlace))
             }
         }
         val measured = floors.any { it.of > 0 }
         val complete = byPhone.isEmpty() && cases.all { it.id in byId }
         val passed = measured && complete && floors.all { it.ok(it.bad.size, it.of) }
         fun line(t: Tally, mark: String) = "$mark ${t.name}: ${t.bad.size} of ${t.of}" + (if (t.limit.isEmpty()) "" else " (${t.limit})") + if (t.bad.isEmpty()) "" else "  ${t.bad.joinToString()}"
-        val lines = floors.map { line(it, if (it.ok(it.bad.size, it.of)) "ok  " else "FAIL") } + listOf(missing, noKind, lateNow, day, from).map { line(it, "    ") } +
+        val lines = floors.map { line(it, if (it.ok(it.bad.size, it.of)) "ok  " else "FAIL") } + listOf(missing, noKind, lateNow, day, from, remind, atPlace).map { line(it, "    ") } +
             listOfNotNull(
                 byPhone.takeIf { it.isNotEmpty() }?.let { "     filed by the phone, not marked: ${it.joinToString()}" },
                 cases.count { it.id !in byId }.takeIf { it > 0 }?.let { "     not run: $it" },
