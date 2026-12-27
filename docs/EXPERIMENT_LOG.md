@@ -1585,3 +1585,13 @@ L-numbers are a note's header line in `run1`'s report. No note text is given her
 - **Item 8's saved replies** (`app/build/reports/filer/replies-20261226-152742.json`) no longer replay as they are: the two cut notes are asked again and nothing is recorded for that. A copy with each cut reply doubled replays (43 of 45).
 - **The paid check, when the owner says yes:** `:app:scoreFiler -Pset=spoken "-Ponly=s10,s25" -PfirstTokens=1500 -PmaxCents=3`. The first request's room is cut to 1,500 for that run only, so that both notes are certain to be asked again (sent alone they go with fewer related items and might not be cut). It measures what the second request costs and how many seconds it takes against the 120 allowed.
 - Nothing sent, nothing spent on this card so far.
+
+## 2026-12-26: card 66 (words changed while a note is being read are read again), PC only
+
+- **The fault** (found while building card 65, older than it): `ExtractionRunner` took the note once, waited for the rules and the model, then stored and wrote `DONE` over the `PENDING` a correction had set meanwhile. The note kept the filing of the old words and was never read again.
+- **Built** (Sonnet builder; the lead read the change and ran the tests): inside the storing transaction the note's words are compared with the words that were read. If they differ nothing is stored, the state and the attempts stay as the correction left them (`Outcome.WordsChanged`), and the pass asks to run again at once. A failed try on changed words is written but not counted. `DbgCode.WORDS_CHANGED` carries the thrown-away reply's tokens.
+- **Why thrown away and not stored first:** what follows a filing (a reminder, a to-do closed, an older note pinned, a loan marked returned) would run on words he had just corrected (D110).
+- **Result:** 1720 unit tests, 0 failed, 2 skipped (19:33, run by the lead with `--rerun`); the plain gate passes; the filed gate passes with 171 filed by the model, 0 requests not recorded, 0 recorded replies not asked for. The request is unchanged, so the recordings replay.
+- **Left as they are:** "Read it again" tapped while the same words are out is not acted on; a correction in the milliseconds between the store and the hooks still has the hooks run on the old reading (the note is then read again); the `NUMBER_BLANKED` and `DOWNGRADED` events can be written for a reading that is thrown away.
+- **Cost to know:** the reply to the old words is paid for and buys nothing (about 0.09 to 0.13 cents; in the day's spending, on no note). Nothing new is sent: a corrected note already goes again (D107).
+- Nothing sent, nothing spent. Not installed. No phone check (hard to time; optional in the card).

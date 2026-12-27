@@ -78,6 +78,12 @@ enum class DbgCode {
     MODEL_CUT,
 
     /**
+     * Card 66 (component EXTRACT, refId = the note): its words changed while they were being read, so the reading was
+     * thrown away (n1, n2 the model's tokens in and out; none when only the rules read; ms). Never words.
+     */
+    WORDS_CHANGED,
+
+    /**
      * Card 10 (component BACKUP): a backup written and checked is WRITTEN (n1 bytes, n2 notes, ms); a restore finished is
      * RESTORED (n1 notes added, n2 notes updated, ms); a stop is FAILED (n1 the BackupFailure code). REPAIR_LEFT: the
      * consistency check after a restore still found n1 things. Never the recovery code, the folder or a file name.

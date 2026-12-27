@@ -88,7 +88,10 @@ data class PassResult(
     val needsNetwork: Boolean = false,
     /** A capture is waiting for the monthly spending limit to lift (card 46). Nothing is scheduled for it. */
     val waitingForLimit: Boolean = false,
-    /** Earlier notes are left over from this pass ([ExtractionPipeline.MAX_REQUESTS]): run again now (card 50). */
+    /**
+     * Run again now: earlier notes are left over from this pass ([ExtractionPipeline.MAX_REQUESTS], card 50), or a
+     * note's words changed while they were read (card 66).
+     */
     val moreWaiting: Boolean = false,
 )
 
@@ -215,6 +218,7 @@ class ExtractionPipeline(
                 is ExtractionRunner.Outcome.Kept -> outcome.state to outcome.attempts
                 else -> null to 0
             }
+            if (outcome === ExtractionRunner.Outcome.WordsChanged) moreWaiting = true
             if (state != null) processed++
             if (state == ExtractState.RETRY) {
                 if (atLimit()) waitingForLimit = true
@@ -319,6 +323,8 @@ class ExtractionPipeline(
             }
             is ExtractionRunner.Outcome.Failed ->
                 Dbg.event(DbgComponent.EXTRACT, DbgCode.FAILED, n1 = if (outcome.retryable) 1 else 0, refId = c.id, ms = ms)
+            ExtractionRunner.Outcome.WordsChanged ->
+                Dbg.event(DbgComponent.EXTRACT, DbgCode.WORDS_CHANGED, n1 = tokens?.first, n2 = tokens?.second, refId = c.id, ms = ms)
             ExtractionRunner.Outcome.NoSuchCapture -> Unit
         }
         return outcome

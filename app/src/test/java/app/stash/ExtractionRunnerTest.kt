@@ -196,6 +196,52 @@ class ExtractionRunnerTest {
         assertNotNull(db.tasks().get(before.single().id))
     }
 
+    // ---------- card 66: words changed while they are read
+
+    private val shed = "I put the ladder in the shed"
+    private val porch = "I put the ladder on the porch"
+
+    @Test fun aReadingWithNothingToUseKeepsNothingForCorrectedWords() = runBlocking {
+        val c = capture(shed)
+        extract(c)
+        val had = recordsOf(c)
+        db.captures().update(db.captures().get(c.id)!!.copy(extractState = ExtractState.PENDING))
+        val rows = db.extractions().forCapture(c.id).size
+        val out = runner.readWith(c.id) { capture, ctx ->
+            repo.captures.updateText(c.id, porch)
+            ExtractionRunner.Produced(
+                rules.name, rules.extract(capture.text, ctx),
+                hostedFailure = ExtractResult.Failed("offline", retryable = true), hostedName = "model", keep = true,
+            )
+        }
+        assertEquals(ExtractionRunner.Outcome.WordsChanged, out)
+        val now = db.captures().get(c.id)!!
+        assertEquals(ExtractState.PENDING, now.extractState)
+        assertEquals(0, now.extractAttempts)
+        assertEquals(had, recordsOf(c))
+        assertEquals(rows, db.extractions().forCapture(c.id).size)
+    }
+
+    @Test fun aFailedTryOnCorrectedWordsIsWrittenAndNotCounted() = runBlocking {
+        val c = capture(shed)
+        // Two tries already: one more that counted would give up.
+        repeat(2) { runner.run(c.id, "x") { _, _ -> ExtractResult.Failed("offline", retryable = true) } }
+        db.captures().update(db.captures().get(c.id)!!.copy(extractState = ExtractState.PENDING))
+        val out = runner.run(c.id, "boom") { _, _ ->
+            repo.captures.updateText(c.id, porch)
+            throw IllegalStateException("boom")
+        }
+        assertTrue(out is ExtractionRunner.Outcome.Failed)
+        assertEquals(ExtractState.PENDING, db.captures().get(c.id)!!.extractState)
+        assertEquals(2, db.captures().get(c.id)!!.extractAttempts)
+        assertEquals(3, db.extractions().forCapture(c.id).count { it.status == ExtractionStatus.FAILED })
+
+        val d = capture(shed)
+        runner.run(d.id, "boom") { _, _ -> throw IllegalStateException("boom") }
+        assertEquals(ExtractState.RETRY, db.captures().get(d.id)!!.extractState)
+        assertEquals(1, db.captures().get(d.id)!!.extractAttempts)
+    }
+
     @Test fun aCaptureThatIsDeletedOrMissingIsNotRead() = runBlocking {
         assertTrue(runner.runLocal("nope", rules) is ExtractionRunner.Outcome.NoSuchCapture)
         val c = capture("buy milk")

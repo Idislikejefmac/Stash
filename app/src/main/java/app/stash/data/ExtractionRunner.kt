@@ -52,6 +52,7 @@ object RetryPolicy {
  *   failure leaves the old records exactly as they were;
  * - a failed run is recorded as a FAILED extraction and the capture goes to RETRY (then GAVE_UP), with no words in
  *   the error;
+ * - a reading of words the capture no longer has is not stored, so the correction's PENDING stands (card 66);
  * - pinned records are never removed by a re-read ([RecordRepository.replaceRecordsFor]);
  * - dates are resolved against the day the capture was made, so reading it again later gives the same answer.
  */
@@ -81,6 +82,8 @@ class ExtractionRunner(
         /** Nothing was stored: the records the capture had still stand (card 50 item 12). [state] as in [Stored]. */
         data class Kept(val state: ExtractState, val attempts: Int) : Outcome
         data class Failed(val reason: String, val retryable: Boolean) : Outcome
+        /** Card 66: the words changed while they were being read. Nothing was stored; the capture waits as it was left. */
+        data object WordsChanged : Outcome
         data object NoSuchCapture : Outcome
     }
 
@@ -198,6 +201,8 @@ class ExtractionRunner(
         val failure = produced?.hostedFailure
         val (finalState, attemptsAfter) = endOf(produced, db.captures().get(capture.id)?.extractAttempts ?: 0)
         val ids = db.withTransaction {
+            // Card 66: first, so that a correction lands wholly before this (seen here) or wholly after it.
+            if (db.captures().get(capture.id)?.text != capture.text) return@withTransaction null
             if (failure != null) writeFailedTry(capture, produced.hostedName, failure)
             // Card 47: a link the owner has seen or settled is on a pinned record; reading again never makes it twice.
             val settled = db.records().forCapture(capture.id).filter { it.pinned && it.linkState != null }.mapNotNull { it.linkRecordId }
@@ -233,7 +238,7 @@ class ExtractionRunner(
                 if (c != null && c.photoHint == PhotoHint.NONE && db.attachments().picturesForCapture(c.id).isEmpty()) db.captures().update(c.copy(photoHint = PhotoHint.PENDING).stamped(clock))
             }
             written
-        }
+        } ?: return Outcome.WordsChanged
         return Outcome.Stored(ids.size, extractionId, ids, finalState, attemptsAfter)
     }
 
@@ -260,6 +265,7 @@ class ExtractionRunner(
     /** Card 50 item 12: only the capture's state changes. */
     private suspend fun keep(capture: CaptureEntity, produced: Produced): Outcome = db.withTransaction {
         val c = db.captures().get(capture.id) ?: return@withTransaction Outcome.NoSuchCapture
+        if (c.text != capture.text) return@withTransaction Outcome.WordsChanged
         produced.hostedFailure?.let { writeFailedTry(capture, produced.hostedName, it) }
         val (state, attempts) = endOf(produced, c.extractAttempts)
         db.captures().update(c.copy(extractState = state, extractAttempts = attempts).stamped(clock))
@@ -332,7 +338,10 @@ class ExtractionRunner(
         return NudgePlan.firstNudgeOn(t, today)?.let { maxOf(it, today) }?.takeIf { !it.isAfter(end) }?.toString()
     }
 
-    /** A failed run: the capture and its records stay as they were; the attempt is written down. No words in the error. */
+    /**
+     * A failed run: the capture and its records stay as they were; the attempt is written down. No words in the error.
+     * When the words changed while they were read, the try is not counted against the new ones (card 66).
+     */
     private suspend fun fail(capture: CaptureEntity, extractorName: String, reason: String, retryable: Boolean): Outcome {
         try {
             db.withTransaction {
@@ -344,6 +353,7 @@ class ExtractionRunner(
                     ),
                 )
                 val c = db.captures().get(capture.id) ?: return@withTransaction
+                if (c.text != capture.text) return@withTransaction
                 val attempts = c.extractAttempts + 1
                 val state = if (retryable && attempts < MAX_ATTEMPTS) ExtractState.RETRY else ExtractState.GAVE_UP
                 db.captures().update(c.copy(extractState = state, extractAttempts = attempts).stamped(clock))

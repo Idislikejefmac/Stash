@@ -51,6 +51,8 @@ class FilerPipelineTest {
 
     /** Card 65: set, the first request's reply comes back cut, after this has happened while it was out. */
     private var cutAfter: (suspend () -> Unit)? = null
+    /** Card 66: done once, while the next request is out; its reply comes back whole. */
+    private var meanwhile: (suspend () -> Unit)? = null
     private var answer: (JSONObject) -> List<JSONObject> = { asked -> listOf(item(asked.getString("note"))) }
 
     @Before fun setUp() {
@@ -66,6 +68,7 @@ class FilerPipelineTest {
         val reply = JSONObject().put("items", JSONArray(answer(asked))).toString()
         val cut = cutAfter?.takeIf { JSONObject(r.body).getInt("max_tokens") == FilerRequest.MAX_TOKENS }
         if (cut != null) runBlocking { cut() }
+        meanwhile?.let { meanwhile = null; runBlocking { it() } }
         HttpReply(
             200, JSONObject().put("content", JSONArray().put(JSONObject().put("type", "text").put("text", reply))).put("stop_reason", if (cut != null) "max_tokens" else "end_turn")
                 .put("usage", JSONObject().put("input_tokens", 10).put("output_tokens", 5)).toString(),
@@ -74,8 +77,12 @@ class FilerPipelineTest {
 
     private val filer = AnthropicFiler(GatedPoster(OutboundGate { }, poster), { "k" }, { }, io = { it.run() })
 
-    private fun pipeline(hosted: () -> Extractor? = { filer }) = ExtractionPipeline(
-        store = { Store.Ready(db) }, rules = RulesExtractor(), hostedExtractor = hosted, hostedOn = { switchOn }, hasKey = { true },
+    private fun pipeline(
+        phone: app.stash.model.LocalExtractor = RulesExtractor(),
+        hooks: List<app.stash.pipeline.AfterProjection> = emptyList(),
+        hosted: () -> Extractor? = { filer },
+    ) = ExtractionPipeline(
+        store = { Store.Ready(db) }, rules = phone, hooks = { hooks }, hostedExtractor = hosted, hostedOn = { switchOn }, hasKey = { true },
         networkAvailable = { true }, clock = clock, zone = { ZoneOffset.UTC }, canSpend = { canSpend },
     )
 
@@ -197,8 +204,13 @@ class FilerPipelineTest {
     }
 
     @Test fun wordsCorrectedWhileItWasOutAreNotFollowedByTheOldOnes() = runBlocking {
-        cutWhile { repo.captures.updateText(it.id, "I put the ladder on the porch") }
+        val c = cutWhile { repo.captures.updateText(it.id, porch) }
         assertEquals(1, bodies.size)
+        assertStillWaiting(c)
+        assertTrue("no failed try for the old words", db.extractions().forCapture(c.id).isEmpty())
+        cutAfter = null
+        pipeline().runPass()
+        assertFiledFromThePorch(c)
     }
 
     @Test fun anEarlierNoteMadePrivateWhileItWasOutIsNotSentAgainAsARelatedItem() = runBlocking {
@@ -215,6 +227,158 @@ class FilerPipelineTest {
 
     @Test fun aSwitchTurnedOffWhileItWasOutStopsTheSecond() = runBlocking {
         assertThePhonesFilingStands(cutWhile { switchOn = false })
+    }
+
+    // ---------- card 66: words changed while a note is being read are read again
+
+    private val shed = "I put the ladder in the shed"
+    private val porch = "I put the ladder on the porch"
+
+    private suspend fun assertStillWaiting(c: CaptureEntity) {
+        assertEquals(ExtractState.PENDING, state(c).extractState)
+        assertEquals(0, state(c).extractAttempts)
+        assertTrue(db.records().forCapture(c.id).isEmpty())
+        assertTrue(db.extractions().forCapture(c.id).none { it.status == ExtractionStatus.CURRENT })
+    }
+
+    /** The second request holds the new words, and the note is filed from them alone. */
+    private suspend fun assertFiledFromThePorch(c: CaptureEntity) {
+        assertEquals(2, bodies.size)
+        assertTrue(asked().getString("note"), asked().getString("note").contains("porch"))
+        assertFalse(asked().getString("note").contains("shed"))
+        assertEquals(ExtractState.DONE, state(c).extractState)
+        assertEquals(filer.name, current(c).extractor)
+        assertEquals(app.stash.data.Repository.sha256(porch), current(c).textHash)
+        val records = db.records().forCapture(c.id)
+        assertTrue(records.isNotEmpty())
+        assertTrue(records.all { porch.contains(it.quote) })
+    }
+
+    @Test fun aNewNoteCorrectedWhileItsRequestIsOutIsReadAgain() = runBlocking {
+        val c = say(shed)
+        meanwhile = { repo.captures.updateText(c.id, porch) }
+        val first = pipeline().runPass()
+        assertTrue(first.moreWaiting)
+        assertEquals(0, first.processed)
+        assertEquals(1, bodies.size)
+        assertStillWaiting(c)
+        assertTrue(db.extractions().forCapture(c.id).isEmpty())
+        val second = pipeline().runPass()
+        assertFalse(second.moreWaiting)
+        assertFiledFromThePorch(c)
+    }
+
+    @Test fun aNoteCorrectedWhileItIsReadAgainKeepsItsRecordsUntilTheNewReading() = runBlocking {
+        val c = say("I put the rake in the shed")
+        pipeline().runPass()
+        val had = db.records().forCapture(c.id).map { it.id }
+        val was = current(c).id
+        repo.captures.updateText(c.id, shed)
+        bodies.clear()
+        meanwhile = { repo.captures.updateText(c.id, porch) }
+        assertTrue(pipeline().runPass().moreWaiting)
+        assertEquals(had, db.records().forCapture(c.id).map { it.id })
+        assertEquals(was, current(c).id)
+        assertEquals(ExtractState.PENDING, state(c).extractState)
+        pipeline().runPass()
+        assertFiledFromThePorch(c)
+        assertTrue(db.records().forCapture(c.id).none { it.id in had })
+    }
+
+    @Test fun aReadingAgainThatFailsOnCorrectedWordsKeepsNothingAndCountsNoTry() = runBlocking {
+        val c = say(shed)
+        pipeline().runPass()
+        val had = db.records().forCapture(c.id).map { it.id }
+        val rows = db.extractions().forCapture(c.id).size
+        repo.captures.requestReread(c.id)
+        meanwhile = {
+            repo.captures.updateText(c.id, porch)
+            throw java.io.IOException("no reply")
+        }
+        val pass = pipeline().runPass()
+        assertTrue(pass.moreWaiting)
+        assertEquals(0, pass.processed)
+        assertEquals(had, db.records().forCapture(c.id).map { it.id })
+        assertEquals(rows, db.extractions().forCapture(c.id).size)
+        assertEquals(ExtractState.PENDING, state(c).extractState)
+        assertEquals(0, state(c).extractAttempts)
+    }
+
+    @Test fun nothingThatFollowsAFilingRunsForTheOldWords() = runBlocking {
+        answer = { asked -> listOf(item(asked.getString("note"), type = "reminder")) }
+        val todo = say("I need to oil the porch door")
+        pipeline().runPass()
+        val task = db.records().forCapture(todo.id).single().id
+        assertEquals(TaskState.OPEN, db.tasks().get(task)!!.state)
+
+        val hooked = mutableListOf<String>()
+        val hooks = listOf(
+            app.stash.pipeline.TaskHook({ Store.Ready(db) }, { app.stash.domain.CloseSetting.WHEN_SURE }, clock, zone = { ZoneOffset.UTC }),
+            app.stash.pipeline.FilingHook({ Store.Ready(db) }, clock, zone = { ZoneOffset.UTC }),
+            app.stash.pipeline.AfterProjection { id, _ -> hooked += id },
+        )
+        answer = { asked -> listOf(item(asked.getString("note"), link = 1).put("act", "done")) }
+        val c = say("I oiled the porch door")
+        meanwhile = { repo.captures.updateText(c.id, "I have oiled the porch door") }
+        pipeline(hooks = hooks).runPass()
+        assertEquals(1, asked().getJSONArray("related").length())
+        assertTrue(hooked.isEmpty())
+        assertEquals(TaskState.OPEN, db.tasks().get(task)!!.state)
+        assertFalse(db.records().forCapture(todo.id).single().pinned)
+        assertStillWaiting(c)
+        // The same reply for words that stand closes it, so the checks above are ones that could fail.
+        pipeline(hooks = hooks).runPass()
+        assertEquals(listOf(c.id), hooked)
+        assertEquals(TaskState.DONE, db.tasks().get(task)!!.state)
+    }
+
+    @Test fun theRulesAloneReadCorrectedWordsAgain() = runBlocking {
+        for (private in listOf(false, true)) {
+            switchOn = private
+            val c = say(shed, private = private)
+            val rules = RulesExtractor()
+            val editing = object : app.stash.model.LocalExtractor {
+                override val name = rules.name
+                override fun extract(text: String, ctx: app.stash.model.ExtractContext) =
+                    rules.extract(text, ctx).also { runBlocking { repo.captures.updateText(c.id, porch) } }
+            }
+            assertTrue(pipeline(phone = editing).runPass().moreWaiting)
+            assertStillWaiting(c)
+            assertTrue(db.extractions().forCapture(c.id).isEmpty())
+            pipeline().runPass()
+            assertEquals(ExtractState.DONE, state(c).extractState)
+            assertEquals(app.stash.data.Repository.sha256(porch), current(c).textHash)
+            assertTrue(db.records().forCapture(c.id).all { porch.contains(it.quote) })
+        }
+        assertTrue(bodies.isEmpty())
+    }
+
+    @Test fun anotherWritingOutChosenWhileItWasOutIsReadAgain() = runBlocking {
+        val c = say(shed)
+        val offered = repo.transcriptions.offer(c.id, "test-engine", porch)!!
+        meanwhile = { assertTrue(repo.transcriptions.use(offered.id)) }
+        assertTrue(pipeline().runPass().moreWaiting)
+        assertStillWaiting(c)
+        pipeline().runPass()
+        assertFiledFromThePorch(c)
+    }
+
+    @Test fun aThrownAwayReadingIsOneEventWithItsTokensAndNoWords() = runBlocking {
+        val events = mutableListOf<List<Any?>>()
+        val before = app.stash.domain.Dbg.sink
+        app.stash.domain.Dbg.sink = app.stash.domain.EventSink { component, code, n1, n2, refId, _ ->
+            if (code == app.stash.domain.DbgCode.WORDS_CHANGED) events += listOf(component, n1, n2, refId)
+        }
+        val c = say(shed)
+        try {
+            meanwhile = { repo.captures.updateText(c.id, porch) }
+            pipeline().runPass()
+            pipeline().runPass()
+        } finally {
+            app.stash.domain.Dbg.sink = before
+        }
+        // The event has numbers and a row id only; there is nowhere in it for words.
+        assertEquals(listOf(listOf<Any?>(app.stash.domain.DbgComponent.EXTRACT, 10L, 5L, c.id)), events)
     }
 
     @Test fun atTheLimitNothingIsPostedAndTheNoteIsFiledOnceByTheRules() = runBlocking {

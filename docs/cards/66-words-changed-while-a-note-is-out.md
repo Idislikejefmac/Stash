@@ -1,6 +1,6 @@
 # 66 · Words changed while a note is being read are read again
 
-**Status: written 2026-12-26, not built.** Found while building card [65](65-a-cut-reply-is-asked-again.md) (log, 2026-12-26, "card 65"): a note whose words are corrected while its reading is out ends `DONE` with the filing of the old words, and is not read again. It is older than card 65 and happens with one ordinary request. Since D108 (effort "medium") a reply takes several seconds, and up to 120 when asked again, so "he sees a wrong word on the Saved line and fixes it" can fall inside that time.
+**Status: built on the PC 2026-12-26, not installed.** Found while building card [65](65-a-cut-reply-is-asked-again.md) (log, 2026-12-26, "card 65"): a note whose words are corrected while its reading is out ends `DONE` with the filing of the old words, and is not read again. It is older than card 65 and happens with one ordinary request. Since D108 (effort "medium") a reply takes several seconds, and up to 120 when asked again, so "he sees a wrong word on the Saved line and fixes it" can fall inside that time.
 
 **Buildable on the PC with nothing sent: yes.** **Needs from the owner:** nothing to build. No new sentence, no new thing sent: a corrected note is already read again, by the model when it may go (D107: "a sorted note is sent again when corrected or read again"). To tell him: the reply to the old words was paid for and is thrown away (about 0.09 to 0.13 cents each time it happens).
 
@@ -71,3 +71,26 @@ Optional, on the phone, only after card 49 is installed (`install ok`): say a lo
 
 - A pass that runs again at once: only when the words changed during a reading, so it cannot loop without him typing.
 - `Outcome` is a sealed interface: every `when` over it needs the new case (the pipeline's `readOne`, the tools that score and rehearse). The compiler finds them.
+
+## What was built, and what differs
+
+**Built**
+- `ExtractionRunner`: `Outcome.WordsChanged` (new). `store` and `keep` compare the note's words, inside their transaction, with the words that were read; if they differ nothing is written. `fail` still writes its `FAILED` row but leaves the state and the attempts alone.
+- `ExtractionPipeline`: `WordsChanged` sets `moreWaiting`; it is not counted in `processed` and no hook runs.
+- `DbgCode.WORDS_CHANGED` (new), component `EXTRACT`: `n1`, `n2` the thrown-away reply's tokens, `ms`.
+
+**Differs**
+- Nothing from the rule. A note that is gone altogether gives `WordsChanged` from `store` (rule 1) and still `NoSuchCapture` from `keep`, as before.
+
+**To know**
+- The reply that came for the old words was paid for and buys nothing (about 0.087 cents for a short note, 0.129 for a long spoken one, up to about 1.1 if cut and asked again). It is in the day's spending, and on no note.
+- "Read it again" tapped while a reading of the same words is out is still not acted on: the words are the same, so the filing is of the right words.
+- The check-and-store is one transaction; the hooks run after it. A correction landing between the two (milliseconds) still has the hooks run on the reading just stored, then the note is read again.
+- The `NUMBER_BLANKED` and `DOWNGRADED` events can still be written for a reading that is then thrown away.
+- "Put it back" (`EarlierSorting.putBack`) whose words change while the rules read now stores nothing; the note waits as the correction left it.
+
+**Tests** (1720 run, 0 failed, 2 skipped; both gates pass, the filed one with 0 requests not recorded and 0 replies not asked for)
+- Added, `FilerPipelineTest`: a new note corrected while out (1); a reading again (2); a reading again that fails (5); nothing that follows a filing, with the real to-do and filing hooks (7); the rules alone, switch off and Private (4); another writing-out chosen (8); the debug event (9).
+- Added, `ExtractionRunnerTest`: `keep` with changed words (5); `fail` with changed and with unchanged words (6).
+- Changed: `wordsCorrectedWhileItWasOutAreNotFollowedByTheOldOnes` (3) now also checks the waiting note, no failed row, and the second pass. `pipeline()` in that class takes the phone's extractor and hooks; the fake service can do something while an ordinary request is out.
+- Removed: none. No loan has a test of its own: the transaction is left before anything is written.
