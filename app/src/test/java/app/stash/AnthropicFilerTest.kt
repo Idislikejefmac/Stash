@@ -1,5 +1,9 @@
 package app.stash
 
+import app.stash.domain.Dbg
+import app.stash.domain.DbgCode
+import app.stash.domain.DbgComponent
+import app.stash.domain.EventSink
 import app.stash.domain.ModelUsage
 import app.stash.domain.Outbound
 import app.stash.domain.OutboundGate
@@ -29,6 +33,9 @@ import org.junit.Test
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** Card 46 items 3 and 5: the request as it goes out, and each row of the reply table. No network: hand-written replies. */
 class AnthropicFilerTest {
@@ -140,8 +147,119 @@ class AnthropicFilerTest {
         assertEquals("BAD_REPLY" to false, failed { message("end_turn", "sorry") })
         assertEquals("NO_ITEMS" to false, failed { message("end_turn", items()) })
         assertEquals("NO_ITEMS" to false, failed { message("end_turn", items(item("words that are not in the note"))) })
-        assertEquals("every reply that says what it cost is counted", 6, used.size)
+        assertEquals("every reply that says what it cost is counted: the cut one is asked again, so two", 7, used.size)
         assertEquals("BAD_REPLY" to false, failed { HttpReply(200, "not json") })
+    }
+
+    // ---------- card 65: a reply cut short is asked for once more
+
+    private fun cut() = message("max_tokens", "{\"items\":[")
+    private fun good() = message("end_turn", items(item("Return the ladder to Priya")))
+
+    /** Files the note with a service that gives [replies] in turn, one a request; a request past them fails the test. */
+    private fun inTurn(vararg replies: () -> HttpReply): ExtractResult {
+        val left = ArrayDeque(replies.toList())
+        return file { left.removeFirstOrNull()?.invoke() ?: throw AssertionError("one request too many") }
+    }
+
+    private fun failure(out: ExtractResult) = (out as ExtractResult.Failed).let { it.reason to it.retryable }
+
+    @Test fun aCutReplyIsAskedForAgainWithMoreRoomAndBothArePaidFor() {
+        val out = inTurn(::cut, ::good) as ExtractResult.Ok
+        assertEquals(RecordKind.TASK, out.records.single().kind)
+        val (first, second) = sent.also { assertEquals(2, it.size) }.map { JSONObject(it.body) }
+        assertEquals(4_000, first.remove("max_tokens"))
+        assertEquals(16_000, second.remove("max_tokens"))
+        assertEquals(plain(first), plain(second))
+        assertEquals(listOf(30_000, 120_000), sent.map { it.timeoutMs })
+        assertEquals(listOf(Outbound.EXTRACT_NOTE, Outbound.EXTRACT_NOTE), sent.map { it.kind })
+        assertEquals(1_800, out.tokensIn)
+        assertEquals(240, out.tokensOut)
+        assertEquals(listOf(ModelUsage(900, 120), ModelUsage(900, 120)), used)
+    }
+
+    @Test fun aReplyCutTwiceIsNotAskedForAThirdTime() {
+        assertEquals("MAX_TOKENS" to false, failure(inTurn(::cut, ::cut)))
+        assertEquals(2, sent.size)
+    }
+
+    @Test fun noSecondReplyInTimeIsNotTriedAgain() {
+        assertEquals("MAX_TOKENS" to false, failure(inTurn(::cut, { throw java.net.SocketTimeoutException() })))
+        assertEquals(2, sent.size)
+    }
+
+    @Test fun theLimitOnTheSecondRequestsTimeIsNotTriedAgainEither() {
+        // A real thread, so that the limit can pass while the request is still waiting.
+        val io = Executors.newSingleThreadExecutor()
+        val answer = CountDownLatch(1)
+        try {
+            val service = HttpPoster { r ->
+                sent += r; r.onSending()
+                if (sent.size > 1) answer.await(10, TimeUnit.SECONDS)
+                cut()
+            }
+            val filer = AnthropicFiler(GatedPoster(OutboundGate { }, service), { "k" }, { }, io, timeoutAgainMs = 200)
+            assertEquals("MAX_TOKENS" to false, failure(runBlocking { filer.extract(text()) }))
+            assertEquals("the answer had not come", 1L, answer.count)
+            assertEquals(listOf(30_000, 200), sent.map { it.timeoutMs })
+        } finally {
+            answer.countDown()
+            io.shutdown()
+            io.awaitTermination(10, TimeUnit.SECONDS)
+        }
+    }
+
+    @Test fun whateverElseEndsTheSecondRequestIsAsTheReplyTableHasIt() {
+        fun second(reply: () -> HttpReply) = failure(inTurn(::cut, reply)).also { assertEquals(2, sent.size); sent.clear() }
+        assertEquals("HTTP_429" to true, second { HttpReply(429, "{}") })
+        assertEquals("HTTP_500" to true, second { HttpReply(500, "{}") })
+        assertEquals("NETWORK" to true, second { throw IOException("reset") })
+        assertEquals("REFUSED" to false, second { message("refusal", "") })
+        assertEquals("BAD_REPLY" to false, second { message("end_turn", "sorry") })
+        assertEquals("NO_ITEMS" to false, second { message("end_turn", items()) })
+    }
+
+    @Test fun aSwitchTurnedOffBetweenTheTwoStopsTheSecond() = runBlocking {
+        var on = true
+        val filer = filer(gate = OutboundGate { if (!on) throw OutboundRefused(it) }) { on = false; cut() }
+        assertEquals("SWITCHED_OFF" to true, failure(filer.extract(text())))
+        assertEquals(1, sent.size)
+        assertEquals(1, used.size)
+    }
+
+    @Test fun aNoteThatMayNoLongerGoIsNotSentASecondTime() = runBlocking {
+        var asked = 0
+        val out = filer { cut() }.extract(text()) { asked++; false }
+        assertEquals("MAX_TOKENS" to false, failure(out))
+        assertEquals(1, asked)
+        assertEquals(1, sent.size)
+        assertEquals(1, used.size)
+    }
+
+    @Test fun itIsAskedWhetherTheNoteMayGoOnlyAfterACutReply() = runBlocking {
+        var asked = 0
+        filer { good() }.extract(text()) { asked++; true }
+        assertEquals(0, asked)
+        assertEquals("MAX_TOKENS" to false, failure(filer { cut() }.extract(text()) { asked++; true }))
+        assertEquals(1, asked)
+        assertEquals(3, sent.size)
+    }
+
+    @Test fun aReplyThatIsNotCutIsAskedForOnce() {
+        assertTrue(inTurn(::good) is ExtractResult.Ok)
+        assertEquals(4_000, JSONObject(sent.single().body).getInt("max_tokens"))
+    }
+
+    @Test fun aCutReplyLeavesOneEventWithItsSizeAndNoWords() {
+        val events = mutableListOf<List<Any?>>()
+        val before = Dbg.sink
+        Dbg.sink = EventSink { component, code, n1, n2, refId, ms -> events += listOf(component, code, n1, n2, refId, ms) }
+        try {
+            inTurn(::cut, ::good)
+        } finally {
+            Dbg.sink = before
+        }
+        assertEquals(listOf(listOf<Any?>(DbgComponent.OUTBOUND, DbgCode.MODEL_CUT, 120L, null, null, null)), events)
     }
 
     @Test fun aRequestSentAndNeverAnsweredIsStillCounted() {

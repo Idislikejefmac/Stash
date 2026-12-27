@@ -39,7 +39,8 @@ An `Extractor` that files one note with one request to `claude-haiku-5-5`, ready
    | --- | --- |
    | `end_turn`, parses, at least one item passes `FilingChecks` | `Ok`: items mapped to `ExtractedRecord`; `rawJson` is `ExtractionJson.serialise` of them |
    | 429, 5xx, 529, timeout, no connection, 401, 403 | `Failed(code, retryable = true)` |
-   | 400, 404, `refusal`, `max_tokens`, not the shape, no item left | `Failed(code, retryable = false)`: the phone rules' filing stays |
+   | 400, 404, `refusal`, not the shape, no item left | `Failed(code, retryable = false)`: the phone rules' filing stays |
+   | `max_tokens` | asked once more with more room, then as above; see [65](65-a-cut-reply-is-asked-again.md) |
 
 6. **Mapping** (pure, `domain/Filing.kt`):
 

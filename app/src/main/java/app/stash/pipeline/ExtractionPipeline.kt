@@ -264,11 +264,15 @@ class ExtractionPipeline(
             // Card 31: the note and its context, with every long number blanked. Null for a Private note.
             val sendable = Sensitivity.sendable(capture, ctx)
             val hosted = hostedExtractor()
-            val from = sendFrom()
+            // Card 50: the switch is on, and this note is one that is to be sorted (he may have stopped the earlier ones).
+            suspend fun switchedOnFor(note: CaptureEntity): Boolean {
+                val from = sendFrom()
+                return hostedOn() && from != null && (note.createdAt >= from || earlier.asked(note.id))
+            }
             if (local !is ExtractResult.Ok) return@readWith ExtractionRunner.Produced(rules.name, local)
             suspend fun byRules() = ExtractionRunner.Produced(rules.name, local, keep = keeps(db, turn, tried = false))
             // Asked again here: he may have stopped the sorting since this note's turn began.
-            if (sendable == null || hosted == null || !hostedOn() || from == null || (capture.createdAt < from && !earlier.asked(capture.id))) {
+            if (sendable == null || hosted == null || !switchedOnFor(capture)) {
                 return@readWith byRules()
             }
             // A hosted read is possible. Without a key nothing more can be done; without a network, wait for one.
@@ -276,7 +280,16 @@ class ExtractionPipeline(
             if (!online || !canSpend()) return@readWith ExtractionRunner.Produced(rules.name, local, waitingForNetwork = true, keep = keeps(db, turn, tried = true))
             requests.made++
             val remote = try {
-                hosted.extract(sendable)
+                hosted.extract(sendable) {
+                    // Card 65: before the same words go a second time, the note as it is now must pass what it passed,
+                    // and what would go with it now (word list, related items, day) must be what went: an earlier
+                    // note made Private or binned meanwhile is not sent again as a related item.
+                    val now = runner.lookAgain(capture.id, turn.earlier)
+                    val fresh = now?.let { Sensitivity.sendable(it.first, it.second) }
+                    now != null && fresh != null && now.first.text == capture.text && fresh.value == sendable.value &&
+                        fresh.context.words == sendable.context.words && fresh.context.related == sendable.context.related &&
+                        fresh.context.noteDay == sendable.context.noteDay && switchedOnFor(now.first) && hasKey()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -155,6 +155,12 @@ class ExtractionRunner(
         }
     }
 
+    /** Card 65: the note and its context as they are now; null when it is gone or binned. */
+    suspend fun lookAgain(captureId: String, earlier: Boolean): Pair<CaptureEntity, ExtractContext>? {
+        val capture = db.captures().get(captureId)?.takeIf { it.deletedAt == null } ?: return null
+        return capture to buildContext(capture, earlier).extract
+    }
+
     private suspend fun store(
         capture: CaptureEntity,
         extractorName: String,

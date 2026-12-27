@@ -20,6 +20,7 @@ import app.stash.model.hosted.GatedPoster
 import app.stash.model.hosted.HttpPoster
 import app.stash.model.hosted.HttpReply
 import app.stash.model.hosted.anthropic.AnthropicFiler
+import app.stash.model.hosted.anthropic.FilerRequest
 import app.stash.model.rules.RulesExtractor
 import app.stash.pipeline.ExtractionPipeline
 import app.stash.capture.DirectSink
@@ -46,6 +47,10 @@ class FilerPipelineTest {
     private val clock = FakeClock(1_794_398_400_000L)
     private val bodies = mutableListOf<String>()
     private var canSpend = true
+    private var switchOn = true
+
+    /** Card 65: set, the first request's reply comes back cut, after this has happened while it was out. */
+    private var cutAfter: (suspend () -> Unit)? = null
     private var answer: (JSONObject) -> List<JSONObject> = { asked -> listOf(item(asked.getString("note"))) }
 
     @Before fun setUp() {
@@ -59,8 +64,10 @@ class FilerPipelineTest {
         bodies += r.body
         val asked = JSONObject(JSONObject(r.body).getJSONArray("messages").getJSONObject(0).getJSONArray("content").getJSONObject(0).getString("text"))
         val reply = JSONObject().put("items", JSONArray(answer(asked))).toString()
+        val cut = cutAfter?.takeIf { JSONObject(r.body).getInt("max_tokens") == FilerRequest.MAX_TOKENS }
+        if (cut != null) runBlocking { cut() }
         HttpReply(
-            200, JSONObject().put("content", JSONArray().put(JSONObject().put("type", "text").put("text", reply))).put("stop_reason", "end_turn")
+            200, JSONObject().put("content", JSONArray().put(JSONObject().put("type", "text").put("text", reply))).put("stop_reason", if (cut != null) "max_tokens" else "end_turn")
                 .put("usage", JSONObject().put("input_tokens", 10).put("output_tokens", 5)).toString(),
         )
     }
@@ -68,7 +75,7 @@ class FilerPipelineTest {
     private val filer = AnthropicFiler(GatedPoster(OutboundGate { }, poster), { "k" }, { }, io = { it.run() })
 
     private fun pipeline(hosted: () -> Extractor? = { filer }) = ExtractionPipeline(
-        store = { Store.Ready(db) }, rules = RulesExtractor(), hostedExtractor = hosted, hostedOn = { true }, hasKey = { true },
+        store = { Store.Ready(db) }, rules = RulesExtractor(), hostedExtractor = hosted, hostedOn = { switchOn }, hasKey = { true },
         networkAvailable = { true }, clock = clock, zone = { ZoneOffset.UTC }, canSpend = { canSpend },
     )
 
@@ -153,6 +160,61 @@ class FilerPipelineTest {
         val related = asked().getJSONArray("related")
         assertEquals(1, related.length())
         assertTrue(related.getJSONObject(0).getString("words").contains("shed"))
+    }
+
+    // ---------- card 65: a note asked again must still be one that may be sent
+
+    /** Files a note whose first reply is cut, [meanwhile] having happened while that request was out. */
+    private suspend fun cutWhile(meanwhile: suspend (CaptureEntity) -> Unit): CaptureEntity {
+        val c = say("I put the ladder in the shed")
+        cutAfter = { meanwhile(c) }
+        pipeline().runPass()
+        return c
+    }
+
+    private suspend fun assertThePhonesFilingStands(c: CaptureEntity) {
+        assertEquals("sent once only", 1, bodies.size)
+        assertEquals(RulesExtractor().name, current(c).extractor)
+        assertEquals("MAX_TOKENS", db.extractions().forCapture(c.id).single { it.status == ExtractionStatus.FAILED }.error)
+        assertTrue(db.records().forCapture(c.id).isNotEmpty())
+        assertEquals(ExtractState.DONE, state(c).extractState)
+    }
+
+    @Test fun aNoteLeftAloneIsSentAgainAndTheModelsFilingKept() = runBlocking {
+        val c = cutWhile { }
+        assertEquals(2, bodies.size)
+        assertEquals(filer.name, current(c).extractor)
+    }
+
+    @Test fun aNoteMadePrivateWhileItWasOutIsNotSentAgain() = runBlocking {
+        assertThePhonesFilingStands(cutWhile { repo.captures.setSensitive(it.id, true) })
+    }
+
+    @Test fun aNoteBinnedWhileItWasOutIsNotSentAgain() = runBlocking {
+        val c = cutWhile { repo.captures.softDelete(it.id) }
+        assertThePhonesFilingStands(c)
+        assertTrue("still in the bin", db.records().forCapture(c.id).all { it.deletedAt != null })
+    }
+
+    @Test fun wordsCorrectedWhileItWasOutAreNotFollowedByTheOldOnes() = runBlocking {
+        cutWhile { repo.captures.updateText(it.id, "I put the ladder on the porch") }
+        assertEquals(1, bodies.size)
+    }
+
+    @Test fun anEarlierNoteMadePrivateWhileItWasOutIsNotSentAgainAsARelatedItem() = runBlocking {
+        val earlier = say("I put the ladder in the shed")
+        pipeline().runPass()
+        assertEquals(1, bodies.size)
+        val c = say("I moved the ladder to the porch")
+        cutAfter = { repo.captures.setSensitive(earlier.id, true) }
+        pipeline().runPass()
+        assertEquals("the later note went once, with the earlier one beside it, and not again", 2, bodies.size)
+        assertEquals(1, asked().getJSONArray("related").length())
+        assertEquals(RulesExtractor().name, current(c).extractor)
+    }
+
+    @Test fun aSwitchTurnedOffWhileItWasOutStopsTheSecond() = runBlocking {
+        assertThePhonesFilingStands(cutWhile { switchOn = false })
     }
 
     @Test fun atTheLimitNothingIsPostedAndTheNoteIsFiledOnceByTheRules() = runBlocking {

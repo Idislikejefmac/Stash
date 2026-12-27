@@ -61,6 +61,12 @@ sealed interface ExtractResult {
 interface Extractor {
     val name: String
     suspend fun extract(text: SendableText): ExtractResult
+
+    /**
+     * Card 65: as [extract], for one that may send a note a second time: it asks [stillMaySend] just before doing so.
+     * One that sends a note once need not know of it.
+     */
+    suspend fun extract(text: SendableText, stillMaySend: suspend () -> Boolean): ExtractResult = extract(text)
 }
 
 /** An extractor that runs on the phone and needs no permission to see private notes (the offline rules). */

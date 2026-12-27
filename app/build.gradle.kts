@@ -146,6 +146,8 @@ afterEvaluate {
     //   gradlew :app:scoreFiler -Pcases=20 -Preplay=<recorded file>     files from recorded replies; sends nothing
     //   gradlew :app:scoreFiler -Pset=kinds [-Preplay=<recorded file>]  the sentences of cards 52 and 52b, marked against the floors
     //   gradlew :app:scoreFiler -Pset=spoken [-Preplay=<recorded file>] card 58's notes, compared with their hand-written stand-in
+    //   gradlew :app:scoreFiler -Pset=spoken "-Ponly=s10,s25"             those notes only (card 65; quote it in PowerShell)
+    //       and with it -PfirstTokens=1500                                cuts the first reply's room, so that they are asked again
     //   gradlew :app:scoreFiler -Pset=scorecard [-PmaxCents=40]         records what `understandingGate -Pfiled=` replays
     tasks.register<JavaExec>("scoreFiler") {
         group = "verification"
@@ -158,7 +160,7 @@ afterEvaluate {
         systemProperties = base.systemProperties
         workingDir = projectDir
         mainClass.set("app.stash.eval.FilerScoreKt")
-        args = listOf("cases", "maxCents", "replay", "set").mapNotNull { k -> (project.findProperty(k) as String?)?.let { "$k=$it" } }
+        args = listOf("cases", "maxCents", "replay", "set", "only", "firstTokens").mapNotNull { k -> (project.findProperty(k) as String?)?.let { "$k=$it" } }
         outputs.upToDateWhen { false }
     }
     // The rehearsal (design audit 2026-12-25): sorts a COPY of the phone's database as card 50 would. With -Psend=yes it is

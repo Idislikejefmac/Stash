@@ -72,6 +72,12 @@ enum class DbgCode {
     MODEL_TURN, MODEL_GAVE_UP, MODEL_HTTP,
 
     /**
+     * Card 65 (component OUTBOUND): a filer's reply was cut at its token limit and is asked for once more (n1 the cut
+     * reply's output tokens). Never words.
+     */
+    MODEL_CUT,
+
+    /**
      * Card 10 (component BACKUP): a backup written and checked is WRITTEN (n1 bytes, n2 notes, ms); a restore finished is
      * RESTORED (n1 notes added, n2 notes updated, ms); a stop is FAILED (n1 the BackupFailure code). REPAIR_LEFT: the
      * consistency check after a restore still found n1 things. Never the recovery code, the folder or a file name.

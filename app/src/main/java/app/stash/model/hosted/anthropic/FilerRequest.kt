@@ -23,11 +23,13 @@ import java.util.Locale
  */
 object FilerRequest {
     const val MAX_TOKENS = 4_000
+    /** Card 65: the room for the one asking again, after a reply was cut at [MAX_TOKENS]. */
+    const val MAX_TOKENS_AGAIN = 16_000
     const val EFFORT = "medium"
     const val MAX_WORDS = 150
     const val MAX_QUOTE = 300
 
-    fun body(text: SendableText): OutBody {
+    fun body(text: SendableText, maxTokens: Int = MAX_TOKENS): OutBody {
         val ctx = text.context
         val out = OutTexts()
         val day = ctx.noteDay
@@ -49,7 +51,7 @@ object FilerRequest {
                 },
             ),
         )
-        val json = """{"model":"${AnthropicApi.MODEL}","max_tokens":$MAX_TOKENS,"system":${JSONObject.quote(FilerScript.INSTRUCTION)},""" +
+        val json = """{"model":"${AnthropicApi.MODEL}","max_tokens":$maxTokens,"system":${JSONObject.quote(FilerScript.INSTRUCTION)},""" +
             """"messages":[{"role":"user","content":[{"type":"text","text":${JSONObject.quote(Rendered.text(fields))}}]}],""" +
             """"output_config":{"effort":"$EFFORT","format":{"type":"json_schema","schema":${FilerShape.REPLY_SCHEMA}}}}"""
         return OutBody(json, listOf(fields))

@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -196,6 +197,75 @@ class FilerScoreTest {
         val r = marks { id, o -> if (id == "k05") o.put("quote", "not in the note") }
         assertFalse(r.passed); assertTrue(r.lines.any { it.endsWith("not marked: k05") })
         assertFalse(KindsScore.grade(cases, emptyList()).passed)
+    }
+
+    // ---------- card 65: chosen notes only, and a note asked again
+
+    @Test fun chosenNotesOfTheSpokenSetOnly() {
+        fun parse(vararg a: String) = FilerScore.Options.parse(arrayOf(*a))
+        assertEquals(listOf("s10", "s25"), parse("set=spoken", "only=s10,s25").only)
+        assertEquals(null, parse("set=spoken").only)
+        for (bad in listOf(
+            arrayOf("only=s10"), arrayOf("set=kinds", "only=s10"), arrayOf("set=scorecard", "only=s10"),
+            arrayOf("set=spoken", "only=s10,s99"), arrayOf("set=spoken", "only="), arrayOf("set=spoken", "only=${SpokenSet.PRIVATE}"),
+        )) assertThrows(bad.joinToString(), IllegalArgumentException::class.java) { parse(*bad) }
+    }
+
+    @Test fun onlyThoseNotesAreSentAndTheOneAskedAgainSaysSo() {
+        val notes = SpokenSet.notes()
+        val pretend = SpokenSet.Service(notes, SpokenSet.filed())
+        val limits = mutableListOf<Pair<String, Int>>()
+        // The first asking of s25 comes back cut.
+        val service = HttpPoster { r ->
+            val id = SpokenSet.noteOf(notes, SpokenSet.asked(r))!!.id
+            val limit = JSONObject(r.body).getInt("max_tokens")
+            limits += id to limit
+            if (id != "s25" || limit > 4_000) pretend.poster.post(r) else HttpReply(
+                200, JSONObject().put("content", JSONArray()).put("stop_reason", "max_tokens")
+                    .put("usage", JSONObject().put("input_tokens", 700).put("output_tokens", 4_000)).toString(),
+            )
+        }
+        val said = mutableListOf<String>()
+        val o = FilerScore.Options.parse(arrayOf("set=spoken", "only=s10,s25"))
+        assertEquals(2, FilerScore.runSpoken(o, service, "k", { }) { said += it })
+        assertEquals(listOf("s10" to 4_000, "s25" to 4_000, "s25" to 16_000), limits.sortedBy { it.first })
+        assertTrue(said.toString(), said.single { it.startsWith("s10 (") }.startsWith("s10 (model; 10 in, 1 out, "))
+        assertFalse("asked again" in said.single { it.startsWith("s10 (") })
+        val line = said.single { it.startsWith("s25 (") }
+        assertTrue(line, line.startsWith("s25 (model; 710 in, 4001 out, "))
+        assertTrue(line, Regex("""; asked again: first 700 in, 4000 out; second 10 in, 1 out, \d+\.\d s\) """).containsMatchIn(line))
+        assertTrue(said.toString(), "filed 2 of 2 notes, 2 by the model" in said)
+    }
+
+    @Test fun theFirstRoomCanBeCutOnlyForChosenNotes() {
+        fun parse(vararg a: String) = FilerScore.Options.parse(arrayOf(*a))
+        assertEquals(null, parse("set=spoken", "only=s10").firstTokens)
+        for (n in listOf(200, 1500, 4000)) assertEquals(n, parse("set=spoken", "only=s10", "firstTokens=$n").firstTokens)
+        for (bad in listOf("199", "4001", "1500.5", "many", "")) {
+            assertThrows(bad, IllegalArgumentException::class.java) { parse("set=spoken", "only=s10", "firstTokens=$bad") }
+        }
+        assertThrows(IllegalArgumentException::class.java) { parse("set=spoken", "firstTokens=1500") }
+        assertThrows(IllegalArgumentException::class.java) { parse("firstTokens=1500") }
+    }
+
+    @Test fun aCutFirstRoomGoesWithTheFirstRequestAndTheReportSaysSo() {
+        val notes = SpokenSet.notes()
+        val pretend = SpokenSet.Service(notes, SpokenSet.filed())
+        val limits = mutableListOf<Int>()
+        val service = HttpPoster { r ->
+            val limit = JSONObject(r.body).getInt("max_tokens")
+            limits += limit
+            if (limit >= 16_000) pretend.poster.post(r) else HttpReply(
+                200, JSONObject().put("content", JSONArray()).put("stop_reason", "max_tokens")
+                    .put("usage", JSONObject().put("input_tokens", 700).put("output_tokens", limit)).toString(),
+            )
+        }
+        val said = mutableListOf<String>()
+        val o = FilerScore.Options.parse(arrayOf("set=spoken", "only=s25", "firstTokens=1500"))
+        assertEquals(1, FilerScore.runSpoken(o, service, "k", { }) { said += it })
+        assertEquals(listOf(1_500, 16_000), limits)
+        assertTrue(said.first(), said.first().startsWith("NOT AN ORDINARY RUN") && "cut to 1500 tokens" in said.first())
+        assertTrue(said.toString(), said.any { "asked again: first 700 in, 1500 out; second 10 in, 1 out" in it })
     }
 
     @Test fun noTestTaskCanRunItAndOnlyMainStartsIt() {
