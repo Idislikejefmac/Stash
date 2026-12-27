@@ -1604,3 +1604,23 @@ L-numbers are a note's header line in `run1`'s report. No note text is given her
 - **Cost:** $0.00902 for the run (0.45 cents a note, both requests). The second request alone is about 0.33 cents, so a real cut note (first reply 0.26 cents at 4,000) costs about 0.6 cents, against the 1.1 at most that the owner was told.
 - **Seen:** both second replies needed more than 4,000 tokens (5,596 and 5,359) though each note went alone with no related items. So at effort "medium" these two notes are cut at 4,000 every time, not by chance, and long spoken notes of this size will cost about 0.6 cents each, not 0.129. How many of the owner's notes are that long: the rehearsal under f5 will say (count its `asked again` lines).
 - **Spent today:** $0.7314 ($0.7224 before, $0.0090 here).
+
+## 2026-12-26: the rehearsal run again under f5 at effort "medium" (owner: "rehearsal again yes")
+
+- **Run** at 19:37 from the PC, commit `87d5fd2`, same copy as the morning (`C:\jeffsource\stash-safety-46`), `:app:rehearseFiler ... -Psend=yes -PmaxCents=20 -Pquestions=asked`. A free count first gave the same 111 eligible notes (4 Private, 7 pinned, 12 with no words left out). It took 10 minutes 40 seconds. Result kept in `C:\jeffsource\stash-rehearsal\run2` (real note text); `run1` deleted after the comparison.
+- **Cost:** 546,263 tokens in, 124,287 out: **$0.1168** (the morning's run $0.0947; the app's own estimate still says 8 cents and is too low at "medium"). About 0.105 cents a note. **Spent today: $0.8482.**
+- **No reply was cut:** 111 requests, 111 ended normally; the largest reply 3,415 tokens of 4,000, 2 over 3,000, 10 over 2,000. So card 65's second request was not needed on these notes, but two came within a fifth of the limit.
+- **Counts, morning then now:** to-dos 32, 22 (19 open, 2 stopped at once, none would remind now); notes on a day other than the day made 4, 2; places said 26, 30; things kept 162 in 59 notes, 169 in 63. The 15 asked questions: 6 by a sentence and 9 by a list both times.
+
+### Read-through (a Fable agent read both reports whole and matched all 111 notes; the lead checked the totals and four of the findings, L46, L255, L325, L624, not each one)
+
+L-numbers are a note's header line in `run2`'s report. No note text is given here.
+
+- **The 13 notes that were wrong in the morning:** 8 are right now, 2 better but not right (one names no subject, one still leaves the note's main fact out), 1 unchanged (L255: a weekday said in a note is taken as an earlier date, and the reading's time goes with it), 1 wrong in a new way (L451: the "last night" item is dropped where it was filed on the wrong day), 1 worse (L624: the event is gone and two to-dos are one, under a title cut mid-phrase).
+- **Days:** of the 2 moved, 1 right (L588), 1 wrong (L255). One item still has no day (L289). Wrong days 3 in the morning, 1 now.
+- **To-dos:** of 22, 18 real (two with dates read and rightly over, L90 and L346), 3 stale chatter (all from L46), 1 inferred and not said (L331), none never said. The morning: about 15 real, 13 stale, 3 never said. No real to-do was lost.
+- **New faults (right in the morning):** 3 clear: L46 (a plan only being weighed became three open to-dos, one with a non-place as its place), L325 (a weekday filed as the place; the phone's rules do the same), L624. 7 smaller: a second fact dropped (L420, L451), a reading's title without its value (L655; the value is stored), a garbled word as a place (L315), garbled words as a purchase (L567), a verdict lost (L481), L331.
+- **Titles:** 8 model titles ran past 80 characters and are stored cut mid-phrase (2 in the morning): L225, L231, L463, L469, L487, L612, L624, L642. The cut is the phone's, not the model's.
+- **The 15 questions:** 8 better (real to-dos listed in place of stale ones; the right notes higher or now present; a whole purchase list in place of one thing), 7 the same, none worse.
+- **Overall:** about 78 of 111 clearly better than the phone's rules, about 30 the same, 3 worse or wrong (L46, L255, L624); the morning's read-through had about 70, 28 and 13 (the two readers' bars may differ a little).
+- **Verdict (the reviewer's, and the lead agrees on the counts it checked):** f5 at "medium" is better than f4 at "low" on the real notes, and nothing found is a reason to keep the filer off the phone. For a later change to the instruction or the phone's side: a plan being weighed filed as to-dos, a weekday taken as a past date, a second fact dropped from a note with several, titles over 80 characters, non-places as places.
