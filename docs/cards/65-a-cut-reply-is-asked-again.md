@@ -1,6 +1,6 @@
 # 65 · A reply cut short is asked for once more, with more room
 
-**Status: built on the PC 2026-12-26, not installed; paid check not yet run.** Card written 2026-12-26. Found by card [52b](52b-instruction-f5-from-real-speech.md) item 8: at effort "medium" (D108) 2 of 45 spoken-shaped notes, the two longest (`s10`, `s25`), were stopped at the 4,000 tokens the filer allows for a reply, thinking included. The phone then filed each itself and the 0.26 cents each had cost bought nothing (log, 2026-12-26, last entry). The owner's own notes are often long.
+**Status: built on the PC 2026-12-26, not installed; paid check passed 2026-12-26.** Card written 2026-12-26. Found by card [52b](52b-instruction-f5-from-real-speech.md) item 8: at effort "medium" (D108) 2 of 45 spoken-shaped notes, the two longest (`s10`, `s25`), were stopped at the 4,000 tokens the filer allows for a reply, thinking included. The phone then filed each itself and the 0.26 cents each had cost bought nothing (log, 2026-12-26, last entry). The owner's own notes are often long.
 
 **Buildable on the PC with nothing sent: yes.** **Needs from the owner:** nothing to build (no new sentence). A yes before the paid check in "Acceptance checks" (about 1 cent, invented notes).
 
@@ -93,3 +93,5 @@ For the paid check (the lead runs it, after the owner's yes): `scoreFiler` for t
 - Added, `FilerScoreTest`: `only` and `firstTokens` and what they refuse; what is sent, and the report's lines.
 - Changed: `eachRowOfTheReplyTable` counts 7 usages, not 6, because its cut reply is now two requests.
 - Removed: none. `theRequestIsTheStoredOne` and `request.json` are untouched. `PrivateThingsTest` needed no line.
+
+**The paid check (2026-12-26, 19:34, owner: "paid check yes"): passed.** `s10` and `s25`, each cut at the 1,500 tokens set for the run, were asked again and filed by the model. Second request: 5,596 and 5,359 tokens out, 21.3 and 22.4 seconds (16,000 and 120 allowed). The run cost $0.00902; a second request is about 0.33 cents, so a real cut note costs about 0.6 cents. Both replies needed more than 4,000 tokens with nothing beside the note: notes this long are cut at 4,000 every time (log, "card 65's paid check").

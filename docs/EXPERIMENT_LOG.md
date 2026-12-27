@@ -1595,3 +1595,12 @@ L-numbers are a note's header line in `run1`'s report. No note text is given her
 - **Left as they are:** "Read it again" tapped while the same words are out is not acted on; a correction in the milliseconds between the store and the hooks still has the hooks run on the old reading (the note is then read again); the `NUMBER_BLANKED` and `DOWNGRADED` events can be written for a reading that is thrown away.
 - **Cost to know:** the reply to the old words is paid for and buys nothing (about 0.09 to 0.13 cents; in the day's spending, on no note). Nothing new is sent: a corrected note already goes again (D107).
 - Nothing sent, nothing spent. Not installed. No phone check (hard to time; optional in the card).
+
+## 2026-12-26: card 65's paid check: passed
+
+- **Owner:** "paid check yes" (typed 2026-12-26, evening). Run at 19:34 from the PC, at commit `aa89921` (cards 65 and 66): `:app:scoreFiler -Pset=spoken "-Ponly=s10,s25" -PfirstTokens=1500 -PmaxCents=3`. Sent: the two invented long notes `s10` and `s25`, each alone. Report `app/build/reports/filer/report-20261226-193448.txt` (lost on a clean).
+- **Result: pass.** Both first replies were cut at the 1,500 tokens set for this run, both were asked again, both were filed by the model (8 and 7 items).
+- **The second request:** `s10` 4,951 tokens in, 5,596 out, 21.3 s; `s25` 5,268 in, 5,359 out, 22.4 s. 120 seconds are allowed and 16,000 tokens: about a third of the room and under a fifth of the time.
+- **Cost:** $0.00902 for the run (0.45 cents a note, both requests). The second request alone is about 0.33 cents, so a real cut note (first reply 0.26 cents at 4,000) costs about 0.6 cents, against the 1.1 at most that the owner was told.
+- **Seen:** both second replies needed more than 4,000 tokens (5,596 and 5,359) though each note went alone with no related items. So at effort "medium" these two notes are cut at 4,000 every time, not by chance, and long spoken notes of this size will cost about 0.6 cents each, not 0.129. How many of the owner's notes are that long: the rehearsal under f5 will say (count its `asked again` lines).
+- **Spent today:** $0.7314 ($0.7224 before, $0.0090 here).
